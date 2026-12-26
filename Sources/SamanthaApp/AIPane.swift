@@ -76,7 +76,7 @@ struct ProviderRow: View {
         if let other = Connection.Provider.allCases.first(where: { $0 != provider && ai.connected.contains($0) }) {
             return "\(gone), and Samantha switches to \(other == .local ? other.company : other.name)."
         }
-        return "\(gone). Until you add \(isLocal ? "an AI" : "a key"), only instant commands work."
+        return "\(gone).\nUntil you add \(isLocal ? "an AI" : "a key"), only instant commands work."
     }
 
     private var about: String {
@@ -141,14 +141,14 @@ struct ProviderRow: View {
             .labelsHidden().fixedSize().disabled(ai.localModels.isEmpty)
         } label: {
             Text("Model")
-            Text("Found on that server. It must read pictures and use tools")
+            Text("Found on that server.\nIt must read pictures and use tools")
         }
         .onChange(of: ai.localModels, initial: true) {
             if !ai.localModels.contains(model) { model = ai.localModels.first { $0 == ai.local?.name } ?? ai.localModels.first ?? "" }
         }
         .task(id: model) { billions = await ai.billions(of: model, at: server) }
         if let note = LocalModel.note(billions) {
-            Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(note.aSentencePerLine).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 

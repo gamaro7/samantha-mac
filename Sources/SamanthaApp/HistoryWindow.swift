@@ -115,7 +115,7 @@ private struct Conversations: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every day of conversations and actions is deleted from this Mac. Memories stay until you forget them.")
+            Text("Every day of conversations and actions is deleted from this Mac.\nMemories stay until you forget them.")
         }
     }
 
@@ -231,7 +231,7 @@ private struct Memories: View {
                             .padding(.vertical, 4)
                         }
                     } footer: {
-                        Text(model.preferences.values.remembers ? "These notes go to your AI with each request, so \(model.status.profile.name) remembers. Forget any you’d rather keep to yourself." : "Memory is off, so these notes aren’t used.")
+                        Text(model.preferences.values.remembers ? "These notes go to your AI with each request, so \(model.status.profile.name) remembers.\nForget any you’d rather keep to yourself." : "Memory is off, so these notes aren’t used.")
                     }
                 }
                 .listStyle(.inset)
@@ -250,7 +250,7 @@ private struct Memories: View {
             Button("Forget All", role: .destructive) { Task { await model.forget(nil) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Notes from past conversations are deleted. Your history stays.")
+            Text("Notes from past conversations are deleted.\nYour history stays.")
         }
     }
 }
@@ -267,7 +267,7 @@ private struct Empty: View {
         ContentUnavailableView {
             Label(title, systemImage: symbol)
         } description: {
-            Text(detail)
+            Text(detail.aSentencePerLine)
         } actions: {
             if let button { Button(button, action: action) }
         }

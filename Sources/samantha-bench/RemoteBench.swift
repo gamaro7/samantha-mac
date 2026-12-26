@@ -416,7 +416,7 @@ enum RemoteBench {
                 switch effect {
                 case .update:
                     asked += 1
-                    apply(visits.ask("Update Samantha now?", detail: "The Mac locks first. Unlock it from here afterwards.", choices: (no: "Not now", yes: "Update"), about: Data(), faceID: true))
+                    apply(visits.ask("Update Samantha now?", detail: "The Mac locks first.\nUnlock it from here afterwards.", choices: (no: "Not now", yes: "Update"), about: Data(), faceID: true))
                 case .answer(_, let yes, let faceID): answers.append(yes && faceID)
                 default: if let command = visits.command(for: effect, sealer: sealer) { helper.send(command) }
                 }
@@ -460,17 +460,17 @@ enum RemoteBench {
             apply(visits.pair(sealer: sealer))
             _ = try await phone.evaluate("(() => { window.released = '1.10.1'; return {} })()")
             try await press("go")
-            try await shows("Test Mac has Samantha 1.9.3. Update it to 1.10.1 there, then come back.", "a Mac that can’t be updated from here")
+            try await shows("Test Mac has Samantha 1.9.3.\\nUpdate it there to 1.10.1.", "a Mac that can’t be updated from here")
             try await restart("1.10.0")
             try await phone.reload(running: released("1.10.1"))
             try await press("go")
-            try await shows("Test Mac has Samantha 1.10.0. Update it to 1.10.1 to go on. The Mac locks first. Unlock it from here afterwards.", "the only choice")
+            try await shows("From 1.10.0 to 1.10.1\\nThe Mac locks first.\\nUnlock it from here afterwards.", "the only choice")
             try await phone.shoot("update", to: shots, isDark: false)
             try await approve(1)
             tell("Downloading 1.10.1, 12 of 48 MB", isGoing: true)
             try await shows("Downloading 1.10.1, 12 of 48 MB", "a step")
             tell("The download stopped. Check the internet", isGoing: false)
-            try await shows("The download stopped. Check the internet", "a failure")
+            try await shows("The download stopped.\\nCheck the internet", "a failure")
             try await phone.shoot("update-failed", to: shots, isDark: false)
             try await press("again")
             try await approve(2)

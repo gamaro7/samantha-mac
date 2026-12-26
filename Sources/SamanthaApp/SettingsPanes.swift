@@ -69,7 +69,8 @@ struct VersionRow: View {
             }
         } label: {
             Text("Version \(Updates.current)")
-            if row.isProblem { Text(row.words).foregroundStyle(.red) } else { Text(row.words) }
+            let words = row.words.aSentencePerLine
+            if row.isProblem { Text(words).foregroundStyle(.red) } else { Text(words) }
             if case .downloading = state { ProgressView(value: state.fraction).accessibilityLabel("Downloaded") }
         }
     }
@@ -300,7 +301,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, history, memories, what was learned, the characters you made, paired devices and the Mac’s password. This can’t be undone. Export a character first if you want to keep it.")
+            Text("Models, keys, settings, history, memories, what was learned, the characters you made, paired devices and the Mac’s password.\nThis can’t be undone.\nExport a character first if you want to keep it.")
         }
     }
 }

@@ -106,6 +106,7 @@ textarea.inp{min-height:132px;resize:vertical;line-height:1.45}
 .group{background:var(--row);border:1px solid var(--line);border-radius:12px}
 .group>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 14px;min-height:50px}
 .group>div+div{border-top:1px solid var(--line)}
+.line{display:block}.line+.line{margin-top:3px}
 .group small{display:block;color:var(--soft);font-size:13.5px;line-height:1.35}
 .sh{font-weight:600;font-size:15px;margin:4px 2px -8px}
 .lr{display:flex;justify-content:space-between;align-items:center;gap:12px}

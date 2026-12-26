@@ -309,5 +309,5 @@ extension AppModel {
 
 @MainActor @ViewBuilder func rowTitle(_ row: PhoneSetting, isProblem: Bool = false) -> some View {
     Text(row.label)
-    if let note = row.note { if isProblem { Text(note).foregroundStyle(.red) } else { Text(note) } }
+    if let note = row.note?.aSentencePerLine { if isProblem { Text(note).foregroundStyle(.red) } else { Text(note) } }
 }

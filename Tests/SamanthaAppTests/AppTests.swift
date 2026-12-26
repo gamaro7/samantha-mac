@@ -391,6 +391,13 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         #expect(updates.state == .failed(Self.new, .builtHere) && updates.pill?.button == .download)
     }
 
+    @Test(arguments: [
+        ("Works once, for 2 minutes", "Works once, for 2 minutes"),
+        ("It never leaves this Mac. Try 1.10.1. Click “Allow”. “Stop” ends it", "It never leaves this Mac.\nTry 1.10.1.\nClick “Allow”.\n“Stop” ends it"),
+        ("Like qwen3.5:9b in Ollama, e.g. on a Mac mini", "Like qwen3.5:9b in Ollama, e.g. on a Mac mini"),
+    ])
+    func eachSentenceHasItsOwnLine(_ text: String, _ shown: String) { #expect(text.aSentencePerLine == shown) }
+
     @Test func anOrderToUpdateSaysWhatComesOfIt() async throws {
         let ready = Updates(.newer(Self.new, byHand: nil))
         #expect(try await ready.order() == "Updating to version 1.10.0. I’ll be back in a minute." && ready.isOrdered)

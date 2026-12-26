@@ -472,7 +472,7 @@ final class RemoteService {
     private var beforeUpdating: String? {
         guard locksToUpdate() else { return nil }
         let isOpenedFromHere = devices.contains { $0.id == visitor && $0.hasPassword }
-        return isOpenedFromHere ? "The Mac locks first. Unlock it from here afterwards." : "The Mac locks first, and its password isn’t saved for this device, so it has to be unlocked there."
+        return isOpenedFromHere ? "The Mac locks first.\nUnlock it from here afterwards." : "The Mac locks first.\nThis device can’t unlock it afterwards."
     }
 
     private func update(isApproved: Bool) async {
@@ -530,7 +530,7 @@ final class RemoteService {
         if let unavailable = Self.unavailable { return unavailable }
         if let problem, isOn { return problem }
         if !isOn { return "Talk to \(name) from another device’s browser. Off until you turn it on" }
-        return devices.isEmpty ? "Pair a device to reach this Mac" : "Ready. Your paired devices can reach this Mac"
+        return devices.isEmpty ? "Pair a device to reach this Mac" : "Your paired devices can reach this Mac"
     }
 
     private func fromPhone(_ text: String) {

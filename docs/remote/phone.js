@@ -20,7 +20,7 @@
   const card = (look, title, text, {main = '', other = '', hint = '', ...actions} = {}) => {
     gate.hidden = false
     gate.querySelector('canvas').dataset.l = look
-    for (const [slot, content] of Object.entries({title: html(title), text: html(text), main, other, hint})) gate.querySelector(`[data-slot=${slot}]`).innerHTML = content
+    for (const [slot, content] of Object.entries({title: html(title), text: lines(html(text)), main, other, hint})) gate.querySelector(`[data-slot=${slot}]`).innerHTML = content
     listen(actions)
   }
   const show = (...view) => {
@@ -266,7 +266,6 @@
   }
 
   const isOlder = (version, than) => version.localeCompare(than, 'en', {numeric: true}) < 0
-  const outdated = () => `${state.mac} has Samantha ${state.version}.`
 
   async function greet({name, version = '0'}) {
     state.mac = name || state.mac
@@ -279,7 +278,7 @@
     const wanted = await state.newest
     state.newer = wanted && isOlder(version, wanted) ? wanted : null
     if (!state.newer || state.key && !isOlder(version, UPDATES_FROM_HERE)) return
-    const text = `${outdated()} Update it to ${state.newer} there, then come back.`
+    const text = `${state.mac} has Samantha ${state.version}. Update it there to ${state.newer}.`
     leave()
     show('needs', 'Update Samantha', text)
   }
@@ -287,7 +286,7 @@
   const updating = text => card('thinking', 'Updating Samantha', text)
 
   function askUpdate(message) {
-    card('needs', 'Update Samantha', `${outdated()} Update it to ${state.newer} to go on. ${message.detail ?? ''}`, {main: button('update', 'Update'), hint: 'Your device checks it’s you first', update: async event => {
+    card('needs', 'Update Samantha', `From ${state.version} to ${state.newer}\n${message.detail ?? ''}`.trim(), {main: button('update', 'Update'), hint: 'Your device checks it’s you first', update: async event => {
       const pressed = event.currentTarget
       pressed.disabled = true
       const signed = await proof(message)
@@ -770,7 +769,11 @@
   async function start() {
     tick(drawLines)
     linkRepository()
-    for (const row of guide.querySelectorAll('[data-ic]')) row.insertAdjacentHTML('afterbegin', ic(row.dataset.ic))
+    for (const row of guide.querySelectorAll('[data-ic]')) {
+      const words = row.querySelector('small')
+      words.innerHTML = lines(words.innerHTML)
+      row.insertAdjacentHTML('afterbegin', ic(row.dataset.ic))
+    }
     document.getElementById('how').addEventListener('click', () => guide.showModal())
     guide.addEventListener('click', event => event.target === guide && guide.close())
     const needs = await missing()

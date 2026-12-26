@@ -179,7 +179,7 @@ extension Updates.State {
     func row(_ name: String, checked: Date?) -> Row {
         switch self {
         case .nowhere: Row(words: "This copy was built without a place to look for updates")
-        case .unknown, .upToDate: Row(words: checked.map { "Up to date. Checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet", acts: [.look])
+        case .unknown, .upToDate: Row(words: checked.map { "Up to date, checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet", acts: [.look])
         case .looking: Row(words: "Checking…", acts: [.look])
         case .unreachable: Row(words: "GitHub couldn’t be reached", acts: [.look])
         case .newer(let release, nil): Row(words: "Version \(release.version) is available", acts: [.update])

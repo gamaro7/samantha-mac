@@ -52,7 +52,7 @@ struct RemotePane: View {
                         rowTitle(.macPassword(remote.devices))
                     }
                 }
-                Section { Note("No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. A few strict networks block the direct link. The page on the device says so when that happens.") }
+                Section { Note("No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. If a strict network blocks the direct link, the page on the device says so.") }
             }
         }
         .formStyle(.grouped)
@@ -95,7 +95,7 @@ private struct PasswordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your Mac’s password").font(.headline)
-            Text("So you can unlock this Mac from another device. It never leaves this Mac, and opens only when a paired device confirms it’s you.").foregroundStyle(.secondary)
+            Text("Unlocks this Mac from another device.\nIt never leaves this Mac.\nOnly a paired device that confirms it’s you can open it.").foregroundStyle(.secondary)
             SecureField("Password", text: $typed).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(go)
             if let problem, !isChecking { Text(problem).foregroundStyle(.red) }
             HStack {
@@ -131,7 +131,7 @@ private struct Scan: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Scan with your device’s camera").font(.headline)
-                Text("Or open the link on it. Works once, for 2 minutes").foregroundStyle(.secondary)
+                Text("Or open the link on it.\nWorks once, for 2 minutes").foregroundStyle(.secondary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     ProgressView(value: max(0, until.timeIntervalSince(context.date)), total: SignIn.invitationLife)
                 }

@@ -83,7 +83,7 @@ struct LearnedPane: View {
             Button("Forget All", role: .destructive) { Task { await model.forget(lesson: nil) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("What you taught \(her) and the ways \(she) learned are deleted. Your history stays.")
+            Text("What you taught \(her) and the ways \(she) learned are deleted.\nYour history stays.")
         }
     }
 }

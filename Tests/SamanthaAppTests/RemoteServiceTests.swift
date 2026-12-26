@@ -122,7 +122,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         service.locksToUpdate = { true }
         device.send(.init(.update))
         let second = try await device.next(.question)
-        #expect(second.detail == "The Mac locks first, and its password isn’t saved for this device, so it has to be unlocked there.")
+        #expect(second.detail == "The Mac locks first.\nThis device can’t unlock it afterwards.")
         problem = "GitHub couldn’t be reached."
         try device.approve(second)
         let failed = try await device.next(.update)

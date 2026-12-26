@@ -19,7 +19,7 @@ package struct Pill: Equatable {
     var isNews = false
 
     package init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
-        (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text).withoutLastDot(), detail, button, fraction)
+        (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: [.problem, .muted].contains(form) ? text.aSentencePerLine : text).withoutLastDot(), detail, button, fraction)
     }
 
     init(hearing text: LiveText) { (form, self.text) = (.listening, text.withoutLastDot()) }

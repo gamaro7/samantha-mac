@@ -39,7 +39,7 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 .intro{display:grid;justify-items:center;gap:20px;padding:8px 10px 6px;text-align:center;text-wrap:balance}
 #guide .group>div{justify-content:start;align-items:start}
 #guide .group svg{flex:none;width:22px;height:22px;margin-top:1px;color:var(--acc)}
-#guide .group span{font-weight:600}
+#guide .group>div>span{font-weight:600}
 #guide .group small{margin-top:2px;font-size:15px;line-height:1.4;font-weight:400}
 #guide .group small b{font-weight:600;color:var(--ink)}
 @media (max-height:480px) and (min-width:640px){

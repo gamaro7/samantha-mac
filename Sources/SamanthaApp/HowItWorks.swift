@@ -48,7 +48,7 @@ struct HowItWorks: View {
     private func row(_ symbol: String, _ title: String, _ detail: String) -> some View {
         Label {
             Text(title)
-            Text(detail)
+            Text(detail.aSentencePerLine)
         } icon: {
             Image(systemName: symbol).foregroundStyle(.tint).frame(width: 22)
         }

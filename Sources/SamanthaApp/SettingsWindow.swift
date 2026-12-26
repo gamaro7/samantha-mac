@@ -82,11 +82,15 @@ struct SettingsView: View {
     }
 }
 
+extension String {
+    package var aSentencePerLine: String { replacing(/([.?!]”?) (?=[A-Z“])/) { "\($0.output.1)\n" } }
+}
+
 struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        Text(text.aSentencePerLine).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
