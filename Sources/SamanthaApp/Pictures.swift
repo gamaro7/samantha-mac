@@ -92,7 +92,7 @@ package enum Pictures {
         ]
         let troubles = [History.Trouble(at: at(18, 5, daysAgo: 1), said: "Order my usual coffee", step: "Pressed Order in Coffee Shop", problem: "The shop is closed until eight.")]
         let learned = LearnedPane(model: model, preferences: model.preferences, lessons: lessons, troubles: troubles)
-        pictures.append(("settings-learned", draw(learned.frame(width: 550, height: 520), scheme)))
+        pictures.append(("settings-learned", draw(learned.frame(width: 550, height: 625), scheme)))
         for tab in HistoryTab.allCases {
             let place = HistoryWindow.Place()
             place.tab = tab

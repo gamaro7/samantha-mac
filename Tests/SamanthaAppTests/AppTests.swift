@@ -101,6 +101,21 @@ private let builtIn = BuiltInProfiles.folder
     #expect(fastest < .milliseconds(50))
 }
 
+@MainActor @Test func aDeviceTakesAFailureOffTheListButNotOutOfTheHistory() async throws {
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary)
+    for (said, step) in [("Play some jazz", "Opened Tunes"), ("Order my usual coffee", "Pressed Order")] {
+        try await model.history.add(Moment(.you, said))
+        try await model.history.add(Moment(.failed, step))
+    }
+    func list() async -> SettingRow? { await model.settingRows().first { $0.shown.label == PhoneSetting.troubles([]).label } }
+    #expect(await list()?.shown.options == ["Order my usual coffee", "Play some jazz"])
+    #expect(await list()?.set?("Order my usual coffee") == nil)
+    #expect(await list()?.shown.options == ["Play some jazz"])
+    await model.setAside(nil)
+    #expect(await list()?.shown.options == [])
+    #expect(await model.history.days().flatMap(\.moments).count == 4)
+}
+
 @MainActor @Test func theAIReadsHerSettingsButNothingPrivate() async throws {
     let store = MemorySettings()
     let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences, own: .temporary)
@@ -110,7 +125,7 @@ private let builtIn = BuiltInProfiles.folder
     let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
     #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Character", "AI in use", "Version"] + Permission.allCases.map(\.name)))
     #expect(told.first { $0.label == "Comes up after" }?.value == "15 seconds")
-    #expect(labels.isDisjoint(with: ["Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
+    #expect(labels.isDisjoint(with: ["Used today", "Apps she never looks at", "What she knows", "Didn’t work lately", "Calls you", "Personality", "How it speaks"]))
     let list = OwnSetting.list(told), devices = SoundUse.allCases.flatMap { model.soundDevices[$0].all.map(\.name) }
     #expect(!list.contains("Safari\n") && !devices.contains(where: list.contains))
     #expect(list.count < 6_000, "\(list.count) characters:\n\(list)")

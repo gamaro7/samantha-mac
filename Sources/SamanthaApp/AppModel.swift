@@ -609,9 +609,13 @@ package final class AppModel {
         pastChanged += 1
     }
 
-    func troubles() async -> [History.Trouble] {
-        let now = Date.now
-        return await history.troubles(in: now.addingTimeInterval(-7 * 86_400)..<now.addingTimeInterval(60))
+    private var lately: Range<Date> { Date.now.addingTimeInterval(-7 * 86_400)..<Date.now.addingTimeInterval(60) }
+
+    func troubles() async -> [History.Trouble] { await history.troubles(in: lately) }
+
+    func setAside(_ trouble: History.Trouble.ID?) async {
+        await history.setAside(trouble, in: lately)
+        pastChanged += 1
     }
 
     func clearHistory() async throws {

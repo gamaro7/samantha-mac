@@ -156,6 +156,30 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         #expect(troubles.first?.step == "Pressed Amy in Messages" && troubles.first?.problem == "Amy isn't in your chats")
     }
 
+    @Test func aTroubleTakenOffTheListStaysInTheHistory() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        try await history.add(Moment(.you, "Order my usual coffee", at: day(3, 9)))
+        for step in ["Pressed Order", "Pressed Pay"] { try await history.add(Moment(.failed, step, at: day(3, 9))) }
+        let week = try #require(LocalTime.span(from: "2026-03-01", to: "2026-03-07", calendar: calendar))
+        try await history.setAside(#require(await history.troubles(in: week).first { $0.step == "Pressed Pay" }).id, in: week)
+        #expect(await history.troubles(in: week).map(\.step) == ["Pressed Order"])
+        #expect(await History(folder: folder.url, calendar: calendar).troubles(in: week).map(\.step) == ["Pressed Order"])
+        #expect(await history.days().flatMap(\.moments).map(\.text) == ["Pressed Pay", "Pressed Order", "Order my usual coffee"])
+    }
+
+    @Test func aResetTakesOffEveryTroubleButNotTheNextOne() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        try await history.add(Moment(.you, "Play some jazz", at: day(3, 9)))
+        for minute in 0..<30 { try await history.add(Moment(.failed, "Opened Tunes", at: day(3, 9, minute: minute))) }
+        let week = try #require(LocalTime.span(from: "2026-03-01", to: "2026-03-07", calendar: calendar))
+        await history.setAside(nil, in: week)
+        #expect(await history.troubles(in: week).isEmpty)
+        try await history.add(Moment(.failed, "Pressed Play", at: day(4, 9)))
+        #expect(await history.troubles(in: week).map(\.step) == ["Pressed Play"])
+        try await history.clear()
+        #expect(!FileManager.default.fileExists(atPath: folder.url.path(percentEncoded: false)))
+    }
+
     @Test func aLimitStopsAtThatManyDays() async throws {
         let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
         for date in 1...9 { try await history.add(Moment(.you, "Day \(date)", at: day(date))) }

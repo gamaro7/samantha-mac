@@ -89,25 +89,40 @@ public actor History {
     }
 
     public struct Trouble: Equatable, Identifiable, Sendable {
+        public let id: Moment.ID
         public let at: Date
         public let said: String
         public let step: String
         public let problem: String
-        public var id: Date { at }
 
-        public init(at: Date, said: String, step: String, problem: String) { (self.at, self.said, self.step, self.problem) = (at, said, step, problem) }
+        public init(id: Moment.ID = UUID(), at: Date, said: String, step: String, problem: String) {
+            (self.id, self.at, self.said, self.step, self.problem) = (id, at, said, step, problem)
+        }
     }
 
     public func troubles(in span: Range<Date>, limit: Int = 20) -> [Trouble] {
+        let aside = aside
+        return failures(in: span).filter { !aside.contains($0.id) }.suffix(limit).reversed()
+    }
+
+    public func setAside(_ trouble: Trouble.ID?, in span: Range<Date>) {
+        let aside = aside
+        OwnFile.write(failures(in: span).map(\.id).filter { trouble == nil || $0 == trouble || aside.contains($0) }, to: asideFile)
+    }
+
+    private var asideFile: URL { folder.appending(path: "SetAside.json") }
+    private var aside: Set<Trouble.ID> { OwnFile.read(Set<Trouble.ID>.self, from: asideFile) ?? [] }
+
+    private func failures(in span: Range<Date>) -> [Trouble] {
         var said = "", found: [Trouble] = []
         for moment in moments(in: span) {
             switch moment.kind {
             case .you: said = moment.text
-            case .failed where !said.isEmpty: found.append(Trouble(at: moment.at, said: said, step: moment.text, problem: moment.detail ?? ""))
+            case .failed where !said.isEmpty: found.append(Trouble(id: moment.id, at: moment.at, said: said, step: moment.text, problem: moment.detail ?? ""))
             default: break
             }
         }
-        return Array(found.suffix(limit).reversed())
+        return found
     }
 
     public func keep(days: Int, now: Date = .now) {

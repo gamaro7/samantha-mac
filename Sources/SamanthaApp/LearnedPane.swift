@@ -11,12 +11,14 @@ struct LearnedPane: View {
         var how: String
     }
 
+    enum List { case lessons, troubles }
+
     let model: AppModel
     @Bindable var preferences: Preferences
     @State private var lessons: [Lesson]?
     @State private var troubles: [History.Trouble]?
     @State private var draft: Draft?
-    @State private var isForgetting = false
+    @State private var resetting: List?
     private let isPicture: Bool
     private var she: String { model.status.profile.pronouns.subject }
     private var her: String { model.status.profile.pronouns.object }
@@ -31,43 +33,24 @@ struct LearnedPane: View {
             Section {
                 Toggle(isOn: $preferences.values.learns) { rowTitle(.learns(preferences.values.learns, she)) }
             }
-            Section {
-                if lessons?.isEmpty != false {
-                    Text("Nothing yet. Say “Remember that my list is the Shopping note in Notes”, or add one here").foregroundStyle(.secondary)
-                }
-                ForEach(lessons ?? []) { lesson in
-                    LabeledContent {
-                        HStack {
-                            Button("Edit") { draft = Draft(lesson: lesson.id, when: lesson.when, how: lesson.how) }
-                            Button("Forget", role: .destructive) { Task { await model.forget(lesson: lesson.id) } }
-                        }
-                    } label: {
-                        Text("“\(lesson.when)”")
-                        Text(lesson.how).foregroundStyle(.primary)
-                        Text("\(lesson.isTaught ? "Taught" : "Learned") \(lesson.at.formatted(date: .abbreviated, time: .omitted))")
-                    }
-                }
-            } header: {
-                Text(PhoneSetting.knows([], she).label)
-            } footer: {
-                HStack {
-                    Button("Add…") { draft = Draft(when: "", how: "") }
-                    Spacer()
-                    Button("Forget All…") { isForgetting = true }.disabled(lessons?.isEmpty != false)
+            Section(PhoneSetting.knows([], she).label) {
+                EditedList(
+                    items: lessons ?? [], empty: "Nothing yet. Say “Remember that my list is the Shopping note in Notes”, or add one here", open: edit, add: { _ in draft = Draft(when: "", how: "") },
+                    remove: { lesson in Task { await model.forget(lesson: lesson.id) } }, reset: { resetting = .lessons }
+                ) { lesson in
+                    Text("“\(lesson.when)”")
+                    Text(lesson.how)
+                    Text("\(lesson.isTaught ? "Taught" : "Learned") \(lesson.at.formatted(date: .abbreviated, time: .omitted))").font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Section("Didn’t work lately") {
-                if troubles?.isEmpty != false {
-                    Text("Nothing failed in the last week").foregroundStyle(.secondary)
-                }
-                ForEach(troubles ?? []) { trouble in
-                    LabeledContent {
-                        Button("Teach \(her.capitalized)…") { draft = Draft(when: trouble.said, how: "") }
-                    } label: {
-                        Text("“\(trouble.said)”")
-                        Text(trouble.problem.isEmpty ? trouble.step : "\(trouble.step): \(trouble.problem)")
-                        Text(trouble.at.formatted(date: .abbreviated, time: .shortened))
-                    }
+            Section(PhoneSetting.troubles([]).label) {
+                EditedList(
+                    items: troubles ?? [], empty: "Nothing failed in the last week", open: teach, add: teach,
+                    remove: { trouble in Task { await model.setAside(trouble.id) } }, reset: { resetting = .troubles }
+                ) { trouble in
+                    Text("“\(trouble.said)”")
+                    Text(trouble.problem.isEmpty ? trouble.step : "\(trouble.step): \(trouble.problem)").font(.callout).foregroundStyle(.secondary)
+                    Text(trouble.at.formatted(date: .abbreviated, time: .shortened)).font(.callout).foregroundStyle(.secondary)
                 }
             }
         }
@@ -79,13 +62,17 @@ struct LearnedPane: View {
         .sheet(item: $draft) { draft in
             LessonEditor(draft: draft, pronouns: model.status.profile.pronouns) { when, how in Task { await model.teach(draft.lesson, when: when, how: how) } }
         }
-        .alert("Forget everything \(she) learned?", isPresented: $isForgetting) {
-            Button("Forget All", role: .destructive) { Task { await model.forget(lesson: nil) } }
+        .alert(resetting == .troubles ? "Clear what didn’t work lately?" : "Forget everything \(she) learned?", isPresented: Binding { resetting != nil } set: { if !$0 { resetting = nil } }, presenting: resetting) { list in
+            Button("Reset", role: .destructive) { Task { if list == .lessons { await model.forget(lesson: nil) } else { await model.setAside(nil) } } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("What you taught \(her) and the ways \(she) learned are deleted.\nYour history stays.")
+        } message: { list in
+            Text(list == .lessons ? "What you taught \(her) and the ways \(she) learned are deleted.\nYour history stays." : "Your history stays.")
         }
     }
+
+    private func edit(_ lesson: Lesson) { draft = Draft(lesson: lesson.id, when: lesson.when, how: lesson.how) }
+
+    private func teach(_ trouble: History.Trouble?) { draft = Draft(when: trouble?.said ?? "", how: "") }
 }
 
 private struct LessonEditor: View {

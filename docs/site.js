@@ -298,7 +298,8 @@ const tie=flow=>{const all=flow.getBoundingClientRect(),place=k=>{const r=flow.q
   else{const from=a.b<=b.t?a.b:a.t,to=a.b<=b.t?b.t:b.b;[x,y]=[a.w<b.w?a.x:b.x,(from+to)/2];d=`M${x} ${from}V${to}`+tip(x,to,0,Math.sign(to-from))}
   e.dataset.way=w?'beside':'on';e.style.cssText=`left:${x}px;top:${y}px;${w?`width:${w}px`:''}`;return d});
  flow.querySelector('svg').innerHTML=`<path d="${lines.join('')}"/>`};
-const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
+const editedList=(title,rows,picked)=>sh(title)+g(...rows.map(([when,how,at],i)=>`<div${i===picked?' class="on"':''}><span>“${when}”<br>${how}<small>${at}</small></span></div>`),`<div class="edits"><button aria-label="Add">+</button><i></i><button aria-label="Remove"${picked===undefined?' disabled':''}>−</button>${btn('Reset…')}</div>`);
+const knows=()=>editedList(`What ${she()[0]} knows`,LESSONS,1);
 const versionRow=k=>{const u=UPDATES[k]??{t:()=>'Up to date, checked 2 hours ago',v:()=>btn('Check now')};return g(`<div><span class="upd">Version ${NOW}<small${u.bad?' style="color:var(--warn)"':''}>${lines(u.t())}</small>${u.done?`<span class="prog"><i style="width:${u.done*100}%"></i></span>`:''}</span>${u.v()}</div>`)};
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(false,'Open at login')),r('Keep this Mac awake',`While ${she()[0]} runs, it doesn’t sleep, turn off its display or lock by itself, also on battery`,sw(true,'Keep this Mac awake')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+faceRows()+pillRows()
@@ -319,10 +320,9 @@ const T={
   +sh('Devices')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a device…')}</div>`)
   +sh('While a device uses this Mac')+g(r('Cover','Hides every screen from the device’s first request until a touch at the Mac, which locks it',sw(true,'Cover')),r('Cover shows','',pop('Her animation')),r('Mac’s password','Locked by each paired device. Opens only when it confirms it’s you',btn('Change…')))
   +note('No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. If a strict network blocks the direct link, the page on the device says so.'),
- Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,`Learn from what ${s} does`)))
+ Learned:()=>{const[s]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,`Learn from what ${s} does`)))
   +knows()
-  +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`
-  +sh('Didn’t work lately')+g(r('“Order my usual coffee”','Pressed Order in Coffee Shop: The shop is closed until eight.<br>18 Dec 2026 at 18:05',btn(`Teach ${cap(o)}…`)))},
+  +editedList('Didn’t work lately',[['Order my usual coffee','<span class="sub">Pressed Order in Coffee Shop: The shop is closed until eight.</span>','18 Dec 2026 at 18:05']])},
  Permissions:()=>g(...PERMS.map(([n,w])=>r(n,w,ok('Allowed'))))+note('I work only with all three allowed.')
   +g(r('Turn a permission off','Under Privacy & Security in System Settings',btn('Open System Settings'))),
  Privacy:(to='Anthropic')=>{const n=P[who].n;return sh('History')+g(r('Keep history',`Your conversations and actions, day by day, on this Mac only. ${n} looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted`,pop('A month')),r(quiet('Search past days, or clear them'),'',btn('Show History…',' data-h="Conversations"')))

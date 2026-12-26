@@ -142,6 +142,8 @@ extension PhoneSetting {
 
     static func knows(_ lessons: [String], _ she: String) -> Self { Self(.learned, "What \(she) knows", .list, value: "", options: lessons, action: "Forget") }
 
+    static func troubles(_ requests: [String]) -> Self { Self(.learned, "Didn’t work lately", .list, value: "", options: requests, action: "Remove") }
+
     static func learns(_ isOn: Bool, _ she: String) -> Self {
         Self(.learned, "Learn from what \(she) does", note: "When a task works, \(she) keeps the steps, so next time \(she) knows which app and which way you mean", .toggle, value: onOff(isOn))
     }
@@ -224,7 +226,7 @@ struct ProfileField {
 
 extension AppModel {
     func settingRows(forAI: Bool = false) async -> [SettingRow] {
-        let learned = forAI ? [] : await lessons.all
+        let learned = forAI ? [] : await lessons.all, failed = forAI ? [] : await troubles()
         let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = await ControlPane.apps(now: values)
         let general: [SettingRow?] = [
             row(.shortcut(values.shortcut, isTaken: problem == .shortcutTaken), \.shortcut, Shortcut.Keys.allCases.map { ($0, $0.name) }),
@@ -266,6 +268,10 @@ extension AppModel {
             row(.learns(values.learns, she), \.learns),
             forAI ? nil : SettingRow(.knows(learned.map(\.when), she)) { [weak self] when in
                 if let lesson = learned.first(where: { $0.when == when }) { await self?.forget(lesson: lesson.id) }
+                return nil
+            },
+            forAI ? nil : SettingRow(.troubles(failed.map(\.said))) { [weak self] said in
+                if let trouble = failed.first(where: { $0.said == said }) { await self?.setAside(trouble.id) }
                 return nil
             },
             row(.keepHistory(values.historyDays, profile.name), \.historyDays, PhoneSetting.histories), row(.remembers(values.remembers, profile.name), \.remembers), SettingRow(.deleteMyData()),

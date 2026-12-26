@@ -464,7 +464,7 @@ Your own words work too, such as “slow down” or “halfway”. Moving the mo
 - **Goal.** For a task of more than one step, she keeps the goal and what is left until it is done, also after she sleeps or quits.
 - **Notes.** After a conversation, your AI writes a short dated note: what you said about yourself, people and plans, and what is unfinished. Read or forget them in **History**, under **Memories**.
 - **History.** Everything said and done, by day. What she took as meant for someone else is marked **Overheard**. Ask “What did I tell Amy yesterday?”, or search and clear it in **History…**.
-- **Learning.** Say “Remember that …”, and when a task works she keeps the steps. In Settings, **Learned**, add, edit or forget each, or **Teach Her…** what didn't work in the last 7 days. With learning off, what you teach still counts.
+- **Learning.** Say “Remember that …”, and when a task works she keeps the steps. In Settings, **Learned**, add, change or remove each, and teach her what didn't work in the last 7 days. With learning off, what you teach still counts.
 
 <p align="center">
   <picture>
@@ -559,7 +559,8 @@ The first choice listed is the one she starts with.
 | | **Cover shows** | Her animation or Black |
 | | **Mac's password** | Lets your paired devices unlock this Mac. Opens only when one confirms it's you. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
-| | **What she knows** | What she learned and you taught her, with **Edit**, **Forget**, **Add…** and **Forget All…** |
+| | **What she knows** | What she learned and you taught her. **+** adds, **−** removes the chosen line, a double-click edits it, and **Reset…** clears the list |
+| | **Didn't work lately** | What failed in the last 7 days. **+** teaches her the chosen line. **−** and **Reset…** take lines off the list, not out of your history |
 | **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |
 | **Privacy** | **Keep history** | A month, a week, a year or Off |
 | | **Remember past conversations** | On or off. Keeps a short note of each conversation |
