@@ -36,20 +36,29 @@ public enum ScreenCapture {
     package static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
 
     package static func shade(of app: pid_t, showing area: CGRect, isBrowser: Bool, longEdge: Int = 320) async throws -> Shade {
+        let (image, map) = try await window(of: app, showing: area, scale: 1, longEdge: longEdge)
+        let bars = isBrowser ? min(Int(browserBars / map.area.height * CGFloat(map.height)), map.height / 2) : 0
+        guard bars > 0, let top = image.cropping(to: CGRect(x: 0, y: 0, width: map.width, height: bars)),
+            let page = image.cropping(to: CGRect(x: 0, y: bars, width: map.width, height: map.height - bars))
+        else { return try Shade(image) }
+        return try Shade(page: page, bars: top, on: map)
+    }
+
+    static func lines(of app: pid_t, showing area: CGRect, inside part: CGRect) async throws -> [PictureLine] {
+        let (image, map) = try await window(of: app, showing: area, scale: 2, longEdge: 4_096)
+        return try await PictureText.lines(in: image.cropping(to: map.pixels(part)) ?? image, height: part.height)
+    }
+
+    private static func window(of app: pid_t, showing area: CGRect, scale: CGFloat, longEdge: Int) async throws -> (CGImage, ScreenMap) {
         guard isAllowed else { throw notAllowed }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let windows = content.windows.filter { $0.owningApplication?.processID == app && $0.windowLayer == 0 }
         guard let window = windows.first(where: { $0.frame == area }) ?? windows.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else {
             throw Problem("There is no window to look at.")
         }
-        let map = ScreenMap(area: window.frame, scale: 1, longEdge: longEdge), how = SCStreamConfiguration()
+        let map = ScreenMap(area: window.frame, scale: scale, longEdge: longEdge), how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor) = (map.width, map.height, false)
-        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: how)
-        let bars = isBrowser ? min(Int(browserBars / window.frame.height * CGFloat(map.height)), map.height / 2) : 0
-        guard bars > 0, let top = image.cropping(to: CGRect(x: 0, y: 0, width: map.width, height: bars)),
-            let page = image.cropping(to: CGRect(x: 0, y: bars, width: map.width, height: map.height - bars))
-        else { return try Shade(image) }
-        return try Shade(page: page, bars: top, on: map)
+        return (try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: how), map)
     }
 
     static func ringLine(around spot: CGRect, on map: ScreenMap) -> CGRect { map.pixels(spot).insetBy(dx: -8, dy: -8) }

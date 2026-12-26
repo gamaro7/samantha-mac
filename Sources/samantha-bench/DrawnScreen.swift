@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaControl
 import SamanthaCore
 import SamanthaTesting
 
@@ -41,6 +42,11 @@ extension DrawnScreen {
             for (row, line) in lines.enumerated() { pen.write(line, x: 60, y: 80 + row * 52, size: 24) }
         }
         return Photograph(jpeg: jpeg, width: width, height: height)
+    }
+
+    static func lines(of photograph: Photograph) async throws -> [PictureLine] {
+        guard let picture = NSBitmapImageRep(data: photograph.jpeg)?.cgImage else { throw BenchError("Can't read the test screen") }
+        return try await PictureText.lines(in: picture, height: Double(height))
     }
 
     private static func jpeg(_ draw: (Pen) -> Void) throws -> Data {

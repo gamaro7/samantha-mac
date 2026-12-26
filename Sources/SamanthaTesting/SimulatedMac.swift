@@ -5,7 +5,9 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(SettingsPane), ownSwitch(String), tab(Int), back, option(String, in: String)
+        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String)
+
+        var isLine: Bool { if case .line = self { true } else { false } }
     }
 
     public struct Own: Sendable {
@@ -84,14 +86,25 @@ public actor SimulatedMac: Hands {
         }
     }
 
-    struct Tab: Sendable { var address = "", searched: String?, earlier: [Tab] = [] }
+    struct Tab: Sendable {
+        var address = "", searched: String?, earlier: [Tab] = [], long: LongPage?, line = 0
+        var isBlank: Bool { searched == nil && long == nil }
+        var title: String { long?.title ?? searched.map { "\($0) - Search" } ?? "Start Page" }
+        var shown: [String] { long.map { Array($0.lines[line...].prefix(LongPage.linesOnScreen)) } ?? [] }
+
+        init(address: String = "", searched: String? = nil, earlier: [Tab] = []) { (self.address, self.searched, self.earlier, long) = (address, searched, earlier, LongPage(site: address)) }
+        init(_ page: LongPage) { (address, long) = (page.address, page) }
+
+        mutating func scroll(to line: Int) { self.line = min(max(line, 0), long?.lastStart ?? 0) }
+    }
 
     public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
 
     typealias Item = (role: String, label: String, value: String?, part: Part, isEnabled: Bool)
 
     public struct World: Sendable {
-        var front = "Finder"
+        var front = "Finder" { didSet { fronts.insert(front) } }
+        var fronts: Set<String> = []
         var chats: [String: [String]] = [
             "Amy": ["Amy: Are we still on for lunch on Friday?"],
             "Mum": ["You: See you on Sunday", "Mum: Dinner on Sunday at seven, bring dessert"],
@@ -105,6 +118,7 @@ public actor SimulatedMac: Hands {
         public var sent: [Sent] = []
         var tab = Tab()
         var tabs: [Tab] = []
+        var otherWindows: [(tabs: [Tab], tab: Tab)] = []
         var searches: [String] = []
         var address: String { get { tab.address } set { tab.address = newValue } }
         var searched: String? { tab.searched }
@@ -133,6 +147,15 @@ public actor SimulatedMac: Hands {
         public internal(set) var isCovered = false, isLocked = false, isUpdating = false
 
         public init() {}
+
+        init(reading page: LongPage, isNewTabStuck: Bool = false) { (front, tab, self.isNewTabStuck) = ("Safari", Tab(page), isNewTabStuck) }
+
+        var isNewTabStuck = false
+        var openTabs: [String] { (tabs + [tab]).map { "\($0.title) \($0.address)".lowercased() } }
+        var openWindows: [String] { (otherWindows + [(tabs, tab)]).map { ($0.tabs + [$0.tab]).map { "\($0.title) \($0.address)" }.joined(separator: " ").lowercased() } }
+
+        func hasTabs(_ names: String...) -> Bool { names.allSatisfy { name in openTabs.contains { $0.contains(name) } } }
+        var hasNoTabTwice: Bool { Set((tabs + [tab]).map(\.address)).count == tabs.count + 1 }
 
         var note: String {
             get { notes[openNote, default: ""] }
@@ -170,10 +193,11 @@ public actor SimulatedMac: Hands {
     public private(set) var world: World
 
     public typealias Camera = @Sendable (_ window: String, _ lines: [String]) throws -> Photograph
-    private let camera: Camera?
-    public init(_ world: World = World(), camera: Camera? = nil) { (self.world, self.camera) = (world, camera) }
+    public typealias Reader = @Sendable (Photograph) async throws -> [PictureLine]
+    private let camera: Camera?, reader: Reader?
+    public init(_ world: World = World(), camera: Camera? = nil, reader: Reader? = nil) { (self.world, self.camera, self.reader) = (world, camera, reader) }
     private let gate = SafetyGate()
-    private var copied: UUID?
+    private var copied: UUID?, seenList = SeenList()
     private var given: (app: String, parts: [Int: Part]) = ("", [:])
     private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
     private static let panes = [
@@ -188,9 +212,10 @@ public actor SimulatedMac: Hands {
     public func look() -> Snapshot {
         var (seen, parts) = screen()
         give(seen.focused.map { [$0] } ?? [], of: parts)
-        seen.controls.removeAll { if case .option = parts[$0.number - 1] { true } else { false } }
+        seen.controls.removeAll { if case .option = parts[$0.number - 1] { true } else { parts[$0.number - 1].isLine } }
         var text = Hasher()
         for control in seen.controls { text.combine(control.label); text.combine(control.value) }
+        text.combine(world.shownLines)
         seen.textDigest = text.finalize()
         return seen
     }
@@ -211,8 +236,8 @@ public actor SimulatedMac: Hands {
 
     public func photograph(longEdge: Int) throws -> Photograph {
         guard let camera else { throw Problem("Pictures don't work here. Use the numbers.") }
-        let seen = screen().snapshot
-        return try camera(seen.window, seen.controls.map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") })
+        let seen = look()
+        return try camera(seen.window, seen.controls.filter { $0.role != Snapshot.page }.map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") } + world.shownLines)
     }
 
     public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
@@ -227,6 +252,8 @@ public actor SimulatedMac: Hands {
             return .done
         }
     }
+
+    private var pageInFront: LongPage? { world.front == "Safari" ? world.tab.long : nil }
 
     public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { await perform(action, for: request, by: .ai) }
 
@@ -254,7 +281,7 @@ public actor SimulatedMac: Hands {
         context.hasCopied = copied == request.id
         if world.front == "TextEdit" { context.hasUnsavedWork = world.office.documents.last?.isEdited }
         switch action {
-        case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number), .select(let number, _), .slide(let number, _):
+        case .press(let number?, _), .type(let number?, _), .read(let number?, _), .hover(let number), .select(let number, _), .slide(let number, _):
             guard let found = target(number) else { return .problem("I don't see number \(number).") }
             context.target = found
             if case .slide = action, found.role != "slider" { return .problem(Problem.notASlider(number).text) }
@@ -262,6 +289,10 @@ public actor SimulatedMac: Hands {
             if case .select(_, let option) = action {
                 guard found.role == "pop-up button" else { return Problem.notAList(number, found.label).outcome }
                 context.destination = .init("menu item", option, isWeb: false)
+                if origin == .ai, snapshot.controls[number - 1].isEnabled, case .picker(let list) = parts[number - 1], let place = Words.place(of: option, among: world.options(of: list)) {
+                    let options = world.options(of: list)
+                    do throws(Problem) { try seenList.check(options[place], among: options, isOpen: world.openList == list, for: request.said) } catch { return error.outcome }
+                }
             }
         case .type(nil, _): context.target = focus
         case .open(let name): (context.opening, context.isOwn) = (Opening(name), false)
@@ -286,6 +317,14 @@ public actor SimulatedMac: Hands {
         }
         switch decision {
         case .allow:
+            if case .read(nil, _) = action, let page = pageInFront, page.isDrawn, let camera, let reader {
+                do {
+                    let picture = try await PictureReading.pass(height: Double(LongPage.linesOnScreen * LongPage.lineHeight)) {
+                        try await reader(camera("", world.shownLines))
+                    } scroll: { world.scroll($0 < 0 ? .up : .down, lines: Int(abs($0)) / LongPage.lineHeight) }
+                    return .text(page.tree.read().with(picture))
+                } catch { return Problem("\(error)").outcome }
+            }
             let outcome = apply(action)
             if case .done = outcome, SafetyGate.copies(action, context) { copied = request.id }
             return outcome
@@ -341,6 +380,7 @@ public actor SimulatedMac: Hands {
             case .send?: return send()
             case .pane(let name)?: (world.pane, world.search) = (name, "")
             case .ownPane(let name)?: world.own.pane = name
+            case .ownButton(let name)?: world.own.set(name, to: "pressed", approved: world.isApproved)
             case .picker(let name)?:
                 world.openList = name
                 return number.map { .text(Snapshot.openedList(world.options(of: name), number: $0)) } ?? .done
@@ -356,6 +396,7 @@ public actor SimulatedMac: Hands {
             case .place(let folder)?: world.go(to: folder)
             case .tab(let place)?: world.show(tab: place)
             case .back?: return world.goBack()
+            case .result?: world.followResult()
             case .file(let name)?: return world.pick(file: name, opening: click == .double)
             case let field?: world.focus = field
             case nil: break
@@ -394,15 +435,22 @@ public actor SimulatedMac: Hands {
             default: break
             }
         case .key(let combo): return world.shortcut(combo, all: selectsAll)
+        case .scroll(_, let direction, let pixels): world.scroll(direction, lines: max(1, pixels / LongPage.lineHeight))
+        case .glide(_, let glide): world.scroll(glide)
         case .copy: return world.copy(all: selectsAll)
         case .paste: return world.paste(replacing: selectsAll)
         case .menu(let path): return world.menu(path, all: selectsAll)
         case .select(let number, let option):
             if case .picker(let name)? = part(number) { return choose(option, in: name) }
-        case .read(let number):
+        case .read(nil, let place):
+            if let page = pageInFront { return .text(page.tree.read(part: place).text) }
+            return .text(snapshot.controls.map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") }.joined(separator: "\n"))
+        case .read(let number?, let place):
             switch part(number) {
             case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))
             case .noteRow(let name)?: return .text(world.notes[name, default: ""])
+            case .page?: return .text(world.tab.long?.tree.read(1, part: place).text ?? "")
+            case .line(let line)?: return .text(world.tab.long?.tree.read(LongPage.firstNode + line).text ?? "")
             case .email(let id)?:
                 world.seen.insert("email \(id)")
                 return .text(world.office.emails.first { $0.id == id }?.text ?? "")
@@ -461,7 +509,7 @@ public actor SimulatedMac: Hands {
         } else if let opened = world.openOffice(lower) {
             return opened
         } else if lower.contains(".") || lower.contains("://") {
-            if world.searched != nil { world.openTab() }
+            if !world.tab.isBlank { world.openTab() }
             browse(name)
         } else {
             return .problem("I can't find “\(name)”.")
@@ -472,7 +520,7 @@ public actor SimulatedMac: Hands {
     private func browse(_ text: String) {
         let searched = URLComponents(string: text)?.queryItems?.first { ["q", "query", "p"].contains($0.name) }?.value ?? text
         (world.front, world.focus) = ("Safari", nil)
-        world.tab = Tab(address: text, searched: searched, earlier: world.searched == nil ? [] : world.tab.earlier + [world.tab])
+        world.tab = Tab(address: text, searched: searched, earlier: world.tab.isBlank ? [] : world.tab.earlier + [world.tab])
         world.searches.append(searched)
     }
 
@@ -509,17 +557,20 @@ public actor SimulatedMac: Hands {
                 items.append(("button", "Send", nil, .send, !world.draft.isEmpty))
             }
         case "Safari":
-            window = World.title(of: world.searched)
+            window = world.tab.title
             items.append(("button", "Back", nil, .back, !world.tab.earlier.isEmpty))
             items.append(("text field", "Address and search", world.address, .address, true))
-            for (place, tab) in world.tabs.enumerated() { items.append(("radio button", World.title(of: tab.searched), "tab", .tab(place), true)) }
-            if let searched = world.searched {
+            for (place, tab) in world.tabs.enumerated() { items.append(("radio button", tab.title, "tab", .tab(place), true)) }
+            if let page = world.tab.long {
+                items.append((Snapshot.page, window, nil, .page, true))
+                for (place, line) in page.lines.enumerated() where !page.isDrawn { items.append((page.tree.role(LongPage.firstNode + place), line, nil, .line(place), true)) }
+            } else if let searched = world.searched {
                 items.append(("text", "Results for “\(searched)”", nil, .plain, true))
                 let lower = searched.lowercased()
                 let answer = lower.contains("weather") || lower.contains("wttr") ? "Today: 4 degrees and cloudy, light wind"
                     : lower.contains("train") ? "Trains every hour from 7:05, from 29 euros, about 1 hour 40 minutes" : "The first result answers it in one line"
                 items.append(("text", answer, nil, .plain, true))
-                items.append(("link", "\(searched) - first result", nil, .plain, true))
+                items.append(("link", "\(searched) - first result", nil, .result, true))
             } else {
                 items.append(("link", "Favourites", nil, .plain, true))
             }
@@ -536,6 +587,9 @@ public actor SimulatedMac: Hands {
         case "Samantha":
             window = world.own.pane.rawValue
             for (pane, _) in Own.panes { items.append(("row", pane.rawValue, pane == world.own.pane ? "selected" : nil, .ownPane(pane), true)) }
+            for (name, button) in world.own.pane == .ai ? [("On this Mac", "Set up"), ("Claude", "Add key"), ("DeepSeek", "More for DeepSeek"), ("OpenAI", "Add key")] : [] {
+                items += [("text", name, nil, .ownPane(.ai), true), ("button", button, nil, .ownButton(name), true)]
+            }
             for (control, isEnabled) in world.own.shown(in: world.own.pane) {
                 let value = world.own.values[control.label] ?? ""
                 items.append(control.isSwitch ? ("switch", control.label, value.lowercased(), .ownSwitch(control.label), isEnabled) : ("pop-up button", control.label, value, .picker(control.label), isEnabled))
@@ -550,7 +604,13 @@ public actor SimulatedMac: Hands {
         if let list = world.openList { items += world.options(of: list).map { ("menu item", $0, nil, .option($0, in: list), true) } }
         let controls = items.enumerated().map { Snapshot.Control($0.offset + 1, $0.element.role, $0.element.label, value: $0.element.value, isEnabled: $0.element.isEnabled) }
         let focused = world.focus.flatMap { focus in items.firstIndex { $0.part == focus } }.map { $0 + 1 }
-        return (Snapshot(app: world.front, window: window, focused: focused, controls: controls), items.map(\.part))
+        var seen = Snapshot(app: world.front, window: window, focused: focused, controls: controls)
+        if world.front == "Safari" {
+            seen.tabs = world.tabs.map { .init($0.title, isInFront: false) } + [.init(world.tab.title, isInFront: true)]
+            seen.otherWindows = world.otherWindows.map(\.tab.title)
+            seen.page = world.tab.isBlank ? nil : .init(title: world.tab.title, address: world.tab.address)
+        }
+        return (seen, items.map(\.part))
     }
 }
 

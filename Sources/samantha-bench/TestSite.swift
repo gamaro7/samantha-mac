@@ -79,6 +79,8 @@ final class TestSite: Sendable {
         case "form": send(Self.form(to: path.dropFirst("/form".count)), on: connection)
         case "soon": DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.send(page, on: connection) }
         case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
+        case "report": send(TestPaper.report, on: connection)
+        case "drawing": send(TestPaper.drawing, on: connection)
         case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
         default: send(page, on: connection)
         }

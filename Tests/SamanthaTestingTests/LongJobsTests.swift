@@ -227,7 +227,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
         _ = await mac.perform(.key(KeyCombo([.cmd], "s")), for: request)
         #expect(await mac.look().controls.first { $0.label == "Where" }?.value == "Desktop")
         _ = await mac.perform(.type(control: try await number(mac, "Save As"), text: "Draft"), for: request)
-        _ = await mac.perform(.select(control: try await number(mac, "Where"), option: "documents"), for: request)
+        _ = await mac.perform(.select(control: try await number(mac, "Where"), option: "documents"), for: UserRequest("Save it in Documents"))
         _ = await mac.perform(.key(KeyCombo([], "return")), for: request)
         #expect(await mac.world.office.files.contains { $0.name == "Draft.rtf" && $0.folder == "Documents" && $0.text == "one\ntwo" })
         #expect(await mac.look().place == #"App: "TextEdit", window: "Draft.rtf""#)

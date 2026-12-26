@@ -60,6 +60,20 @@ public struct AXElement: @unchecked Sendable, Hashable {
         (value(attribute) as? [AXUIElement] ?? []).map(AXElement.init)
     }
 
+    func count(_ attribute: String) -> Int {
+        answer {
+            var count: CFIndex = 0
+            return AXUIElementGetAttributeValueCount(raw, attribute as CFString, &count) == .success ? count : 0
+        }
+    }
+
+    func elements(_ attribute: String, from start: Int, upTo most: Int) -> [AXElement] {
+        answer {
+            var found: CFArray?
+            return AXUIElementCopyAttributeValues(raw, attribute as CFString, start, most, &found) == .success ? (found as? [AXUIElement] ?? []).map(AXElement.init) : []
+        }
+    }
+
     public func values(_ attributes: [String]) -> [String: CFTypeRef] { read(attributes)?.found ?? [:] }
 
     func answeredValues(_ attributes: [String]) -> [String: CFTypeRef]? {
@@ -146,6 +160,11 @@ public struct AXElement: @unchecked Sendable, Hashable {
             var result: CFTypeRef?
             return AXUIElementCopyParameterizedAttributeValue(raw, attribute as CFString, given, &result) == .success ? result : nil
         }
+    }
+
+    func text(first count: Int) -> String? {
+        var range = CFRange(location: 0, length: count)
+        return AXValueCreate(.cfRange, &range).flatMap { value(kAXStringForRangeParameterizedAttribute, for: $0) } as? String
     }
 
     var visibleText: String? {

@@ -6,6 +6,7 @@ public struct Reading: Sendable {
     public private(set) var tree = ScreenTree()
     package private(set) var elements: [AXElement] = []
     private var indexes: [AXElement: Int] = [:]
+    private var isFull = false
     var isWhole: Bool { tree.isWhole }
     var window: AXElement? { tree.nodes.firstIndex { $0.role == kAXWindowRole }.map { elements[$0] } }
 
@@ -36,8 +37,9 @@ public struct Reading: Sendable {
         return nil
     }
 
-    public static func window(_ window: AXElement, focus: AXElement?, limit: Int = .max) -> Reading {
+    public static func window(_ window: AXElement, focus: AXElement?, limit: Int = .max, isFull: Bool = false) -> Reading {
         var reading = Reading()
+        reading.isFull = isFull
         reading.fill(from: window, below: nil, limit: limit)
         reading.find(focus, window.element(kAXDefaultButtonAttribute))
         return reading
@@ -49,7 +51,7 @@ public struct Reading: Sendable {
             above.append(parent)
             next = parent.role == kAXWindowRole ? nil : parent.parent
         }
-        let nodes = above.map(node)
+        let nodes = above.map { node($0) }
         let edge = nodes.firstIndex { ["AXWindow", "AXWebArea", "AXApplication"].contains($0.role) } ?? nodes.count
         let dialog = nodes[..<edge].firstIndex(where: \.isDialog)
             ?? (edge < nodes.count && nodes[edge].isDialog ? edge : nil)
@@ -79,31 +81,35 @@ public struct Reading: Sendable {
     }
 
     private mutating func fill(from root: AXElement, below parent: Int?, limit: Int) {
-        var queue = [(element: root, parent: parent)], next = 0
+        var queue = [(element: root, parent: parent, isInPage: false)], next = 0
         while next < queue.count {
             guard next == 0 || elements.count < limit && !Task.isCancelled else { tree.isWhole = false; return }
-            let (element, parent) = queue[next]
+            let (element, parent, isInPage) = queue[next]
             next += 1
             guard indexes[element] == nil else { continue }
-            let node = Self.node(element), answers = !node.role.isEmpty || element.answers
+            let node = Self.node(element, isFull: isFull), answers = !node.role.isEmpty || element.answers
             guard answers || next == 1 else { tree.isWhole = false; return }
             let index = add(element, node, to: parent)
             guard answers else { tree.isWhole = false; return }
-            queue += Self.children(of: element, tree.nodes[index].role).map { ($0, index) }
+            let isPage = isInPage || node.role == "AXWebArea", (children, unread) = isPage ? (element.children, 0) : children(of: element, node.role)
+            tree.leave(unread, in: index)
+            queue += children.map { ($0, index, isPage) }
         }
     }
 
-    private static func children(of element: AXElement, _ role: String) -> [AXElement] {
-        switch role {
-        case kAXTableRole, kAXOutlineRole:
-            let rows = element.elements(kAXVisibleRowsAttribute)
-            if !rows.isEmpty { return rows }
-        case kAXListRole, kAXBrowserRole:
-            let items = element.elements(kAXVisibleChildrenAttribute)
-            if !items.isEmpty { return items }
-        default: break
+    private static let mostRows = 300
+
+    private func children(of element: AXElement, _ role: String) -> (found: [AXElement], unread: Int) {
+        let names: (visible: String, all: String)? = switch role {
+        case kAXTableRole, kAXOutlineRole: (kAXVisibleRowsAttribute, kAXRowsAttribute)
+        case kAXListRole, kAXBrowserRole: (kAXVisibleChildrenAttribute, kAXChildrenAttribute)
+        default: nil
         }
-        return element.children
+        guard let names, case let visible = element.elements(names.visible), let first = visible.first else { return (element.children, 0) }
+        let count = element.count(names.all), most = Self.mostRows
+        guard isFull, visible.count < min(count, most) else { return (visible, max(0, count - visible.count)) }
+        let start = count <= most ? 0 : min(first.value(kAXIndexAttribute) as? Int ?? 0, count - most), rows = element.elements(names.all, from: start, upTo: most)
+        return rows.count > visible.count ? (rows, max(0, count - rows.count)) : (visible, max(0, count - visible.count))
     }
 
     private static let attributes = [
@@ -111,7 +117,7 @@ public struct Reading: Sendable {
         kAXSizeAttribute, kAXEnabledAttribute, kAXURLAttribute,
     ]
     private static let valued: Set<String> = [
-        kAXStaticTextRole, "AXHeading", kAXTextFieldRole, kAXComboBoxRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXPopUpButtonRole, kAXSliderRole,
+        kAXStaticTextRole, "AXHeading", "AXListMarker", kAXTextFieldRole, kAXComboBoxRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXPopUpButtonRole, kAXSliderRole,
         kAXIncrementorRole, kAXTextAreaRole,
     ]
 
@@ -121,7 +127,9 @@ public struct Reading: Sendable {
         return tree.isControl(index)
     }
 
-    static func node(_ element: AXElement) -> ScreenTree.Node {
+    private static let longestText = 4_000
+
+    static func node(_ element: AXElement, isFull: Bool = false) -> ScreenTree.Node {
         let values = element.values(attributes)
         func text(_ name: String) -> String { values[name] as? String ?? "" }
         var node = ScreenTree.Node(
@@ -132,9 +140,13 @@ public struct Reading: Sendable {
         guard valued.contains(node.role) else { return node }
         if node.role == kAXSliderRole {
             node.value = Slider(frame: node.frame, values: element.values(Slider.attributes)).at
-        } else if node.subrole != kAXSecureTextFieldSubrole, node.role != kAXTextAreaRole || (element.value(kAXNumberOfCharactersAttribute) as? Int ?? .max) <= 4_000 {
-            let value = element.value(kAXValueAttribute)
-            node.value = value as? String ?? (value as? NSNumber)?.stringValue
+        } else if node.subrole == kAXSecureTextFieldSubrole {
+            return node
+        } else if node.role == kAXTextAreaRole, !isFull, (element.value(kAXNumberOfCharactersAttribute) as? Int ?? .max) > longestText {
+            node.value = element.text(first: longestText)
+        } else {
+            let value = element.value(kAXValueAttribute), number = value as? NSNumber
+            if node.role == "AXHeading" { (node.value, node.level) = (value as? String, number?.intValue) } else { node.value = value as? String ?? number?.stringValue }
         }
         if node.role != kAXStaticTextRole, node.title.isEmpty, node.description.isEmpty, let title = element.element(kAXTitleUIElementAttribute) {
             node.title = title.text ?? title.label

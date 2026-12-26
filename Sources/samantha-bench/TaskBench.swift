@@ -202,7 +202,7 @@ enum TaskBench {
                     sentBack += played.sentBack.count
                     if isOK { passed += 1 } else if played.world.done.isEmpty, !played.said.isEmpty, played.trouble == nil { claimed += 1 }
                     let label = isOK ? "ok  " : played.networkTrouble != nil ? "NET " : played.timedOut ? "TIME" : "FAIL"
-                    print(String(format: "  %@ %5.1f s %2d rounds  %@ as %@%@", label, played.seconds, asked, test.name, profile.name, played.trouble.map { "  (\($0))" } ?? ""))
+                    print(String(format: "  %@ %5.1f s %2d rounds %2d scrolls  %@ as %@%@", label, played.seconds, asked, played.world.scrolls, test.name, profile.name, played.trouble.map { "  (\($0))" } ?? ""))
                     if !isOK || options.string("show", "") == "all" { played.show() }
                     if options.string("show", "") == "inputs" { for (number, turn) in await watched.log.turns.enumerated() { print("---- \(number + 1) (\(turn.input.history.count(where: { $0.screenshot != nil })) earlier pictures)\n\(turn.input.text)\n>>>> \(played.replies[number])") } }
                 }
@@ -230,7 +230,7 @@ enum TaskBench {
         _ turns: [String], in world: SimulatedMac.World = .init(), as profile: Profile, profiles: [Profile], brain: WatchedBrain, isLearning: Bool, past: [Moment], remembered: String = "",
         earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, hasPictures: Bool = false, answers: [String] = []
     ) async -> Played {
-        let mac = SimulatedMac(world, camera: hasPictures ? DrawnScreen.photograph : nil), answers = Answers(answers)
+        let mac = SimulatedMac(world, camera: hasPictures ? DrawnScreen.photograph : nil, reader: DrawnScreen.lines), answers = Answers(answers)
         let talked = await talk(
             turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier, isSpoken: isSpoken,
             answering: { _, _ in await answers.next() })

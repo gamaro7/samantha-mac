@@ -13,7 +13,7 @@ public enum Action: Equatable, Sendable {
     case hover(control: Int)
     case select(control: Int, option: String)
     case slide(control: Int, percent: Double)
-    case read(control: Int)
+    case read(control: Int?, part: Int = 1)
     case copy
     case paste
     case open(String)

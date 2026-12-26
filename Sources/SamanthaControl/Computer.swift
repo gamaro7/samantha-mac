@@ -329,18 +329,45 @@ public actor Computer: Hands {
         return seen
     }
 
-    private static func read(_ app: App) async throws -> Shown {
+    private func read(_ aim: Aim, _ part: Int, _ request: Request) async throws -> String {
+        if let element = aim.element, element.role != "AXHeading" { return Reading.window(element, focus: nil, isFull: true).tree.read(0, part: part).text }
+        try await waitForPage(in: aim.app)
+        let reading = try await Self.read(aim.app, isFull: true).reading, index = aim.element.flatMap(reading.index)
+        guard aim.element == nil || index != nil else { throw Problem("It isn't there any more.") }
+        let read = reading.tree.read(index, part: part)
+        guard read.isEmpty, index == nil, let area = reading.tree.nodes.first?.frame, let inside = reading.tree.readArea else { return read.text }
+        let picture = try await PictureReading.pass(height: area.intersection(inside).height) {
+            try await ScreenCapture.lines(of: aim.app.pid, showing: area, inside: area.intersection(inside))
+        } scroll: { distance in
+            let outcome = await run([.scroll(control: nil, distance < 0 ? .up : .down, pixels: Int(abs(distance)))], request)
+            guard case .done = outcome else { throw Problem("It couldn't be read to the end, because it didn't scroll.") }
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        return read.with(picture)
+    }
+
+    private func waitForPage(in app: App) async throws {
+        guard app.isBrowser || app.engine != nil, window(of: app)?.subrole == kAXStandardWindowSubrole as String else { return }
+        for round in 0..<40 {
+            Self.wake(app)
+            if let page = window(of: app)?.tab.area, !page.isStillLoading, round > 15 || !page.children.isEmpty { return }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        throw Problem("The page in \(app.name) can't be read yet. Wait and read again.")
+    }
+
+    private static func read(_ app: App, isFull: Bool = false) async throws -> Shown {
         let element = app.element
         guard let window = element.windowInFront else {
             throw Problem("\(app.name) has no open window.")
         }
         let focus = element.element(kAXFocusedUIElementAttribute)
-        var reading = Reading.window(window, focus: focus)
+        var reading = Reading.window(window, focus: focus, isFull: isFull)
         if app.engine != nil, !reading.tree.hasPage {
             wake(app)
             for _ in 0..<12 where !reading.tree.hasPage {
                 try await Task.sleep(for: .milliseconds(120))
-                reading = Reading.window(window, focus: focus)
+                reading = Reading.window(window, focus: focus, isFull: isFull)
             }
         }
         let area = reading.tree.nodes.first?.frame ?? .infinite
@@ -548,9 +575,13 @@ public actor Computer: Hands {
             aim.context.terminalProgram = terminalProgram(app, aim.context.target, aim.window)
             try Self.mayType(into: aim.context, number: number)
             return aim
-        case .read(let number):
+        case .read(let number?, _):
             let (app, element, around) = try control(number)
             return try aimed(action, at: element, in: app, request, around: around)
+        case .read(nil, _):
+            let app = try await frontApp()
+            try allow(action, request, in: app)
+            return Aim(action: action, app: app, context: plain(app, request))
         case .slide(let number, _):
             let (app, element, around) = try control(number)
             let aim = try aimed(action, at: element, in: app, request, around: around)
@@ -658,15 +689,16 @@ public actor Computer: Hands {
         guard var shown else { throw Problem("Look at the screen first.") }
         let tree = shown.reading.tree
         let searches = Snapshot.searches(in: words).map { search in
-            let matches = tree.controls(matching: search), listed = Array(matches.prefix(Snapshot.mostFound)), near = tree.textsApart(listed)
-            let controls = listed.map { index in
+            let matches = tree.found(search), listed = matches.prefix(Snapshot.mostFound), near = tree.textsApart(listed.filter { $0.line == nil }.map(\.index))
+            let controls = listed.map { match in
+                let index = match.index
                 if !shown.order.contains(index) {
                     shown.order.append(index)
                     found.append(shown.reading.elements[index])
                 }
                 let number = shown.order.firstIndex(of: index)! + 1
                 given[number] = shown.reading.elements[index]
-                return tree.control(index, number: number, map: picture, near: near[index] ?? "")
+                return tree.control(index, number: number, map: picture, line: match.line, near: match.line == nil ? near[index] ?? "" : match.under)
             }
             return (search, controls, matches.count)
         }
@@ -950,9 +982,7 @@ public actor Computer: Hands {
         case .type(let number, let text):
             if number != nil, let element = aim.element { try await focus(element, aim) } else { try isStillThere(aim) }
             try await insert(text, aim, in: request.words.id, replacing: number != nil && aim.context.target.map { $0.isText && $0.role != "text area" } == true)
-        case .read:
-            guard let element = aim.element else { break }
-            return Reading.window(element, focus: nil).tree.text(of: 0)
+        case .read(_, let part): return try await read(aim, part, request)
         case .key(let combo):
             try isStillThere(aim)
             try await key(combo)

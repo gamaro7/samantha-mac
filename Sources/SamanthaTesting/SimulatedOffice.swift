@@ -532,15 +532,33 @@ extension SimulatedMac.World {
         case "TextEdit": newDocument()
         case "Notes": newNote()
         case "Mail": compose(.new)
+        case "Safari": openWindow()
         default: .done
         }
     }
 
-    static func title(of searched: String?) -> String { searched.map { "\($0) - Search" } ?? "Start Page" }
+    var shownLines: [String] { front == "Safari" ? tab.shown : [] }
+    public var scrolls: Int { done.count { if case .scroll = $0 { true } else { $0.glide != nil } } }
+
+    mutating func scroll(_ direction: Action.Direction, lines: Int) {
+        guard !direction.isAcross else { return }
+        tab.scroll(to: tab.line + (direction.isForward ? lines : -lines))
+    }
+
+    mutating func scroll(_ glide: Glide) {
+        guard let end = tab.long?.lastStart else { return }
+        tab.scroll(to: glide.goal.map { Int($0 / 100 * Double(end)) } ?? (glide.direction.isForward ? end : 0))
+    }
 
     @discardableResult mutating func openTab() -> ActionOutcome {
         tabs.append(tab)
         (tab, focus) = (.init(), .address)
+        return .done
+    }
+
+    private mutating func openWindow() -> ActionOutcome {
+        otherWindows.append((tabs, tab))
+        (tabs, tab, focus) = ([], .init(), .address)
         return .done
     }
 
@@ -551,8 +569,14 @@ extension SimulatedMac.World {
     }
 
     private mutating func closeTab() -> ActionOutcome {
-        (tab, focus) = (tabs.popLast() ?? .init(), nil)
+        if tabs.isEmpty, let window = otherWindows.popLast() { (tabs, tab) = window } else { tab = tabs.popLast() ?? .init() }
+        focus = nil
         return .done
+    }
+
+    mutating func followResult() {
+        guard let searched else { return }
+        (tab, focus) = (.init(address: "results.example.org/\(Words.normalized(searched).joined(separator: "-"))", searched: searched, earlier: tab.earlier + [tab]), nil)
     }
 
     mutating func goBack() -> ActionOutcome {
@@ -568,7 +592,7 @@ extension SimulatedMac.World {
 
     mutating func shortcut(_ combo: KeyCombo, all: Bool) -> ActionOutcome {
         switch combo {
-        case KeyCombo([.cmd], "t") where front == "Safari": openTab()
+        case KeyCombo([.cmd], "t") where front == "Safari": isNewTabStuck ? aimAtAddress() : openTab()
         case KeyCombo([.cmd], "w") where front == "Safari": closeTab()
         case KeyCombo([.cmd], "l") where front == "Safari": aimAtAddress()
         case KeyCombo([.cmd], "["), KeyCombo([.cmd], "left") where front == "Safari": goBack()
@@ -595,7 +619,7 @@ extension SimulatedMac.World {
         case "new tab": return openTab()
         case "close tab": return closeTab()
         case "new message": return compose(.new)
-        case "new", "new document", "new note": return newThing()
+        case "new", "new document", "new note", "new window": return newThing()
         case "save": return save(asNew: false)
         case "save as", "duplicate": return save(asNew: true)
         case "send", "send message": return front == "Mail" ? sendLetter() : .problem("There is nothing to send here.")
@@ -620,6 +644,7 @@ extension SimulatedMac.World {
         case "Mail": [("File", ["New Message", "Attach Files…"]), ("Edit", edit + ["Delete"]), ("Message", ["Send", "Reply", "Reply All", "Forward", "Archive", "Flag", "Move to"])]
         case "TextEdit": [("File", ["New", "Save", "Save As…", "Duplicate"]), ("Edit", edit)]
         case "Notes": [("File", ["New Note"]), ("Edit", edit)]
+        case "Safari": [("File", ["New Tab", "New Window", "Close Tab"]), ("Edit", edit)]
         case "Finder": [("File", ["Move to Trash"]), ("Edit", edit)]
         default: [("Edit", edit)]
         }

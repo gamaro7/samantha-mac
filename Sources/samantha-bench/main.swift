@@ -187,6 +187,7 @@ do {
     case "searching" where !options.string("replay", "").isEmpty: try SearchBench.replay(options)
     case "searching": EndToEnd.start { try await SearchBench.run(options) }
     case "tabs": EndToEnd.start { try await TabBench.run(options) }
+    case "papers": EndToEnd.start { try await PaperBench.run(options) }
     case "gliding": EndToEnd.start { try await GlideBench.run(options) }
     case "requests": try RequestsBench.run(options)
     case "seal": try SealBench.run(options)

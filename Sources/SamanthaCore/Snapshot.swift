@@ -118,7 +118,7 @@ public struct Snapshot: Equatable, Sendable {
     }
 
     public static func line(_ control: Control, isFocused: Bool = false) -> String {
-        var line = "#\(control.number) \(control.role) \(quote(control.label, maxLabel))"
+        var line = "#\(control.number) \(control.role) \(quote(control.label, control.role == "text" ? maxValue : maxLabel))"
         if let value = control.value, !value.isEmpty { line += " = \(quote(value, maxValue))" }
         if !control.near.isEmpty { line += " near \(quote(control.near, maxLabel))" }
         if !control.isEnabled { line += ", greyed out" }
@@ -130,7 +130,9 @@ public struct Snapshot: Equatable, Sendable {
     public static func named(_ number: Int, _ label: String) -> String { "#\(number)" + (label.isEmpty ? "" : " “\(label.cut(to: maxLabel))”") }
 
     static let noControls = "Controls: none found"
+    static let noText = "has no text that can be read."
     public static let mostFound = 100
+    public static let longestResult = 20_000
 
     public static func searches(in words: String) -> [String] {
         let parts = words.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

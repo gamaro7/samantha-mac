@@ -13,16 +13,18 @@ public struct ScreenTree: Sendable {
         public var frame: CGRect
         var isEnabled: Bool
         var url: URL?
+        public var level: Int?
+        public fileprivate(set) var unread: Int
         package fileprivate(set) var parent: Int?
         fileprivate(set) var children: [Int] = []
 
         public init(
             _ role: String, subrole: String = "", title: String = "", description: String = "", placeholder: String = "", help: String = "",
-            value: String? = nil, frame: CGRect = .zero, isEnabled: Bool = true, url: URL? = nil
+            value: String? = nil, frame: CGRect = .zero, isEnabled: Bool = true, url: URL? = nil, level: Int? = nil, unread: Int = 0
         ) {
             (self.role, self.subrole, self.title, self.description) = (role, subrole, title, description)
             (self.placeholder, self.help, self.value, self.frame) = (placeholder, help, value, frame)
-            (self.isEnabled, self.url) = (isEnabled, url)
+            (self.isEnabled, self.url, self.level, self.unread) = (isEnabled, url, level, unread)
         }
 
         public var isDialog: Bool { ScreenTree.dialogs.contains(role) || ScreenTree.dialogs.contains(subrole) }
@@ -45,6 +47,8 @@ public struct ScreenTree: Sendable {
         if let parent { nodes[parent].children.append(nodes.count - 1) }
         return nodes.count - 1
     }
+
+    public mutating func leave(_ count: Int, in index: Int) { nodes[index].unread = count }
 
     func ancestors(_ index: Int) -> [Int] {
         var found: [Int] = [], next = nodes[index].parent
@@ -84,7 +88,7 @@ public struct ScreenTree: Sendable {
     private static let movesAlone: Set<String> = ["AXSlider", "AXProgressIndicator", "AXLevelIndicator", "AXBusyIndicator"]
     private static let texts: Set<String> = ["text", "heading"]
 
-    private func innerText(_ index: Int, limit: Int = 2_000) -> String {
+    func innerText(_ index: Int, limit: Int = 2_000) -> String {
         var words: [String] = [], length = 0, queue = nodes[index].children[...]
         while let next = queue.popFirst(), length < limit {
             let node = nodes[next]
@@ -99,7 +103,7 @@ public struct ScreenTree: Sendable {
         let node = nodes[index], role = role(index)
         var names = node.title.count == 1 && node.description.count > 1 ? [node.description, node.title] : [node.title, node.description]
         if Self.texts.contains(role) { names.insert(node.value ?? "", at: 0) }
-        if !Self.fields.contains(role), !Self.texts.contains(role) { names.append(innerText(index)) }
+        if !Self.fields.contains(role), role != "text" { names.append(innerText(index)) }
         names += [node.placeholder, node.help, node.url.map(\.lastPathComponent) ?? ""]
         if let special = ["AXCloseButton": "Close", "AXMinimizeButton": "Minimize", "AXZoomButton": "Zoom", "AXFullScreenButton": "Full screen"][node.subrole] {
             names.insert(special, at: 0)
@@ -228,19 +232,6 @@ public struct ScreenTree: Sendable {
         return (found.joined(separator: " "), false)
     }
 
-    public func text(of index: Int) -> String {
-        if Self.fields.contains(role(index)) { return bareTarget(index).value ?? "" }
-        var found = "", last: Int?, queue = [index]
-        while let next = queue.popLast() {
-            let text = Self.texts.contains(role(next)) ? nodes[next].value ?? nodes[next].title : nodes[next].role == "AXImage" ? nodes[next].description : ""
-            if text.isEmpty { queue += nodes[next].children.reversed(); continue }
-            if !found.isEmpty { found += last == nodes[next].parent ? " " : "\n" }
-            found += text
-            last = nodes[next].parent
-        }
-        return found.isEmpty ? label(index) : found
-    }
-
     public func defaultButton(from index: Int?) -> Int? {
         if let defaultButton { return defaultButton }
         guard let index, isWeb(index), submits(index) || isInDialog(index) else { return nil }
@@ -319,9 +310,9 @@ public struct ScreenTree: Sendable {
         return nil
     }
 
-    public func control(_ index: Int, number: Int, map: ScreenMap?, near: String = "") -> Snapshot.Control {
+    public func control(_ index: Int, number: Int, map: ScreenMap?, line: String? = nil, near: String = "") -> Snapshot.Control {
         let frame = nodes[index].frame, spot = frame.isEmpty ? nil : map?.pixel(CGPoint(x: frame.midX, y: frame.midY))
-        return Snapshot.Control(number, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) }, near: near)
+        return Snapshot.Control(number, role(index), line ?? label(index), value: valueShown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) }, near: near)
     }
 
     public func textsApart(_ controls: [Int]) -> [Int: String] {
@@ -347,7 +338,7 @@ public struct ScreenTree: Sendable {
         return nodes.indices.filter { index in
             let role = role(index)
             guard Self.pressable.contains(role) || Self.fields.contains(role) || ["row", "cell", "image", Snapshot.page].contains(role) && !label(index).isEmpty else { return false }
-            return Self.matches(wanted, [label(index), shown(index) ?? "", role == "search field" ? role : ""])
+            return Self.matches(wanted, [label(index), valueShown(index) ?? "", role == "search field" ? role : ""])
         }
     }
 
@@ -405,7 +396,11 @@ public struct ScreenTree: Sendable {
         }.min { nodes[$0].frame.width * nodes[$0].frame.height < nodes[$1].frame.width * nodes[$1].frame.height }
     }
 
-    private func shown(_ index: Int) -> String? {
+    func isField(_ index: Int) -> Bool { Self.fields.contains(role(index)) }
+
+    func holdsBlocks(_ index: Int) -> Bool { inside(index).contains { ["AXHeading", "AXList", "AXTable"].contains(nodes[$0].role) } }
+
+    func valueShown(_ index: Int) -> String? {
         switch role(index) {
         case "checkbox", "switch", "radio button", "tab": nodes[index].value.flatMap { ["1": "on", "0": "off", "2": "mixed"][$0] }
         case "pop-up button", "slider", "stepper": nodes[index].value

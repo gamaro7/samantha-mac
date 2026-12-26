@@ -21,7 +21,7 @@ extension Action {
         case .hover(let control): "hover #\(control)"
         case .select(let control, let option): "select #\(control) \(quote(option))"
         case .slide(let control, let percent): "slide #\(control) to \(Action.percent(percent))"
-        case .read(let control): "read #\(control)"
+        case .read(let control, let part): "read" + (control.map { " #\($0)" } ?? "") + (part == 1 ? "" : " part \(part)")
         case .copy: "copy"
         case .paste: "paste"
         case .open(let name): "open \(quote(name))"
@@ -56,8 +56,8 @@ extension Action {
 
     public var control: Int? {
         switch self {
-        case .press(let control, _), .type(let control, _), .scroll(let control, _, _), .glide(let control, _): control
-        case .hover(let control), .select(let control, _), .slide(let control, _), .read(let control), .point(let control, _): control
+        case .press(let control, _), .type(let control, _), .scroll(let control, _, _), .glide(let control, _), .read(let control, _): control
+        case .hover(let control), .select(let control, _), .slide(let control, _), .point(let control, _): control
         default: nil
         }
     }

@@ -45,14 +45,17 @@ enum Tools {
         Tool(name: "ignore", about: "What the user said is meant for someone else, not you. Do nothing and say nothing."),
         Tool(name: "resume", about: "Take up again the task that Results says you stopped in the middle of, with what the user just said added to it, then end your reply. Only when what they said is about that task."),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
-        Tool(name: "find", about: "Search every control in the window and get the ones that match, with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message. Search for several controls at once with commas, like to, subject, send")]),
+        Tool(name: "find", about: "Search the whole window, also what is below the screen, for controls, headings and text, and get what matches with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the name, value or text, like message. Search for several controls at once with commas, like to, subject, send")]),
         Tool(name: "press", about: "Press a control.", fields: [control]),
         Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line. To replace everything there, call key with cmd+a and then type, both in the same reply.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
         Tool(name: "select", about: "Choose from a menu or list. When you don't know everything it offers, press it first to see.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),
         Tool(name: "slide", about: "Set a slider to a share of its length, then end your reply. For a time, work out the share from the length shown: 1:30 of 3:40 is 40.9.", fields: [
             control, Field(name: "percent", kind: .decimal, about: "0 to 100, up to one decimal, like 61.4"),
         ]),
-        Tool(name: "read", about: "Get the full text of a control or page, then end your reply.", fields: [control]),
+        Tool(name: "read", about: "Get the text of the page or window in front, also what is below the screen, then end your reply. Use it to answer from a page, never scroll to read. [Words] in brackets can be pressed: get their number with find.", fields: [
+            Field(name: "control", kind: .number, about: "Only to read one thing: the number of a control, or of a heading with all that stands under it", isRequired: false),
+            Field(name: "part", kind: .number, about: "Which part of a long text, 1 when left out", isRequired: false),
+        ]),
         Tool(name: "hover", about: "Move the pointer over a control.", fields: [control]),
         Tool(name: "key", about: "Press keys.", fields: [Field(name: "keys", kind: .text, about: "Like cmd+t, return, esc, tab, space, up or f5. Modifiers: cmd, shift, opt, ctrl")]),
         Tool(name: "scroll", about: "Scroll a control, or the page or list in the window when no control is given, with no need to look or find anything first. Give pixels to jump that far, or pace or percent to glide smoothly. Never drag a scroll bar.", fields: [
@@ -175,7 +178,7 @@ enum Tools {
         case "type": number("control").flatMap { control in text("text").map { .type(control: control, text: $0) } }
         case "select": number("control").flatMap { control in text("option").map { .select(control: control, option: $0) } }
         case "slide": number("control").flatMap { control in decimal("percent").map { .slide(control: control, percent: $0) } }
-        case "read": number("control").map(Action.read)
+        case "read": .read(control: number("control"), part: number("part") ?? 1)
         case "hover": number("control").map(Action.hover)
         case "key": text("keys").flatMap { KeyCombo($0) }.map(Action.key)
         case "scroll":
@@ -227,7 +230,7 @@ enum Tools {
         case .type(let control, let text): ("type", ["control": control ?? 0, "text": text])
         case .select(let control, let option): ("select", ["control": control, "option": option])
         case .slide(let control, let percent): ("slide", ["control": control, "percent": percent])
-        case .read(let control): ("read", ["control": control])
+        case .read(let control, let part): ("read", (control.map { ["control": $0] } ?? [:]).merging(part == 1 ? [:] : ["part": part]) { $1 })
         case .hover(let control): ("hover", ["control": control])
         case .key(let combo): ("key", ["keys": combo.text])
         case .scroll(let control, let direction, let pixels):

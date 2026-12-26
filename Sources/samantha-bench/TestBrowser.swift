@@ -5,8 +5,7 @@ import SamanthaCore
 @MainActor
 struct TestBrowser {
     let name: String, app: NSRunningApplication, isAlone: Bool
-    private let profile: BrowserProfile, ours: AXElement?
-    private var root: AXElement { .app(app.processIdentifier) }
+    private let profile: BrowserProfile?, ours: AXElement?
 
     init(_ name: String, isBeside: Bool = false) async throws {
         let old = Self.running(name)
@@ -23,6 +22,7 @@ struct TestBrowser {
             app.activate()
             try await Task.sleep(for: .milliseconds(50))
         }
+        for _ in 0..<100 where Self.window(of: app) == nil { try await Task.sleep(for: .milliseconds(100)) }
         if name == "Safari" {
             try await Task.sleep(for: .seconds(2))
             Keys.press(KeyCombo([.cmd], "n"), to: app.processIdentifier)
@@ -32,12 +32,28 @@ struct TestBrowser {
         ours = name == "Safari" ? Self.window(of: app) : nil
     }
 
+    init(_ name: String, inWindowOf link: String) async throws {
+        let old = Self.running(name)
+        guard let app = old.first, old.count == 1 else { throw BenchError("\(old.count) are open, not one") }
+        try AppProbe.shell("/usr/bin/open", "-na", name, "--args", "--new-window", link)
+        (self.name, self.app, profile, isAlone) = (name, app, nil, false)
+        var window: AXElement?
+        for _ in 0..<100 where window == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            window = Self.window(of: app).flatMap { Self.page(of: $0) == link ? $0 : nil }
+        }
+        guard let window else { throw BenchError("no new window opened") }
+        ours = window
+    }
+
+    var isInOurs: Bool { ours.map { $0 == Self.window(of: app) } ?? true }
     var tabs: Int { max(Self.window(of: app)?.outsidePages.count { $0.subrole == "AXTabButton" } ?? 0, 1) }
     var looseTabs: Int { Self.window(of: app).map(Self.loose) ?? 0 }
-    var page: String? { Self.window(of: app)?.outsidePages.first { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
+    var page: String? { Self.window(of: app).flatMap(Self.page) }
 
-    func show(_ link: URL) throws { try profile.open(link.absoluteString) }
+    func show(_ link: URL) throws { try profile?.open(link.absoluteString) }
 
+    var title: String? { Self.window(of: app)?.outsidePages.first { $0.role == "AXWebArea" }?.label }
     func isShowing(_ words: String) -> Bool { text(with: words) != nil }
 
     func text(with words: String) -> String? {
@@ -59,17 +75,19 @@ struct TestBrowser {
 
     func close() async throws {
         while let ours, Self.window(of: app) == ours { try await press(KeyCombo([.cmd], "w")) }
+        guard let profile else { return }
         if name != "Safari" || isAlone { app.terminate() }
         for _ in 0..<50 where !app.isTerminated && (name != "Safari" || isAlone) { try await Task.sleep(for: .milliseconds(100)) }
         if name != "Safari", !app.isTerminated { app.forceTerminate() }
         profile.remove()
     }
 
+    private static func page(of window: AXElement) -> String? { window.outsidePages.first { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
+
     private static func loose(_ window: AXElement) -> Int { window.outsidePages.count { $0.subrole == "AXTabButton" && ($0.frame?.width ?? 0) > 60 } }
 
     private static func window(of app: NSRunningApplication) -> AXElement? {
-        let root = AXElement.app(app.processIdentifier)
-        return root.element(kAXFocusedWindowAttribute) ?? root.element(kAXMainWindowAttribute)
+        AXElement.app(app.processIdentifier).windowInFront
     }
 
     private static func running(_ name: String) -> [NSRunningApplication] {

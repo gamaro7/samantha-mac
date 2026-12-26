@@ -33,7 +33,13 @@ public enum CommandParser {
         switch verb {
         case "press": return give(one(rest, control).map { .press(control: $0) }, "use: press #12")
         case "hover": return give(one(rest, control).map(Action.hover), "use: hover #7")
-        case "read": return give(one(rest, control).map(Action.read), "use: read #9")
+        case "read":
+            var parts = rest
+            let target = parts.first.flatMap(control)
+            if target != nil { parts.removeFirst() }
+            if parts.isEmpty { return .success(.read(control: target)) }
+            guard parts.count == 2, parts[0] == .word("part"), let part = number(parts[1]), part > 0 else { return refuse("use: read, read #9, or read part 2") }
+            return .success(.read(control: target, part: part))
         case "type":
             return give(two(rest, control, text).map { .type(control: $0, text: $1) }, "use: type #4 \"text\"")
         case "select":

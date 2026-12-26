@@ -10,12 +10,16 @@ enum TabBench {
         defer { site.close() }
         for name in options.string("app", "Google Chrome,Brave Browser,Firefox,Safari").split(separator: ",").map(String.init) {
             do {
-                let browser = try await TestBrowser(name, isBeside: only == "form")
+                let browser = try await only == "asked" ? TestBrowser(name, inWindowOf: "\(site.address)/start") : TestBrowser(name, isBeside: ["form", "several", "reading"].contains(only))
                 do {
                     if ["", "tabs"].contains(only) { try await check(browser, site.address, options.int("count", 3)) }
                     if ["", "hanging"].contains(only) { try await checkHanging(browser, site) }
                     if ["", "link"].contains(only) { try await checkLink(browser, site.address, options.int("count", 3)) }
                     if ["", "form"].contains(only) { try await checkForm(browser, site.address, options.int("count", 3)) }
+                    if ["", "several"].contains(only) { try await checkSeveral(browser, site.address) }
+                    if ["", "reading"].contains(only) { try await checkReading(browser, site.address, options) }
+                    if only == "asked" { try await checkAsked(browser, site.address, options.int("count", 3)) }
+                    if ["", "apps"].contains(only) { try await checkApps() }
                     if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
                     if ["", "message"].contains(only) { try await checkMessage(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
@@ -43,6 +47,107 @@ enum TabBench {
             let isSent = browser.isShowing("Sent: \(text)"), hasAsked = if case .question = outcome { true } else { false }
             report("\(browser.name), “\(words)” with the chat of \(chat) open", isSent == sends && hasAsked != sends, "\(isSent ? "sent" : "not sent"), \(EndToEnd.describe(outcome))")
         }
+    }
+
+    private static func checkReading(_ browser: TestBrowser, _ site: String, _ options: Options) async throws {
+        for path in ["report", "drawing"] {
+            try browser.show(URL(string: "\(site)/\(path)")!)
+            for _ in 0..<100 where browser.page != "\(site)/\(path)" { try await Task.sleep(for: .milliseconds(50)) }
+            guard NSWorkspace.shared.frontmostApplication == browser.app else { throw BenchError("it isn't in front") }
+            try await PaperBench.check(browser.name, isDrawn: path == "drawing", options)
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        let place = browser.title?.split(separator: " ").last.flatMap { Int($0) }
+        report("\(browser.name), back where the page was", place.map { $0 < 20 } == true, "\(place.map { "\($0) points" } ?? "not known") from the top")
+    }
+
+    private static func checkAsked(_ browser: TestBrowser, _ site: String, _ count: Int) async throws {
+        let computer = Computer(), request = UserRequest("Open two pages in \(browser.name), each in a tab of its own")
+        for round in 1...count {
+            let first = "\(site)/\(round.isMultiple(of: 2) ? "soon" : "one")/\(round)", second = "\(site)/two/\(round)", tabs = browser.tabs
+            var steps: [String] = [], box: Int?
+            for step in [Action.open(first), .key(KeyCombo([.cmd], "t")), .type(control: 0, text: second), .key(KeyCombo([], "return"))] {
+                guard browser.isInOurs else { throw BenchError("another window is in front") }
+                let action: Action = if case .type = step { .type(control: box, text: second) } else { step }
+                let outcome = await computer.perform([action], for: request)
+                _ = await computer.settle()
+                let seen = try await computer.look()
+                box = seen.focused
+                steps.append("\(action.line.replacing(site, with: "")): \(EndToEnd.describe(outcome)), \(browser.tabs) tabs, \(browser.page?.replacing(site, with: "") ?? "no page")")
+            }
+            report("\(browser.name), two pages asked for, round \(round)", browser.tabs == tabs + 2 && browser.page == second, steps.joined(separator: "; "))
+        }
+    }
+
+    private static func checkSeveral(_ browser: TestBrowser, _ site: String) async throws {
+        let computer = Computer(), request = UserRequest("Open these pages, each in a tab of its own")
+        func act(_ steps: [Action]) async throws -> Snapshot {
+            guard NSWorkspace.shared.frontmostApplication == browser.app else { throw BenchError("it isn't in front") }
+            for step in steps {
+                switch await computer.perform([step], for: request) {
+                case .done, .landed, .text: break
+                case let other: throw BenchError("\(step.line): \(EndToEnd.describe(other))")
+                }
+            }
+            _ = await computer.settle()
+            return try await computer.look()
+        }
+        func tell(_ what: String, _ isRight: Bool, _ seen: Snapshot) {
+            let lines = seen.text.split(separator: "\n").filter { $0.hasPrefix("Tabs") || $0.hasPrefix("Other windows") }.joined(separator: "; ")
+            report("\(browser.name), \(what)", isRight, "\(browser.tabs) tabs, \(browser.page ?? "no page"). \(lines.replacing(site, with: ""))")
+        }
+        func shows(_ seen: Snapshot, _ names: [String]) -> Bool { names.allSatisfy { seen.text.contains("/\($0)") } }
+        func link(_ name: String) -> String { "\(site)/\(name)" }
+        try browser.show(URL(string: link("lark"))!)
+        for _ in 0..<50 where browser.title != "Page /lark" {
+            _ = try? await computer.look()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let first = browser.tabs
+        for (added, name) in ["finch", "wren"].enumerated() {
+            var blank = try await act([.key(KeyCombo([.cmd], "t"))])
+            for _ in 0..<10 where blank.focused == nil {
+                try await Task.sleep(for: .milliseconds(100))
+                blank = try await computer.look()
+            }
+            tell("her new tab key", browser.tabs == first + added + 1, blank)
+            guard let box = blank.focused else { throw BenchError("the address bar isn't chosen in the new tab: \(blank.text.prefix(600))") }
+            let seen = try await act([.type(control: box, text: link(name)), .key(KeyCombo([], "return"))])
+            tell("an address in the new tab", browser.page == link(name) && browser.tabs == first + added + 1 && shows(seen, ["lark", name]) && seen.news(since: blank) == nil, seen)
+        }
+        let before = try await computer.look(), replaced = try await act([.key(KeyCombo([.cmd], "l")), .type(control: nil, text: link("robin")), .key(KeyCombo([], "return"))])
+        tell("a page that takes another's place is told", browser.tabs == first + 2 && replaced.news(since: before)?.contains("Page /wren") == true, replaced)
+        guard case .text(let list) = await computer.perform([.find("lark")], for: request), let number = list.firstMatch(of: /#(\d+) tab\b/).flatMap({ Int($0.output.1) }) else { throw BenchError("find gives no tab called lark") }
+        let back = try await act([.press(control: number)])
+        tell("back to the first tab", browser.page == link("lark") && browser.tabs == first + 2 && back.news(since: replaced) == nil, back)
+        var last = back
+        for (name, behind) in [("heron", ["lark"]), ("crane", ["lark", "heron"])] {
+            _ = try await act([.key(KeyCombo([.cmd], "n"))])
+            let seen = try await act([.key(KeyCombo([.cmd], "l")), .type(control: nil, text: link(name)), .key(KeyCombo([], "return"))])
+            tell("window \(behind.count + 1)", browser.page == link(name) && behind.allSatisfy { name in seen.otherWindows.contains { $0.contains("Page /\(name)") } } && seen.news(since: last) == nil, seen)
+            last = seen
+        }
+        for _ in 0..<2 { try await browser.press(KeyCombo([.cmd], "w")) }
+        guard case .text(let page) = await computer.perform([.read(control: nil)], for: request) else { throw BenchError("the page isn't read") }
+        report("\(browser.name), reading the page in front", page.contains("# This is /lark") && page.contains("Part 8 of a page"), page.split(separator: "\n").prefix(3).joined(separator: " / "))
+        guard browser.isAlone else { return }
+        let open = Action.open(link("finch")), start = try await computer.look(), again = try await act([open])
+        let news = again.news(since: start, after: [open]), isTwice = browser.tabs == first + 3
+        tell("a page asked for again", browser.page == link("finch") && shows(again, ["lark"]) && (isTwice ? news?.contains("is called \"Page /finch\" too") == true : news == nil && browser.tabs == first + 2), again)
+    }
+
+    private static func checkApps() async throws {
+        let ids = ["Calculator": "com.apple.calculator", "Chess": "com.apple.Chess", "Digital Color Meter": "com.apple.DigitalColorMeter"], names = ids.keys.sorted()
+        let old = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)), computer = Computer(), request = UserRequest("Open \(names.joined(separator: ", "))")
+        defer { for app in NSWorkspace.shared.runningApplications where ids.values.contains(app.bundleIdentifier ?? "") && !old.contains(app.bundleIdentifier ?? "") { app.terminate() } }
+        var seen: [String] = []
+        for name in names {
+            let outcome = await computer.perform([.open(name)], for: request)
+            _ = await computer.settle()
+            seen.append("\(name): \(EndToEnd.describe(outcome)), \(try await computer.look().app) in front")
+        }
+        let isRight = zip(names, seen).allSatisfy { $1 == "\($0): done, \($0) in front" } && NSWorkspace.shared.runningApplications.count { ids.values.contains($0.bundleIdentifier ?? "") } == names.count
+        report("three apps at once", isRight, seen.joined(separator: "; "))
     }
 
     private static func checkZoom(_ browser: TestBrowser, _ site: String) async throws {

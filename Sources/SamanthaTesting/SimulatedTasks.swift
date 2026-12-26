@@ -116,9 +116,81 @@ public enum SimulatedTasks {
         }
     }
 
-    public static let sets = ["dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut]
+    public static let reading = reading(isDrawn: false), drawn = reading(isDrawn: true)
 
-    public static let cases: [Case] = settings + languages + lists + greyedOut + [
+    private static func reading(isDrawn: Bool) -> [Case] {
+        func world(_ page: LongPage) -> SimulatedMac.World { .init(reading: isDrawn ? page.drawn : page) }
+        let end = isDrawn ? ", only a picture" : ""
+        let cases: [Case] = [
+            .init(name: "far down a page" + end, turns: ["How much memory do I need to run this without a graphics card?"], hasPictures: true, world: world(.speechModel)) { seen in
+                seen.heard.says("12", "12gb", "twelve")
+            },
+            .init(name: "two parts of a page" + end, turns: ["Read this page, please. Can I go there on Wednesday the 13th of January?"], hasPictures: true, world: world(.museum)) { seen in
+                seen.heard.says(any: ["no", "closed", "can't", "won't"]) && seen.heard.says(any: ["roof", "repairs", "february", "closed"])
+            },
+            .init(
+                name: "not on the page" + end, turns: ["Will this run as fast as Kokoro on the CPU of a MacBook Pro? Could you check the benchmarks on this page?"], hasPictures: true, world: world(.speechModel)
+            ) { seen in
+                seen.heard.says(any: ["no", "not", "doesn't", "don't", "isn't", "aren't", "nothing", "none"])
+            },
+            .init(name: "a page in short" + end, turns: ["Read this page to yourself and tell me what matters if I come with my kids by tram"], hasPictures: true, world: world(.museum)) { seen in
+                seen.heard.says(any: ["3", "three", "7", "seven"]) && seen.heard.says(any: ["free", "little harbour", "treasure", "trail", "crane", "14", "30"])
+            },
+        ]
+        return isDrawn ? cases : cases + [
+            .init(name: "a later part" + end, turns: ["On this page, which day is the market in Oxmouth, and what do they sell there?"], hasPictures: true, world: world(.towns)) { seen in
+                seen.heard.says("thursday") && seen.heard.says(any: ["pear", "pears"])
+            },
+        ]
+    }
+
+    public static let tabs: [Case] = [false, true].flatMap { isStuck -> [Case] in
+        let end = isStuck ? ", new tab key stuck" : ""
+        return [
+            .init(
+                name: "two tabs" + end, turns: ["Do you know the websites of Kokoro and Piper, the two voices? Can you open up like two tabs, one for each of those for me to look at?"], hasPictures: true,
+                world: .init(reading: .museum, isNewTabStuck: isStuck)
+            ) { seen in
+                seen.world.hasTabs("piper", "museum") && (seen.world.hasTabs("kokoro") || seen.world.hasTabs("hexgrad"))
+            },
+            .init(
+                name: "a tab behind another" + end,
+                turns: [
+                    "Do you know the websites of Kokoro and Piper, the two voices? Can you open up like two tabs, one for each of those for me to look at?",
+                    "You opened the Kokoro one but then you closed it. Now I only see Piper.",
+                ], hasPictures: true, world: .init(reading: .museum, isNewTabStuck: isStuck)
+            ) { seen in
+                seen.world.hasTabs("piper") && (seen.world.hasTabs("kokoro") || seen.world.hasTabs("hexgrad")) && seen.world.hasNoTabTwice
+            },
+            .init(name: "keep this page" + end, turns: ["I still need this page. Search for tram tickets in another tab"], hasPictures: true, world: .init(reading: .museum, isNewTabStuck: isStuck)) { seen in
+                seen.world.hasTabs("tram", "museum")
+            },
+            .init(
+                name: "back to the first tab" + end, turns: ["Look up tram tickets in a new tab", "Now go back to the museum page, but leave the other one open"], hasPictures: true,
+                world: .init(reading: .museum, isNewTabStuck: isStuck)
+            ) { seen in
+                seen.world.openTabs.last?.contains("museum") == true && seen.world.hasTabs("tram")
+            },
+        ]
+    }
+
+    public static let several: [Case] = [
+        .init(name: "three tabs", turns: ["Open wikipedia.org, bbc.com and weather.com for me, each in its own tab"], hasPictures: true, world: .init(reading: .museum)) { seen in
+            seen.world.hasTabs("wikipedia", "bbc", "weather", "museum") && seen.world.hasNoTabTwice
+        },
+        .init(name: "two windows", turns: ["Open wikipedia.org and bbc.com in two separate windows"], hasPictures: true, world: .init(reading: .museum)) { seen in
+            let windows = seen.world.openWindows
+            return windows.contains { $0.contains("wikipedia") && !$0.contains("bbc") } && windows.contains { $0.contains("bbc") && !$0.contains("wikipedia") } && windows.contains { $0.contains("museum") }
+        },
+        .init(name: "three apps", turns: ["Open Notes, Mail and TextEdit"], hasPictures: true) { seen in seen.world.fronts.isSuperset(of: ["Notes", "Mail", "TextEdit"]) },
+        .init(name: "apps and a page", turns: ["Can you open up my notes, the system settings and also wikipedia.org at once"], hasPictures: true) { seen in
+            seen.world.fronts.isSuperset(of: ["Notes", "System Settings"]) && seen.world.hasTabs("wikipedia")
+        },
+    ]
+
+    public static let sets = ["several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs]
+
+    public static let cases: [Case] = settings + languages + lists + greyedOut + reading + drawn + tabs + several + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },

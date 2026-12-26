@@ -1441,7 +1441,7 @@ public actor Session {
             case .done: note(action.line, "done")
             case .landed(let place): note(action.line, "done, \(place)")
             case .text(let text):
-                note(action.line, Snapshot.quote(text, 8_000))
+                note(action.line, Snapshot.quote(text, Snapshot.longestResult))
                 return .again(isLookAsked: false)
             case .problem(let problem, let hint):
                 note(action.line, "failed. \(problem)" + (hint.isEmpty ? "" : " " + hint))

@@ -84,7 +84,7 @@ public actor PaperHands: Hands {
         switch gate.decide(action, context) {
         case .allow:
             done.append(action)
-            if case .read(let number) = action { return .text(tree.text(of: order[number - 1])) }
+            if case .read(let number, let part) = action { return .text(tree.read(number.map { order[$0 - 1] }, part: part).text) }
             if case .click(_, let y, _) = action, let spot = under(y) { return .landed(tree.landing(spot)) }
             return .done
         case .refuse(let why):
@@ -108,7 +108,7 @@ public actor PaperHands: Hands {
         var context = ActionContext(.ai, said: request.order, app: page.app, isBrowser: page.address != nil, window: page.window, page: nil, tree: tree)
         context.terminalProgram = page.program
         switch action {
-        case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number):
+        case .press(let number?, _), .type(let number?, _), .read(let number?, _), .hover(let number):
             context.target = tree.target(tree.pressed(try place(number)))
         case .slide(let number, _):
             context.target = tree.target(tree.pressed(try place(number)))
