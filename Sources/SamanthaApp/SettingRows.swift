@@ -155,8 +155,13 @@ extension PhoneSetting {
         Self(.remote, "Cover shows", .choice, value: values.coverLook.rawValue, options: Cover.Look.allCases.map(\.rawValue), until: values.hasCover ? nil : "Cover is on")
     }
 
-    static func macPassword(isSaved: Bool) -> Self {
-        Self(.remote, "Mac’s password", note: isSaved ? "Sealed on this Mac. Unlocks it from your device" : "Not saved, so your device can’t unlock this Mac", .info, value: "", isAtMacOnly: true)
+    static func macPassword(_ devices: [PairedDevice]) -> Self {
+        func named(_ devices: [PairedDevice]) -> String { devices.map(\.name).formatted() }
+        let waiting = devices.filter { !$0.canHavePassword }, without = devices.filter { !$0.hasPassword }
+        let note = if devices.isEmpty { "Asked when you pair a device" } else if !waiting.isEmpty {
+            "Connect \(named(waiting)) once, then save it here"
+        } else if !without.isEmpty { "Not saved for \(named(without)), which can’t unlock this Mac" } else { "Locked by each paired device. Opens only when it confirms it’s you" }
+        return Self(.remote, "Mac’s password", note: note, .info, value: "", isAtMacOnly: true)
     }
 
     static func permission(_ permission: Permission, isAllowed: Bool) -> Self {
@@ -255,7 +260,7 @@ extension AppModel {
                 preferences.values.rules.neverSeen = preferences.values.rules.neverSeen.filter { ControlPane.name($0) != name }
                 return nil
             },
-            row(.cover(values), \.hasCover), row(.coverShows(values), \.coverLook, Cover.Look.allCases.map { ($0, $0.rawValue) }), SettingRow(.macPassword(isSaved: remote.password.isSaved)),
+            row(.cover(values), \.hasCover), row(.coverShows(values), \.coverLook, Cover.Look.allCases.map { ($0, $0.rawValue) }), SettingRow(.macPassword(remote.devices)),
         ]
         let keeping: [SettingRow?] = [
             row(.learns(values.learns, she), \.learns),

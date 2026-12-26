@@ -25,6 +25,9 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
     public var authenticatorData: String?
     public var signature: String?
     public var link: String?
+    public var unlockKey: String?
+    public var lock: String?
+    public var opening: String?
     public var devices: [Device]?
     public var settings: [PhoneSetting]?
     public var fields: [String: String]?
@@ -69,7 +72,7 @@ public struct Visits: Sendable {
         case left(UUID)
         case ask(String)
         case answer(String, yes: Bool, faceID: Bool)
-        case unlock(Bool)
+        case unlock(Data?)
         case shutOut
         case leftCharge
         case stop, remoteOff
@@ -326,11 +329,27 @@ public struct Visits: Sendable {
         current?.questions.removeValue(forKey: question) == nil ? [] : tell(.init(.answered, id: question))
     }
 
-    public mutating func askToUnlock(_ text: String, now: Date = .now) -> [Effect] {
+    package mutating func askToUnlock(_ text: String, sealer: Sealer, now: Date = .now) throws(MacPassword.Problem) -> [Effect] {
         guard let device = visitor else { return [] }
+        guard signIn.devices.contains(where: { $0.id == device && $0.hasPassword }) else { throw .notSaved }
+        guard let lock = signIn.lock(of: device, sealer: sealer) else { throw .cantOpen }
         let id = UUID().uuidString, step = Data("unlock \(id)".utf8)
         current?.unlocks[id] = step
-        return tell(.init(.locked, text: text, id: id, on: true, challenge: signIn.challenge(forStep: step, of: device, now: now).base64URL))
+        var message = PhoneMessage(.locked, text: text, id: id, on: true, challenge: signIn.challenge(forStep: step, of: device, now: now).base64URL)
+        message.lock = lock.base64URL
+        return tell(message)
+    }
+
+    package mutating func keep(_ password: String, for device: UUID? = nil, sealer: Sealer) throws(MacPassword.Problem) -> [Effect] {
+        try signIn.keep(password, for: device, sealer: sealer)
+        current?.unlocks = [:]
+        return [.save]
+    }
+
+    package mutating func forgetPassword() -> [Effect] {
+        signIn.forgetPassword()
+        current?.unlocks = [:]
+        return [.save]
     }
 
     public mutating func tell(_ message: PhoneMessage) -> [Effect] {
@@ -373,7 +392,8 @@ public struct Visits: Sendable {
 
     private mutating func pairing(_ link: String, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard message.type == .pair, let clientData = message.clientData.flatMap(Data.init(base64URL:)), let attestation = message.attestation.flatMap(Data.init(base64URL:)),
-            let key = message.link.flatMap(Data.init(base64URL:)), let pending = try? signIn.offer(clientData: clientData, attestation: attestation, link: key, name: message.name ?? "", now: now)
+            let key = message.link.flatMap(Data.init(base64URL:)), let unlockKey = message.unlockKey.flatMap(Data.init(base64URL:)),
+            let pending = try? signIn.offer(clientData: clientData, attestation: attestation, link: key, unlockKey: unlockKey, name: message.name ?? "", now: now)
         else { return [.send(link, .init(.problem, text: "This pairing code didn’t work. Make a new one at the Mac.")), .close(link)] }
         return [.trust(link), .send(link, .init(.offered)), .offered(pending)]
     }
@@ -382,6 +402,10 @@ public struct Visits: Sendable {
         guard let answer = message.answer,
             (try? signIn.signIn(device, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
         else { return [.send(link, .init(.problem, text: "Your device couldn’t be checked. Try again.")), .close(link)] }
+        if let key = message.unlockKey, (try? signIn.learn(Data(base64URL: key) ?? Data(), of: device)) == nil {
+            signIn.signOut(device)
+            return [.send(link, .init(.problem, text: "This device’s key isn’t the one it was paired with. Forget it at the Mac, then pair it again.")), .close(link)]
+        }
         if let name = message.name { signIn.rename(device, name) }
         var effects: [Effect] = [.trust(link)], visit = Visit(device: device, link: link), lines = missed.removeValue(forKey: device) ?? []
         if let previous = current, previous.device == device {
@@ -412,7 +436,8 @@ public struct Visits: Sendable {
     private mutating func answer(_ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard let id = message.id else { return [] }
         if let step = current?.unlocks.removeValue(forKey: id) {
-            return isApproved(step, device, message, now: now) ? takeCharge() + [.unlock(true)] : [.unlock(false)]
+            guard isApproved(step, device, message, now: now), let opening = message.opening.flatMap(Data.init(base64URL:)) else { return [.unlock(nil)] }
+            return takeCharge() + [.unlock(opening)]
         }
         guard let step = current?.questions.removeValue(forKey: id) else { return [] }
         guard message.yes == true, message.answer != nil else { return [.answer(id, yes: message.yes == true, faceID: false)] }

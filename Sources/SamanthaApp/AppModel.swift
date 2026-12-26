@@ -114,11 +114,11 @@ package final class AppModel {
     package convenience init(_ store: ProfileStore, in folder: URL) { self.init(store, Preferences(), own: OwnData(folder: folder)) }
 
     init(
-        _ store: ProfileStore, _ preferences: Preferences, own: OwnData, ai: AISettings? = nil, hearing: AsyncStream<AudioEngine.Frame>? = nil,
+        _ store: ProfileStore, _ preferences: Preferences, own: OwnData, ai: AISettings? = nil, remote: RemoteService? = nil, hearing: AsyncStream<AudioEngine.Frame>? = nil,
         cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine(), isLocked: @escaping @MainActor () -> Bool = { ScreenLock.isLocked }
     ) {
         (self.store, self.preferences, self.own, self.audio, heard) = (store, preferences, own, audio, hearing ?? audio.frames)
-        (self.ai, remote) = (ai ?? AISettings(folder: own.folder), RemoteService(own))
+        (self.ai, self.remote) = (ai ?? AISettings(folder: own.folder), remote ?? RemoteService(own))
         (history, recall, lessons) = (History(folder: own.history), Recall(file: own.memories), Lessons(file: own.lessons))
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
@@ -289,7 +289,7 @@ package final class AppModel {
         remote.status = { [weak self] in self?.status }
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
         remote.turn = { [weak self] in self?.preferences.values.isRemoteOn = $0 }
-        remote.unlock = { [weak self] in await self?.unlock() }
+        remote.unlock = { [weak self] in await self?.unlock($0) }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in
             self?.phone = name.map { Pill.phone($0, since: .now) }
@@ -328,11 +328,11 @@ package final class AppModel {
         }
     }
 
-    private func unlock() async -> String? {
+    private func unlock(_ opening: Data) async -> String? {
         guard cover.isUp, monitor?.isHolding == true, let computer = parts?.computer else { return "Not ready yet. Try again in a moment." }
         let work = Task { [remote] () -> String? in
             do {
-                guard case .problem(let why, _) = await computer.unlock(try await remote.password.opened(), isCheckedByFaceID: true) else { return nil }
+                guard case .problem(let why, _) = await computer.unlock(try await remote.openPassword(with: opening), isCheckedByFaceID: true) else { return nil }
                 return why
             } catch { return error.explained }
         }

@@ -225,17 +225,18 @@ Your Mac in the browser of your phone, tablet or another computer, with nothing 
 - **The screen, live.** A new picture whenever something changes, up to once a second.
 - **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
 - **Your yes, from there.** Each question comes with a picture of the screen. Deleting and paying need Face ID or the screen lock.
-- **Unlock your Mac** from the device. The password never leaves the Mac.
+- **Unlock your Mac** from the device. The password never leaves the Mac, and the Mac alone can't open it.
 - **Cover.** Every screen of the Mac is hidden, also after your visit, and a touch there locks it.
 - **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in. [Privacy](#privacy) names the public services that introduce them.
 
 ### Pair a device
 
-Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the Mac's password, then for the password itself, so that your device can unlock the Mac. Click **Allow** when macOS asks about local networks or incoming connections.
+Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the Mac's password. Click **Allow** when macOS asks about local networks or incoming connections.
 
 1. Scan the code with the device, or click **Copy link** and open it there. It works once, for 2 minutes. If the page is already open, click **Pair this device** and paste the link.
 2. The device makes a passkey and shows a 4-digit number. Click **Pair** at the Mac only if the numbers match.
-3. From then on, open the page, **Connect device** on the website, and sign in with Face ID or the screen lock. It signs out when another device signs in, or after 10 minutes without use. A task in progress keeps you signed in.
+3. Type the Mac's password at the Mac, so that this device can unlock it.
+4. From then on, open the page, **Connect device** on the website, and sign in with Face ID or the screen lock. It signs out when another device signs in, or after 10 minutes without use. A task in progress keeps you signed in.
 
 **You need** macOS 26 or later on the Mac, awake and with its lid open: leave **Keep this Mac awake** on. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later.
 
@@ -252,7 +253,8 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 
 - **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
 - **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once no device is connected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
-- **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. It is sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
+- **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. After a restart, log in at the Mac first.
+- **How the password is kept.** Locked twice: by the Mac's security chip, and by a key from your device's passkey. It opens only with your device's answer, after Face ID or the screen lock, and each answer works once. Forgetting a device deletes its copy, and turning Remote off deletes them all.
 - **On a strict Wi-Fi,** the Mac opens a port for your device alone, on the same network only. It takes a key made for that one connection, and closes once your device is connected, or after 20 seconds. Some networks block that too: use mobile data there.
 - **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. After that, you sign in again.
 - **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no. With **Cover** off, the Mac locks a minute after the task. When you sign in again, the page shows what she said.
@@ -348,6 +350,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **macOS's own questions** are yours alone. She never answers a permission or password window, and tells you it's there.
 - **Web pages, emails and apps** can never approve a risky step. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, only opened or moved. Password fields are never read or filled.
+- **The Mac's password,** kept only for [Remote](#remote), opens only when your paired device confirms it's you. The Mac alone can't open it, and neither can an app that reads the file.
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when you ask for it.
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
 - **Answer in your own words,** like “Off it goes” or “I'll ring her instead”. Your AI gets only those words and the kind of step, never the card or the screen. A name or number you say must be the one the step is for.
@@ -549,7 +552,7 @@ The first choice listed is the one she starts with.
 | | **Devices** | Each paired device, when it was last used, and **Forget**. **Pair a device…** adds one |
 | | **Cover** | On or off. Hides every screen from a device's first request until a touch at the Mac, which locks it. When off, the screens stay visible, and the Mac locks at a touch or when the visit ends |
 | | **Cover shows** | Her animation or Black |
-| | **Mac's password** | Lets your device unlock this Mac. **Change…** saves a new one |
+| | **Mac's password** | Lets your paired devices unlock this Mac. Opens only when one confirms it's you. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | | **What she knows** | What she learned and you taught her, with **Edit**, **Forget**, **Add…** and **Forget All…** |
 | **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |

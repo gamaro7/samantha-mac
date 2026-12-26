@@ -9,11 +9,16 @@ public struct PairedDevice: Codable, Equatable, Sendable, Identifiable {
     let sealedLink: Data
     let site: String?
     public internal(set) var lastUsed: Date
+    var unlockKey: Data?
+    var sealedPassword: Data?
+
+    package var canHavePassword: Bool { unlockKey != nil }
+    package var hasPassword: Bool { sealedPassword != nil }
 }
 
 public struct SignIn: Sendable {
     public enum Problem: Error, Equatable {
-        case noInvitation, expired, nothingToPair, badLink, unknownDevice, unknownChallenge, signedOut
+        case noInvitation, expired, nothingToPair, badLink, badKey, unknownDevice, unknownChallenge, signedOut
         case cantSeal(String)
         case passkey(Passkey.Problem)
     }
@@ -28,7 +33,7 @@ public struct SignIn: Sendable {
         public let name: String
         public let code: String
         let passkey: Passkey
-        let link: Data
+        let link: Data, unlockKey: Data
     }
 
     public static let invitationLife: TimeInterval = 120, idle: TimeInterval = 600, challengeLife: TimeInterval = 120
@@ -58,13 +63,14 @@ public struct SignIn: Sendable {
         return made
     }
 
-    public mutating func offer(clientData: Data, attestation: Data, link: Data, name: String, now: Date = .now) throws(Problem) -> Pending {
+    public mutating func offer(clientData: Data, attestation: Data, link: Data, unlockKey: Data, name: String, now: Date = .now) throws(Problem) -> Pending {
         guard let invitation else { throw .noInvitation }
         guard now < invitation.expires else { throw .expired }
         guard link.count == 32 else { throw .badLink }
+        guard DeviceSeal.accepts(unlockKey) else { throw .badKey }
         let passkey: Passkey
         do { passkey = try Passkey.registered(clientData: clientData, attestation: attestation, expecting: .init(challenge: invitation.challenge, origin: origin, site: site)) } catch { throw .passkey(error) }
-        let offered = Pending(name: Self.plain(name), code: Self.code(invitation.secret, passkey.id), passkey: passkey, link: link)
+        let offered = Pending(name: Self.plain(name), code: Self.code(invitation.secret, passkey.id), passkey: passkey, link: link, unlockKey: unlockKey)
         (self.invitation, pending) = (nil, offered)
         return offered
     }
@@ -75,7 +81,7 @@ public struct SignIn: Sendable {
         let sealed: Data
         do { sealed = try sealer.seal(pending.link, for: Self.linkLabel(id)) } catch { throw .cantSeal(error.explained) }
         devices.filter { $0.passkey.id == pending.passkey.id }.forEach { forget($0.id) }
-        let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, site: site, lastUsed: now)
+        let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, site: site, lastUsed: now, unlockKey: pending.unlockKey)
         devices.append(device)
         self.pending = nil
         return device
@@ -120,6 +126,32 @@ public struct SignIn: Sendable {
     public mutating func used(_ device: UUID, now: Date = .now) throws(Problem) {
         guard isSignedIn(device, now: now) else { throw .signedOut }
         lastUse[device] = now
+    }
+
+    mutating func learn(_ unlockKey: Data, of device: UUID) throws(Problem) {
+        guard let index = devices.firstIndex(where: { $0.id == device }) else { throw .unknownDevice }
+        guard DeviceSeal.accepts(unlockKey), devices[index].unlockKey == nil || devices[index].unlockKey == unlockKey else { throw .badKey }
+        devices[index].unlockKey = unlockKey
+    }
+
+    package mutating func keep(_ password: String, for only: UUID? = nil, sealer: Sealer) throws(MacPassword.Problem) {
+        var kept = devices
+        for index in kept.indices where only == nil || kept[index].id == only {
+            guard let key = kept[index].unlockKey else { continue }
+            do { kept[index].sealedPassword = try DeviceSeal.seal(password, for: kept[index].id, key: key, chip: sealer) } catch { throw .cantSeal }
+        }
+        devices = kept
+    }
+
+    package mutating func forgetPassword() { devices.indices.forEach { devices[$0].sealedPassword = nil } }
+
+    package func lock(of device: UUID, sealer: Sealer) -> Data? {
+        devices.first { $0.id == device }?.sealedPassword.flatMap { DeviceSeal.lock(of: $0, for: device, chip: sealer) }
+    }
+
+    package func password(of device: UUID, opening: Data, sealer: Sealer) -> String? {
+        guard let paired = devices.first(where: { $0.id == device }), let sealed = paired.sealedPassword, let key = paired.unlockKey else { return nil }
+        return DeviceSeal.open(sealed, with: opening, for: device, key: key, chip: sealer)
     }
 
     mutating func rename(_ device: UUID, _ name: String) {

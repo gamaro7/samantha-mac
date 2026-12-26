@@ -45,9 +45,10 @@ private let numbers = Atomic<Int>(0)
         }.first
     }
 
-    private func signed(_ type: PhoneMessage.Kind, _ answer: (clientData: Data, authenticatorData: Data, signature: Data), by phone: SoftPasskey, name: String? = nil, id: String? = nil, yes: Bool? = nil) -> String {
+    private func signed(_ type: PhoneMessage.Kind, _ answer: (clientData: Data, authenticatorData: Data, signature: Data), by phone: SoftPasskey, name: String? = nil, id: String? = nil, yes: Bool? = nil, opening: Data? = nil) -> String {
         var message = PhoneMessage(type, name: name, id: id, yes: yes)
         (message.passkey, message.clientData, message.authenticatorData, message.signature) = (phone.id.base64URL, answer.clientData.base64URL, answer.authenticatorData.base64URL, answer.signature.base64URL)
+        (message.unlockKey, message.opening) = (type == .open ? phone.unlockKey.base64URL : nil, opening?.base64URL)
         return text(message)
     }
 
@@ -57,7 +58,7 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.opened(link, room: Visits.invitationRoom) == [.send(link, .init(.hello, name: "MacBook Pro", version: "1.6.0"))])
         let made = phone.register(SignIn.Invitation(secret: secret, expires: .now).challenge)
         var message = PhoneMessage(.pair, name: "Safari on iPhone")
-        (message.clientData, message.attestation, message.link) = (made.clientData.base64URL, made.attestation.base64URL, self.link.base64URL)
+        (message.clientData, message.attestation, message.link, message.unlockKey) = (made.clientData.base64URL, made.attestation.base64URL, self.link.base64URL, phone.unlockKey.base64URL)
         let effects = visits.heard(link, text(message))
         guard case .offered(let pending) = effects.last else { throw SignIn.Problem.nothingToPair }
         #expect(Array(effects.dropLast()) == [.trust(link), .send(link, .init(.offered))] && pending.name == "Safari on iPhone" && pending.code == SignIn.code(secret, phone.id))
@@ -125,9 +126,9 @@ private let numbers = Atomic<Int>(0)
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         let secret = visits.invite()
         _ = visits.opened("1", room: Visits.invitationRoom)
-        let made = SoftPasskey(site: site, origin: origin).register(SignIn.Invitation(secret: secret, expires: .now).challenge)
+        let phone = SoftPasskey(site: site, origin: origin), made = phone.register(SignIn.Invitation(secret: secret, expires: .now).challenge)
         var message = PhoneMessage(.pair, name: "Device")
-        (message.clientData, message.attestation, message.link) = (made.clientData.base64URL, made.attestation.base64URL, link.base64URL)
+        (message.clientData, message.attestation, message.link, message.unlockKey) = (made.clientData.base64URL, made.attestation.base64URL, link.base64URL, phone.unlockKey.base64URL)
         _ = visits.heard("1", text(message))
         let effects = visits.pair(sealer: Sealer(file: folder.appending(path: "none/Seal"), chip: .missing))
         guard case .failed(let why) = effects.first else { Issue.record("No failure"); return }
@@ -259,34 +260,71 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.phones.devices?.map(\.name) == ["Safari on iPhone"] && visits.phones.devices?.first?.here == true)
     }
 
+    private typealias Asked = (id: String, challenge: Data, lock: Data)
+
+    private func askedToUnlock(_ visits: inout Visits, _ text: String = "Samantha can unlock it", now: Date = .now) throws -> Asked {
+        guard case .send("8", let message) = try visits.askToUnlock(text, sealer: sealer, now: now).first, message.type == .locked, message.on == true, message.text == text,
+            let id = message.id, let challenge = message.challenge.flatMap(Data.init(base64URL:)), let lock = message.lock.flatMap(Data.init(base64URL:))
+        else { throw SignIn.Problem.unknownChallenge }
+        return (id, challenge, lock)
+    }
+
+    private func unlocking(_ asked: Asked, _ phone: inout SoftPasskey) -> String {
+        signed(.answer, phone.sign(asked.challenge), by: phone, id: asked.id, yes: true, opening: phone.opening(asked.lock))
+    }
+
     @Test func aLockedMacIsUnlockedOnlyByFaceIDOnItsOwnChallengeAndThenThePhoneTakesCharge() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
-        #expect(visits.askToUnlock("Samantha can unlock it").isEmpty)
+        #expect(try visits.keep("right one", sealer: sealer) == [.save])
+        #expect(try visits.askToUnlock("Samantha can unlock it", sealer: sealer).isEmpty)
         _ = opened(&visits, device, &phone, as: "8")
-        func asked(now: Date = .now) throws -> (id: String, challenge: Data) {
-            guard case .send("8", let message) = visits.askToUnlock("Samantha can unlock it", now: now).first, message.type == .locked, message.on == true, message.text == "Samantha can unlock it",
-                let id = message.id, let challenge = message.challenge.flatMap(Data.init(base64URL:))
-            else { throw SignIn.Problem.unknownChallenge }
-            return (id, challenge)
-        }
-        let first = try asked(), second = try asked()
-        #expect(visits.heard("8", text(PhoneMessage(.answer, id: first.id, yes: true))) == [.unlock(false)])
-        #expect(visits.heard("8", signed(.answer, phone.sign(first.challenge), by: phone, id: second.id, yes: true)) == [.unlock(false)])
+        let first = try askedToUnlock(&visits), second = try askedToUnlock(&visits)
+        #expect(visits.heard("8", text(PhoneMessage(.answer, id: first.id, yes: true))) == [.unlock(nil)])
+        #expect(visits.heard("8", signed(.answer, phone.sign(first.challenge), by: phone, id: second.id, yes: true, opening: phone.opening(second.lock))) == [.unlock(nil)])
+        let silent = try askedToUnlock(&visits)
+        #expect(visits.heard("8", signed(.answer, phone.sign(silent.challenge), by: phone, id: silent.id, yes: true)) == [.unlock(nil)])
         #expect(!visits.isInCharge)
-        let third = try asked(), answer = phone.sign(third.challenge)
-        #expect(visits.heard("8", signed(.answer, answer, by: phone, id: third.id, yes: true)) == [.tookCharge, .unlock(true)])
-        #expect(visits.isInCharge)
-        #expect(visits.heard("8", signed(.answer, answer, by: phone, id: third.id, yes: true)).isEmpty)
-        let late = try asked()
-        #expect(visits.heard("8", signed(.answer, phone.sign(late.challenge), by: phone, id: late.id, yes: true), now: .now + 121) == [.unlock(false)])
+        let third = try askedToUnlock(&visits), answer = unlocking(third, &phone)
+        #expect(visits.heard("8", answer) == [.tookCharge, .unlock(phone.opening(third.lock))])
+        #expect(visits.isInCharge && visits.signIn.password(of: device.id, opening: phone.opening(third.lock), sealer: sealer) == "right one")
+        #expect(visits.heard("8", answer).isEmpty)
+        let late = try askedToUnlock(&visits)
+        #expect(visits.heard("8", unlocking(late, &phone), now: .now + 121) == [.unlock(nil)])
         guard case .send(_, let question) = visits.ask("Delete “Budget.xlsx”?", about: Data([1]), faceID: true).first, let id = question.id, let challenge = question.challenge.flatMap(Data.init(base64URL:)) else {
             throw SignIn.Problem.unknownChallenge
         }
-        let unlocking = try asked()
-        #expect(visits.heard("8", signed(.answer, phone.sign(challenge), by: phone, id: unlocking.id, yes: true)) == [.unlock(false)])
-        #expect(visits.heard("8", signed(.answer, phone.sign(unlocking.challenge), by: phone, id: id, yes: true)) == [.answer(id, yes: false, faceID: false)])
+        let last = try askedToUnlock(&visits)
+        #expect(visits.heard("8", signed(.answer, phone.sign(challenge), by: phone, id: last.id, yes: true, opening: phone.opening(last.lock))) == [.unlock(nil)])
+        #expect(visits.heard("8", signed(.answer, phone.sign(last.challenge), by: phone, id: id, yes: true)) == [.answer(id, yes: false, faceID: false)])
+    }
+
+    @Test func aDeviceWithAnotherKeyThanItWasPairedWithStaysOut() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), signed = phone.sign(SoftPasskey.opening())
+        _ = visits.opened("8", room: device.id.uuidString)
+        var message = PhoneMessage(.open)
+        (message.passkey, message.clientData, message.authenticatorData, message.signature) = (phone.id.base64URL, signed.clientData.base64URL, signed.authenticatorData.base64URL, signed.signature.base64URL)
+        message.unlockKey = SoftPasskey(site: site, origin: origin).unlockKey.base64URL
+        #expect(visits.heard("8", text(message)) == [.send("8", .init(.problem, text: "This device’s key isn’t the one it was paired with. Forget it at the Mac, then pair it again.")), .close("8")])
+        #expect(visits.visitor == nil && !visits.signIn.isSignedIn(device.id) && visits.signIn.devices[0].unlockKey == device.unlockKey)
+    }
+
+    @Test func aDeviceWithoutACopyIsToldSoAndANewCopyEndsWhatWasAskedBefore() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "8")
+        #expect(throws: MacPassword.Problem.notSaved) { try visits.askToUnlock("Samantha can unlock it", sealer: sealer) }
+        _ = try visits.keep("right one", sealer: sealer)
+        #expect(throws: MacPassword.Problem.cantOpen) { try visits.askToUnlock("Samantha can unlock it", sealer: Sealer(file: folder.appending(path: "Other"), chip: .software)) }
+        let asked = try askedToUnlock(&visits)
+        _ = try visits.keep("right one", for: device.id, sealer: sealer)
+        #expect(visits.heard("8", unlocking(asked, &phone)).isEmpty)
+        #expect(visits.forgetPassword() == [.save])
+        #expect(throws: MacPassword.Problem.notSaved) { try visits.askToUnlock("Samantha can unlock it", sealer: sealer) }
     }
 
     @Test func aTouchAtTheMacKeepsThePhoneSignedInButOnlyFaceIDPutsItInChargeAgain() throws {
@@ -295,6 +333,7 @@ private let numbers = Atomic<Int>(0)
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         _ = opened(&visits, device, &phone, as: "8")
+        _ = try visits.keep("right one", sealer: sealer)
         #expect(visits.shutOut().isEmpty)
         #expect(visits.heard("8", text(PhoneMessage(.talk, on: true))) == [.tookCharge, .hear("8", true), .talk(true)])
         guard case .send(_, let question) = visits.ask("Delete “Budget.xlsx”?", about: Data([1]), faceID: false).first, let id = question.id else { throw SignIn.Problem.unknownChallenge }
@@ -306,10 +345,8 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.heard("8", text(PhoneMessage(.answer, id: id, yes: true))).isEmpty)
         #expect(visits.heard("8", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
         #expect(!visits.isInCharge)
-        guard case .send("8", let locked) = visits.askToUnlock("Someone touched this Mac, so it locked.").first, let unlock = locked.id, let challenge = locked.challenge.flatMap(Data.init(base64URL:)) else {
-            throw SignIn.Problem.unknownChallenge
-        }
-        #expect(visits.heard("8", signed(.answer, phone.sign(challenge), by: phone, id: unlock, yes: true)) == [.tookCharge, .unlock(true)])
+        let asked = try askedToUnlock(&visits, "Someone touched this Mac, so it locked.")
+        #expect(visits.heard("8", unlocking(asked, &phone)) == [.tookCharge, .unlock(phone.opening(asked.lock))])
         #expect(visits.heard("8", text(PhoneMessage(.ask, text: "Open Safari"))) == [.ask("Open Safari")])
     }
 

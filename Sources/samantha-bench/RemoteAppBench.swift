@@ -18,15 +18,12 @@ enum RemoteAppBench {
         let voice = folder.appending(path: "question.wav")
         _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "\(question) [[slnc 8000]]"])
 
-        let phone = try await pair(built, version: version, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Devices.json"))
+        let phone = try await pair(built, version: version, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Devices.json"), password: password)
         defer { phone.stop() }
 
         defer { own.forgetSettings() }
         own.use(#"{"isRemoteOn":true,"wakesByName":false,"hasFace":false,"hasChimes":false,"rules":{"neverSeen":["com.apple.Safari"]}}"#)
-        if let password {
-            try own.useAI()
-            try await MacPassword(sealer: sealer, file: data.appending(path: "MacPassword")).save(password)
-        }
+        if password != nil { try own.useAI() }
         let trial = try copy(of: built)
         defer { endAll(in: trial) }
         var app = try await own.launch(trial), pid = app.processIdentifier
@@ -166,7 +163,7 @@ enum RemoteAppBench {
         for _ in 1...3 { try await phone.click("#back") }
     }
 
-    private static func pair(_ built: URL, version: String, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL) async throws -> ChromePhone {
+    private static func pair(_ built: URL, version: String, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL, password: String?) async throws -> ChromePhone {
         let scripts = try ["link", "remote-helper"].map { try String(contentsOf: built.appending(path: "Contents/Resources/Remote/\($0).js"), encoding: .utf8) }
         let helper = try HelperProcess(built.appending(path: "Contents/MacOS/samantha-remote"), echo: false)
         defer { helper.stop() }
@@ -184,6 +181,7 @@ enum RemoteAppBench {
         while visits.signIn.pending == nil { apply(visits.received(try await helper.next { _ in true })) }
         apply(visits.pair(sealer: sealer))
         try await phone.when("document.getElementById('go')")
+        if let password { _ = try visits.keep(password, sealer: sealer) }
         try visits.signIn.save(to: phones)
         report("remote app: paired on the published page", true, page)
         return phone

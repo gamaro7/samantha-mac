@@ -32,7 +32,7 @@ final class RemoteService {
     @ObservationIgnored var status: () -> Session.Status? = { nil }
     @ObservationIgnored var hidden: () -> Set<String> = { [] }
     @ObservationIgnored var turn: (Bool) -> Void = { _ in }
-    @ObservationIgnored var unlock: () async -> String? = { nil }
+    @ObservationIgnored var unlock: (Data) async -> String? = { _ in nil }
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
     @ObservationIgnored var settings: @MainActor () async -> [SettingRow] = { [] }
@@ -61,12 +61,13 @@ final class RemoteService {
     @ObservationIgnored private var startedAt = ContinuousClock.now
     @ObservationIgnored private let own: OwnData
     @ObservationIgnored private let sealer: Sealer
-    @ObservationIgnored let password: MacPassword
+    @ObservationIgnored private let password: MacPassword
+    @ObservationIgnored private let page: URL?
     @ObservationIgnored private let log = Logger.samantha("remote")
 
-    init(_ own: OwnData) {
-        let sealer = Sealer(folder: own.folder)
-        (self.own, self.sealer, password) = (own, sealer, MacPassword(sealer: sealer, file: own.password))
+    init(_ own: OwnData, page: URL? = RemoteService.page, password: MacPassword = MacPassword()) {
+        (self.own, self.page, self.password, sealer) = (own, page, password, Sealer(folder: own.folder))
+        try? FileManager.default.removeItem(at: own.passwordOfTheChipAlone)
         devices = signIn()?.devices ?? []
     }
 
@@ -134,26 +135,41 @@ final class RemoteService {
 
     func turnOn() async {
         guard await Self.ownerConfirms("turn on Remote") else { return }
-        askForPassword()
+        turn(true)
+        if devices.isEmpty { await pairPhone(confirmed: true) } else if canSavePassword { askForPassword() }
     }
 
     func turnedOff() {
         stop()
-        password.forget()
+        changeSaved { $0.forgetPassword() }
     }
+
+    var canSavePassword: Bool { devices.contains(where: \.canHavePassword) }
 
     func askForPassword() { pairing = .password(problem: nil) }
 
     func save(_ typed: String) async {
-        do { try await password.save(typed) } catch { return pairing = .password(problem: error.explained) }
+        do {
+            try await password.check(typed)
+            apply(try visits?.keep(typed, sealer: sealer) ?? [])
+        } catch { return pairing = .password(problem: error.explained) }
         pairing = .idle
-        guard !isRunning else { return refreshSettings() }
-        turn(true)
-        if devices.isEmpty { await pairPhone(confirmed: true) }
+        refreshSettings()
+    }
+
+    func openPassword(with opening: Data) async throws(MacPassword.Problem) -> String {
+        guard let visitor, let opened = visits?.signIn.password(of: visitor, opening: opening, sealer: sealer) else { throw .cantOpen }
+        do { try await password.check(opened) } catch {
+            guard error == .wrong else { throw error }
+            apply(visits?.forgetPassword() ?? [])
+            throw .changed
+        }
+        do { apply(try visits?.keep(opened, for: visitor, sealer: sealer) ?? []) } catch { log.error("The password couldn’t be sealed anew: \(error.explained, privacy: .public)") }
+        return opened
     }
 
     func pairPhone(confirmed: Bool = false) async {
-        guard visits != nil, let page = Self.page else { return }
+        guard visits != nil, let page else { return }
         if !confirmed { guard await Self.ownerConfirms("pair a device") else { return } }
         guard let secret = visits?.invite() else { return }
         let until = Date.now + SignIn.invitationLife
@@ -180,15 +196,27 @@ final class RemoteService {
 
     func confirm(_ yes: Bool) {
         guard case .confirming = pairing else { return }
-        apply(yes ? visits?.pair(sealer: sealer) ?? [] : visits?.decline() ?? [])
-        pairing = .idle
+        let effects = (yes ? visits?.pair(sealer: sealer) : visits?.decline()) ?? []
+        apply(effects)
+        pairing = effects.contains(.save) ? .password(problem: nil) : .idle
     }
 
     func forget(_ device: UUID) {
         if visits != nil { return apply(visits?.forget(device) ?? []) }
-        guard var signIn = signIn() else { return }
-        signIn.forget(device)
-        try? signIn.save(to: own.devices)
+        changeSaved { $0.forget(device) }
+    }
+
+    private func changeSaved(_ change: (inout SignIn) -> Void) {
+        guard var signIn = signIn(), !signIn.devices.isEmpty else { return }
+        change(&signIn)
+        keep(signIn)
+    }
+
+    private func keep(_ signIn: SignIn) {
+        do {
+            try signIn.save(to: own.devices)
+            failure = nil
+        } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
         devices = signIn.devices
     }
 
@@ -268,7 +296,7 @@ final class RemoteService {
     }
 
     private func signIn() -> SignIn? {
-        guard let site = Self.page?.host() else { return nil }
+        guard let site = page?.host() else { return nil }
         return SignIn(from: own.devices, origin: "https://\(site)", site: site)
     }
 
@@ -319,11 +347,7 @@ final class RemoteService {
             }
             switch effect {
             case .save:
-                do {
-                    try visits?.signIn.save(to: own.devices)
-                    failure = nil
-                } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
-                devices = visits?.signIn.devices ?? devices
+                if let signIn = visits?.signIn { keep(signIn) }
                 if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):
                 pairing = .confirming(name: pending.name, code: pending.code)
@@ -355,7 +379,7 @@ final class RemoteService {
             case .stop: Task { await session()?.stop() }
             case .screen(let on): watch(on)
             case .remoteOff: turn(false)
-            case .unlock(let isChecked): Task { await openMac(isChecked) }
+            case .unlock(let opening): Task { await openMac(opening) }
             case .talk(let on): on && ScreenLock.isLocked ? askToUnlock() : talks(on)
             case .sound(let rate, let samples): heard(samples, rate)
             case .shutOut: askToUnlock()
@@ -439,15 +463,16 @@ final class RemoteService {
         askedToUnlock = .now
         if let why = visits?.notReady { return tell(.init(.locked, text: why, on: true)) }
         func explained(_ next: String) -> String { problem ?? [whyLocked, next].compactMap { $0 }.joined(separator: " ") }
-        guard password.isSaved else { return tell(.init(.locked, text: explained(MacPassword.Problem.notSaved.explained), on: true)) }
-        apply(visits?.askToUnlock(explained("\(status()?.profile.name ?? "Samantha") can unlock it and work on it.")) ?? [])
+        do { apply(try visits?.askToUnlock(explained("\(status()?.profile.name ?? "Samantha") can unlock it and work on it."), sealer: sealer) ?? []) } catch {
+            tell(.init(.locked, text: explained(error.explained), on: true))
+        }
     }
 
-    private func openMac(_ isChecked: Bool) async {
+    private func openMac(_ opening: Data?) async {
         guard !isUnlocking else { return }
-        guard isChecked else { return askToUnlock("Your device couldn’t be checked. Try again.") }
+        guard let opening else { return askToUnlock("Your device couldn’t be checked. Try again.") }
         (isUnlocking, whyLocked) = (true, nil)
-        let problem = await unlock()
+        let problem = await unlock(opening)
         isUnlocking = false
         if let problem, visitor != nil, ScreenLock.isLocked { askToUnlock(whyLocked == nil ? problem : nil) } else { followLock() }
     }

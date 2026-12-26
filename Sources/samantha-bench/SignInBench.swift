@@ -13,7 +13,7 @@ enum SignInBench {
         var signIn = SignIn(origin: origin, site: site), phone = SoftPasskey(site: site, origin: origin)
         phone.count = 1
         let made = phone.register(signIn.invite().challenge), link = Data(repeating: 3, count: 32)
-        _ = try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Safari on iPhone")
+        _ = try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, unlockKey: phone.unlockKey, name: "Safari on iPhone")
         let device = try signIn.pair(sealer: Sealer(file: folder.appending(path: "Seal"), chip: .software))
         var genuine: [Duration] = []
         var used: [Answer] = []
@@ -98,15 +98,31 @@ enum SignInBench {
         ]
         func tryPairing(_ attestation: Data) {
             var other = SignIn(origin: origin, site: site)
-            _ = try? other.offer(clientData: phone.clientData("webauthn.create", other.invite().challenge), attestation: attestation, link: link, name: "Phone")
+            _ = try? other.offer(clientData: phone.clientData("webauthn.create", other.invite().challenge), attestation: attestation, link: link, unlockKey: phone.unlockKey, name: "Phone")
         }
         let brokenTimes = broken.map { name, attempt in "\(name) \(ms(clock.measure(attempt)))" }
 
         let signed = phone.sign(SoftPasskey.opening())
         let stillWorks = (try? signIn.signIn(device.id, passkey: phone.id, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature)) != nil
+        try sealing(signIn, device.id, phone, chip: Sealer(folder: folder.appending(path: "chip")), tries: options.int("openings", 1_000))
         for (name, _) in kinds { print("  \(name): \(problems[name, default: [:]].sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))") }
         report("signin", accepted == 0 && stillWorks,
             "\(accepted) of \(tries) forged or replayed answers accepted, each refused in \(spread(times)); real sign-in \(spread(genuine)); \(brokenTimes.joined(separator: ", ")); the real phone \(stillWorks ? "still signs in" : "is SHUT OUT")")
+    }
+
+    private static func sealing(_ paired: SignIn, _ device: UUID, _ phone: SoftPasskey, chip: Sealer, tries: Int) throws {
+        var signIn = paired, seals: [Duration] = [], opens: [Duration] = [], wrong = 0
+        let clock = ContinuousClock(), stranger = SoftPasskey(site: "", origin: "")
+        for round in 0..<20 {
+            let password = "password \(round)"
+            seals.append(try clock.measure { try signIn.keep(password, sealer: chip) })
+            var opened: String?
+            opens.append(clock.measure { opened = signIn.lock(of: device, sealer: chip).flatMap { signIn.password(of: device, opening: phone.opening($0), sealer: chip) } })
+            guard opened == password else { throw BenchError("the right answer didn't open the copy") }
+        }
+        guard let lock = signIn.lock(of: device, sealer: chip) else { throw BenchError("the chip didn't open its own seal") }
+        for index in 0..<tries where signIn.password(of: device, opening: index.isMultiple(of: 2) ? stranger.opening(lock) : random(0...64), sealer: chip) != nil { wrong += 1 }
+        report("password copy", wrong == 0, "\(wrong) of \(tries) wrong answers opened it; sealed in \(spread(seals)), opened in \(spread(opens)), with this Mac's security chip")
     }
 
     private static func random(_ length: ClosedRange<Int>) -> Data { Data((0..<Int.random(in: length)).map { _ in UInt8.random(in: 0...255) }) }

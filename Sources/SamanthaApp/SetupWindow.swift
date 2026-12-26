@@ -212,7 +212,7 @@ struct SetupView: View {
                     }
                     LabeledContent { EmptyView() } label: {
                         Text("Your Mac’s password")
-                        Text("Asked once, so you can unlock this Mac from another device. It stays on this Mac")
+                        Text("Asked when you pair a device, so it can unlock this Mac. It stays on this Mac")
                     }
                 } footer: {
                     if let unavailable = RemoteService.unavailable { Note(unavailable) }

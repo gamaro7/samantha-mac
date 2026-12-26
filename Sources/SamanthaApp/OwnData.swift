@@ -15,7 +15,7 @@ struct OwnData {
     var memories: URL { folder.appending(path: "Memories.json") }
     var lessons: URL { folder.appending(path: "Lessons.json") }
     var devices: URL { folder.appending(path: "Devices.json") }
-    var password: URL { folder.appending(path: "MacPassword") }
+    var passwordOfTheChipAlone: URL { folder.appending(path: "MacPassword") }
     private var caches: [URL] {
         [Bundle.main.bundleIdentifier, VoiceHelper.executable].compactMap { $0 }.map { URL.cachesDirectory.appending(path: $0, directoryHint: .isDirectory) }
     }

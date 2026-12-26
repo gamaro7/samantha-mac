@@ -1,5 +1,6 @@
 (() => {
-  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200, STUCK = 700, BUSY = ['thinking', 'acting', 'speaking', 'needs']
+  const encode = text => new TextEncoder().encode(text), SALTS = {first: encode('samantha link'), second: encode('samantha unlock')}, X25519 = {name: 'X25519'}, KEY_HEAD = [48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 110, 4, 34, 4, 32]
+  const PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200, STUCK = 700, BUSY = ['thinking', 'acting', 'speaking', 'needs']
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
@@ -28,7 +29,7 @@
 
   async function hmac(secret, label, more = new Uint8Array()) {
     const key = await crypto.subtle.importKey('raw', secret, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign'])
-    const data = new Uint8Array([...new TextEncoder().encode(label), ...more])
+    const data = new Uint8Array([...encode(label), ...more])
     return new Uint8Array(await crypto.subtle.sign('HMAC', key, data))
   }
 
@@ -51,7 +52,23 @@
     try { return await request } finally { clearTimeout(late) }
   }
 
-  const prf = credential => credential.getClientExtensionResults?.().prf?.results?.first
+  const secrets = credential => {
+    const {first, second} = credential.getClientExtensionResults?.().prf?.results ?? {}
+    return first && second ? {link: first, unlock: second} : null
+  }
+
+  async function unlocking(secret) {
+    const material = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+    const seed = await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: encode('mac password')}, material, 256)
+    return crypto.subtle.importKey('pkcs8', new Uint8Array([...KEY_HEAD, ...new Uint8Array(seed)]), X25519, true, ['deriveBits'])
+  }
+
+  const unlockKey = async secret => (await crypto.subtle.exportKey('jwk', await unlocking(secret))).x
+
+  async function openingOf(lock, secret) {
+    const once = await crypto.subtle.importKey('jwk', {kty: 'OKP', crv: 'X25519', x: lock}, X25519, false, [])
+    return url(await crypto.subtle.deriveBits({...X25519, public: once}, await unlocking(secret), 256))
+  }
 
   async function missing() {
     const needs = []
@@ -60,6 +77,7 @@
     if (!window.PublicKeyCredential) needs.push('passkeys')
     if (!window.CompressionStream) needs.push('compression streams')
     if (!window.AudioContext) needs.push('Web Audio')
+    if (!await crypto?.subtle?.generateKey(X25519, false, ['deriveBits']).catch(() => null)) needs.push('X25519 keys')
     const capabilities = await PublicKeyCredential?.getClientCapabilities?.().catch(() => null)
     if (capabilities && capabilities['extension:prf'] === false) needs.push('passkey keys (PRF)')
     return needs
@@ -173,7 +191,7 @@
   }
 
   const verified = (challenge, passkey) => asking(navigator.credentials.get({publicKey: {
-    challenge, rpId: location.hostname, allowCredentials: passkey ? [{type: 'public-key', id: passkey}] : [], userVerification: 'required', extensions: {prf: {eval: {first: SALT}}},
+    challenge, rpId: location.hostname, allowCredentials: passkey ? [{type: 'public-key', id: passkey}] : [], userVerification: 'required', extensions: {prf: {eval: SALTS}},
   }}))
   const signed = got => ({passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
 
@@ -189,27 +207,24 @@
           pubKeyCredParams: [{type: 'public-key', alg: -7}],
           authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
           attestation: 'none',
-          extensions: {prf: {eval: {first: SALT}}},
+          extensions: {prf: {eval: SALTS}},
         }}))
-        let key = prf(made)
-        if (!key) {
-          key = prf(await verified(Link.random(32), made.rawId))
-        }
-        if (!key) return show('problem', 'Can’t pair', 'This browser made the passkey but not the key Samantha needs. Try Safari or Chrome.')
-        await offer(secret, made, key)
+        const keys = secrets(made) ?? secrets(await verified(Link.random(32), made.rawId))
+        if (!keys) return show('problem', 'Can’t pair', 'This browser made the passkey but not the key Samantha needs. Try Safari or Chrome.')
+        await offer(secret, made, keys)
       } catch {
         pair(secret, 'That didn’t work. Try again.')
       }
     }})
   }
 
-  async function offer(secret, made, key) {
+  async function offer(secret, made, keys) {
     show('thinking', 'Connecting…', `Finding ${state.mac}.`)
     state.channel = await connect(secret)
-    if (!state.channel) return unreachable(() => offer(secret, made, key), 'the code still shows there. It works once, for 2 minutes')
+    if (!state.channel) return unreachable(() => offer(secret, made, keys), 'the code still shows there. It works once, for 2 minutes')
     state.passkey = made.rawId
     state.code = await code(secret, new Uint8Array(made.rawId))
-    send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(key)})
+    send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(keys.link), unlockKey: await unlockKey(keys.unlock)})
   }
 
   function signIn(why = '') {
@@ -217,17 +232,17 @@
       document.getElementById('go').disabled = true
       try {
         const got = await verified(opening(), state.passkey)
-        const key = prf(got)
-        if (!key) return show('problem', 'Can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.')
+        const keys = secrets(got)
+        if (!keys) return show('problem', 'Can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.')
         state.passkey = got.rawId
         show('thinking', 'Connecting…', `Finding ${state.mac}.`)
-        state.channel = await connect(key)
+        state.channel = await connect(keys.link)
         if (!state.channel) {
           state.passkey = null
           return unreachable(() => signIn())
         }
-        state.key = key
-        send({type: 'open', name: deviceName, ...signed(got)})
+        state.key = keys.link
+        send({type: 'open', name: deviceName, ...signed(got), unlockKey: await unlockKey(keys.unlock)})
       } catch {
         state.passkey = null
         signIn('That didn’t work. Try again, or pair this device.')
@@ -674,7 +689,8 @@
 
   async function proof(message) {
     try {
-      return {type: 'answer', id: message.id, yes: true, ...signed(await verified(Link.unbase64(message.challenge), state.passkey))}
+      const got = await verified(Link.unbase64(message.challenge), state.passkey), answer = {type: 'answer', id: message.id, yes: true, ...signed(got)}
+      return message.lock ? {...answer, opening: await openingOf(message.lock, secrets(got).unlock)} : answer
     } catch {
       return null
     }

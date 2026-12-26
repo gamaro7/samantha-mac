@@ -7,9 +7,15 @@ public struct SoftPasskey: Sendable {
     public let site: String, origin: String
     public var count: UInt32 = 0
     public var hasFaceID = true
-    private let key = P256.Signing.PrivateKey()
+    private let key = P256.Signing.PrivateKey(), unlocking = Curve25519.KeyAgreement.PrivateKey()
 
     public init(site: String, origin: String) { (self.site, self.origin) = (site, origin) }
+
+    public var unlockKey: Data { unlocking.publicKey.rawRepresentation }
+
+    public func opening(_ lock: Data) -> Data {
+        try! unlocking.sharedSecretFromKeyAgreement(with: .init(rawRepresentation: lock)).withUnsafeBytes { Data($0) }
+    }
 
     public func register(_ challenge: Data) -> (clientData: Data, attestation: Data) {
         let point = key.publicKey.x963Representation

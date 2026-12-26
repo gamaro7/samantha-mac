@@ -13,10 +13,9 @@ enum UnlockBench {
         let runs = options.int("runs", 5), asleep = options.int("asleep", 2)
         let folder = URL.temporaryDirectory.appending(path: "samantha-unlock-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let password = MacPassword(sealer: Sealer(folder: folder), file: folder.appending(path: "MacPassword"))
         let app = options.string("app", ""), visits = app.isEmpty ? 0 : options.int("visits", 1)
-        let typed = try await savedPassword(in: password, minutes: 1 + 4 * visits)
-        try await rounds(runs, asleep: asleep, password)
+        let typed = try await checkedPassword(minutes: 1 + 4 * visits)
+        try await rounds(runs, asleep: asleep, typed)
         defer { endAll(in: folder) }
         for visit in 0..<visits {
             print("visit \(visit + 1) of \(visits)")
@@ -29,11 +28,11 @@ enum UnlockBench {
         }
     }
 
-    private static func savedPassword(in password: MacPassword, minutes: Int) async throws -> String {
+    private static func checkedPassword(minutes: Int) async throws -> String {
         var problem = ""
         while true {
             guard let typed = askForPassword(minutes: minutes, problem: problem) else { throw BenchError("No password was given, so nothing was locked") }
-            do { try await password.save(typed) } catch {
+            do { try await MacPassword().check(typed) } catch {
                 guard error == .wrong else { throw error }
                 problem = "That isn’t this Mac’s password. "
                 continue
@@ -42,7 +41,7 @@ enum UnlockBench {
         }
     }
 
-    private static func rounds(_ runs: Int, asleep: Int, _ password: MacPassword) async throws {
+    private static func rounds(_ runs: Int, asleep: Int, _ password: String) async throws {
         let cover = Cover(), monitor = InputMonitor { _ in }, computer = Computer()
         defer {
             monitor.isCovered = false
@@ -59,7 +58,7 @@ enum UnlockBench {
             try await Task.sleep(for: .seconds(2))
             if sleeps { try await sleepDisplay() }
             let isAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0, start = ContinuousClock.now
-            let outcome = await computer.unlock(try await password.opened(), isCheckedByFaceID: true)
+            let outcome = await computer.unlock(password, isCheckedByFaceID: true)
             let took = Int(start.millisecondsToNow)
             var problem: String?
             if case .problem(let why, _) = outcome { problem = why }
@@ -75,7 +74,7 @@ enum UnlockBench {
     private static func askForPassword(minutes: Int, problem: String) -> String? {
         let alert = NSAlert(), field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         alert.messageText = "This test locks and unlocks this Mac"
-        alert.informativeText = "\(problem)Type this Mac’s password. It is checked here, sealed for this test and deleted at its end. Then leave the Mac alone for about \(minutes == 1 ? "a minute" : "\(minutes) minutes")."
+        alert.informativeText = "\(problem)Type this Mac’s password. It is checked here, and gone when this test ends. Then leave the Mac alone for about \(minutes == 1 ? "a minute" : "\(minutes) minutes")."
         alert.accessoryView = field
         alert.addButton(withTitle: "Start")
         alert.addButton(withTitle: "Cancel")

@@ -47,9 +47,9 @@ struct RemotePane: View {
                     }
                     .disabled(!preferences.values.hasCover)
                     LabeledContent {
-                        Button("Change…") { remote.askForPassword() }.disabled(remote.pairing != .idle)
+                        Button("Change…") { remote.askForPassword() }.disabled(remote.pairing != .idle || !remote.canSavePassword)
                     } label: {
-                        rowTitle(.macPassword(isSaved: remote.password.isSaved))
+                        rowTitle(.macPassword(remote.devices))
                     }
                 }
                 Section { Note("No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. A few strict networks block the direct link. The page on the device says so when that happens.") }
@@ -95,7 +95,7 @@ private struct PasswordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your Mac’s password").font(.headline)
-            Text("So you can unlock this Mac from another device, once that device confirms it’s you. It is sealed by this Mac’s security chip and never leaves this Mac.").foregroundStyle(.secondary)
+            Text("So you can unlock this Mac from another device. It never leaves this Mac, and opens only when a paired device confirms it’s you.").foregroundStyle(.secondary)
             SecureField("Password", text: $typed).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(go)
             if let problem, !isChecking { Text(problem).foregroundStyle(.red) }
             HStack {

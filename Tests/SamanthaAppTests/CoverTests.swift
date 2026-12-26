@@ -308,15 +308,13 @@ final class PaperDefaults: UserDefaults {
         #expect(await mac.comes(to: lockedThenDown))
     }
 
-    @Test func turningRemoteOffLocksAndForgetsThePasswordInItsOwnFolder() async throws {
-        let own = OwnData.temporary, (model, mac) = try visited(own) { $0.isRemoteOn = true }
-        try OwnFile.save(Data("sealed".utf8), to: own.password)
-        #expect(model.remote.password.isSaved)
+    @Test func turningRemoteOffLocks() async throws {
+        let (model, mac) = try visited { $0.isRemoteOn = true }
         model.phoneInCharge(false)
         let before = model.preferences.values
         model.preferences.values.isRemoteOn = false
         model.preferencesChanged(from: before)
-        #expect(await mac.comes(to: lockedThenDown) && !model.remote.password.isSaved)
+        #expect(await mac.comes(to: lockedThenDown))
     }
 
     @Test func quittingLocksFirstAndWaitsWhileTheMacWontLock() async throws {
