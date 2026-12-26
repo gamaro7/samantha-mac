@@ -242,6 +242,65 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(Snapshot.line(.init(4, "button", "Delete", at: .init(x: 7, y: 9), near: "Invoice March")) == #"#4 button "Delete" near "Invoice March" @7,9"#)
     }
 
+    private func browser(_ tabs: [String], front: Int?, page: String, windows: [String] = []) -> Snapshot {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", page, frame: window)), bar = $0.add(node("AXTabGroup"), to: top)
+            for (place, name) in tabs.enumerated() { $0.add(node("AXRadioButton", name, value: front.map { $0 == place ? "1" : "0" }, subrole: "AXTabButton"), to: bar) }
+            let web = $0.add(.init("AXWebArea", title: page, frame: window, url: URL(string: "https://voices.example/\(page)")), to: top)
+            $0.add(node("AXRadioButton", "A tab in the page", value: "1", subrole: "AXTabButton"), to: web)
+        }
+        var seen = screen.snapshot(app: "Firefox", window: page, area: window).snapshot
+        seen.otherWindows = windows
+        return seen
+    }
+
+    @Test func sheSeesTheOpenTabsAndWindows() {
+        let two = browser(["Lark", "Finch"], front: 1, page: "Finch", windows: ["Mail", ""])
+        #expect(two.text.contains(#"Tabs: "Lark", "Finch" (in front)"#) && !two.text.contains("A tab in the page"))
+        #expect(two.text.contains(#"Other windows of this app: "Mail""#))
+        #expect(!browser([], front: nil, page: "Finch").text.contains("Tabs:") && !browser(["Lark"], front: 0, page: "Lark").text.contains("Other windows"))
+        let many = browser((1...30).map { "Tab \($0)" }, front: 29, page: "Tab 30").text
+        #expect(many.contains(#""Tab 30" (in front)"#) && many.contains("and 18 more") && !many.contains(#""Tab 15""#))
+    }
+
+    @Test func sheIsToldWhenAPageTookThePlaceOfAnother() {
+        let lark = browser(["Lark"], front: 0, page: "Lark"), told = #""Finch" took the place of "Lark" in the same tab, so "Lark" isn't open there any more. If the user wants both, call open with https://voices.example/Lark."#
+        #expect(browser(["Finch"], front: 0, page: "Finch").news(since: lark) == told)
+        #expect(browser(["Lark", "Finch"], front: 1, page: "Finch").news(since: lark) == nil, "It got a tab of its own")
+        #expect(browser(["Lark", "Finch"], front: 0, page: "Lark").news(since: browser(["Lark", "Finch"], front: 1, page: "Finch")) == nil, "She went to the other tab")
+        #expect(browser(["Lark"], front: 0, page: "Lark").news(since: lark) == nil && browser(["Finch"], front: 0, page: "Finch").news(since: nil) == nil)
+        #expect(browser(["Finch"], front: nil, page: "Finch").news(since: browser(["Lark"], front: nil, page: "Lark")) == told, "With one tab it needs no mark")
+        #expect(browser(["A", "Finch"], front: nil, page: "Finch").news(since: browser(["A", "Lark"], front: nil, page: "Lark")) == nil, "Nothing says which tab was in front")
+        let newTab = Action.key(KeyCombo([.cmd], "t")), notes = tree { $0.add(node("AXWindow", "Notes", frame: window)) }.snapshot(app: "Notes", window: "Notes", area: window).snapshot
+        #expect(lark.news(since: lark, after: [newTab])?.hasPrefix("No new tab opened.") == true && browser(["Lark", "New"], front: 1, page: "New").news(since: lark, after: [newTab]) == nil)
+        #expect(notes.news(since: notes, after: [newTab]) == nil, "In an app with no pages these keys do something else")
+        var other = browser(["Finch"], front: 0, page: "Finch", windows: ["Lark"])
+        #expect(other.news(since: lark) == nil, "The first page is in another window now")
+        other.app = "Safari"
+        #expect(other.news(since: lark) == nil)
+        let start = tree { $0.add(.init("AXWebArea", title: "New Tab", frame: window, url: URL(string: "chrome://newtab")), to: $0.add(node("AXWindow", "New Tab", frame: window))) }
+        #expect(lark.news(since: start.snapshot(app: "Firefox", window: "New Tab", area: window).snapshot) == nil, "A blank page is no loss")
+    }
+
+    @Test func sheIsToldWhenAPageIsOpenInAnotherTabToo() {
+        let opened = [Action.open("voices.example/Finch")], both = browser(["Finch", "Lark"], front: 1, page: "Lark"), twice = browser(["Finch", "Lark", "Finch"], front: 2, page: "Finch")
+        let told = #"Another open tab is called "Finch" too. If it's the same page and the user doesn't want it twice, close this one with cmd+w."#
+        #expect(twice.news(since: both, after: opened) == told)
+        #expect(twice.news(since: both) == nil, "The user opened it")
+        for memory in [" - Memory usage - 16.0 MB", " – Arbeitsspeichernutzung – 1,2\u{a0}GB"] {
+            let old = browser(["Finch" + memory, "Lark"], front: 1, page: "Lark"), new = browser(["Finch" + memory, "Lark", "Finch"], front: 2, page: "Finch")
+            #expect(new.news(since: old, after: opened) == told && new.text.contains(#"Tabs: "Finch", "Lark", "Finch" (in front)"#), "Chrome names a tab's memory too")
+        }
+        #expect(browser(["Finch", "Lark", "Wren"], front: 2, page: "Wren").news(since: both, after: opened) == nil)
+        #expect(browser(["Finch", "Lark"], front: 0, page: "Finch").news(since: both, after: opened) == nil, "She went to the tab that was there")
+        #expect(browser(["Finch", "Finch"], front: 1, page: "Finch").news(since: both, after: opened)?.contains("cmd+w") == false, "Closing it would lose the way back to the page it replaced")
+        let blank = tree {
+            let top = $0.add(node("AXWindow", "New Tab", frame: window)), bar = $0.add(node("AXTabGroup"), to: top)
+            for (name, value) in [("Finch", "0"), ("New Tab", "1")] { $0.add(node("AXRadioButton", name, value: value, subrole: "AXTabButton"), to: bar) }
+        }.snapshot(app: "Firefox", window: "New Tab", area: window).snapshot
+        #expect(browser(["Finch", "Finch"], front: 1, page: "Finch").news(since: blank, after: [.key(KeyCombo([], "return"))]) == told, "She typed the address in a new tab")
+    }
+
     @Test func aWindowReadOnlyInPartSaysSo() {
         var screen = tree { $0.add(node("AXWindow", "Notes", frame: window)) }
         #expect(!screen.snapshot(app: "Notes", window: "Notes", area: window).snapshot.text.contains(Snapshot.partial))

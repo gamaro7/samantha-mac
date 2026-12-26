@@ -136,6 +136,7 @@ public actor Session {
         var screen = ""
         var place = ""
         var lastSeen = "", left: Int?
+        var seen: Snapshot?
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = []
         var told: [Action] = []
@@ -1179,7 +1180,8 @@ public actor Session {
                 var seen = try await hands.look()
                 seen.imageSize = picture.map { ($0.width, $0.height) }
                 screen = seen.text
-                shown = seen
+                if let news = seen.news(since: now.seen, after: now.doneNow) { now.results.append(news) }
+                (shown, now.seen) = (seen, seen)
             } catch let lost as AppLost {
                 return reply?.id == id ? .problem(Notice(lost.text)) : .gone
             } catch {
@@ -1191,7 +1193,7 @@ public actor Session {
         if reply?.place.isEmpty == true { reply?.place = place }
         let read = shown.map { shown in
             var content = shown
-            content.focused = nil
+            (content.focused, content.tabs) = (nil, [])
             return "\(content.text)\n\(content.count) \(content.textDigest)"
         } ?? ""
         let isSame = !read.isEmpty && read == now.screen

@@ -68,7 +68,7 @@ enum Tools {
         Tool(name: "drag", about: "Drag between two points in the screenshot.", fields: point("from_") + point("to_")),
         Tool(name: "copy", about: "Copy the selection."),
         Tool(name: "paste", about: "Paste what you copied in this task, or the clipboard when the user asks."),
-        Tool(name: "open", about: "Open an app, a web address or a folder.", fields: [Field(name: "target", kind: .text, about: "Like Safari, wikipedia.org or Downloads")]),
+        Tool(name: "open", about: "Open an app, a web address or a folder. A web address gets a tab of its own and the open ones stay, so for two pages call open twice.", fields: [Field(name: "target", kind: .text, about: "Like Safari, wikipedia.org or Downloads")]),
         Tool(name: "settings", about: "Open your own Settings window at a pane.", fields: [Field(name: "pane", kind: .choice(SettingsPane.allCases.map(\.rawValue)), about: "The pane")]),
         Tool(name: "menu", about: "Choose from the menu bar.", fields: [Field(name: "path", kind: .text, about: "Like File > Export")]),
         Tool(name: "window", about: "Arrange a window.", fields: [

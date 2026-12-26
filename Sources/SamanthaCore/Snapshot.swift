@@ -26,6 +26,20 @@ public struct Snapshot: Equatable, Sendable {
         }
     }
 
+    public struct Tab: Equatable, Sendable {
+        let title: String, isInFront: Bool
+        public init(_ title: String, isInFront: Bool) {
+            (self.title, self.isInFront) = (title.replacing(/\s[-–—]\s[^-–—]+\s[-–—]\s[\d.,]+\s?[KMG]B$/, with: ""), isInFront)
+        }
+    }
+
+    public struct Page: Equatable, Sendable {
+        let title: String, address: String
+        public init(title: String, address: String) { (self.title, self.address) = (title, address) }
+
+        func isSame(as other: Page) -> Bool { address.prefix { $0 != "#" } == other.address.prefix { $0 != "#" } }
+    }
+
     static let maxControls = 1_000
     public static let unread = "Controls: not read yet"
     public static let page = "page"
@@ -39,6 +53,7 @@ public struct Snapshot: Equatable, Sendable {
     var unlisted = 0
     var isPartial = false
     public var isMacAsking = false
+    public var tabs: [Tab] = [], otherWindows: [String] = [], page: Page?
     public var textDigest = 0
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }
@@ -58,12 +73,48 @@ public struct Snapshot: Equatable, Sendable {
 
     public var text: String {
         var lines = [place]
+        if !tabs.isEmpty { lines.append("Tabs: " + shownTabs) }
+        if !named.isEmpty { lines.append("Other windows of this app: " + named.prefix(Self.mostTabs).map(Self.title).joined(separator: ", ")) }
         if isMacAsking { lines.append(SafetyGate.yoursToAnswer + ". Tell them if the task waits for it.") }
         if isPartial { lines.append(Self.partial) }
         if let size { lines.append(Self.screenshot((size.width, size.height))) }
         lines.append(count == 0 ? Self.noControls : "Controls: get their numbers with find")
         lines += controls.filter { $0.number == focused }.map { Self.line($0, isFocused: true) }
         return lines.joined(separator: "\n")
+    }
+
+    private static let mostTabs = 12, longestTitle = 50
+    private static func title(_ text: String) -> String { quote(text, longestTitle) }
+
+    private var named: [String] { otherWindows.filter { !$0.isEmpty } }
+
+    private var shownTabs: String {
+        let shown = tabs.enumerated().filter { $0.offset < Self.mostTabs - 1 || $0.element.isInFront || tabs.count == Self.mostTabs }.map(\.element)
+        return (shown.map { Self.title($0.title) + ($0.isInFront ? " (in front)" : "") } + (shown.count < tabs.count ? ["and \(tabs.count - shown.count) more"] : [])).joined(separator: ", ")
+    }
+
+    private static let newTab = KeyCombo([.cmd], "t")
+
+    public func news(since old: Snapshot?, after steps: [Action] = []) -> String? {
+        guard let old, app == old.app, otherWindows.count == old.otherWindows.count else { return nil }
+        guard tabs.count == old.tabs.count else { return doubled(old, after: steps) }
+        let isStuck = steps.contains(.key(Self.newTab)) && (page ?? old.page) != nil
+        let news = [isStuck ? "No new tab opened. The page in front is still in its old tab, so an address typed now takes its place. Call open with the address instead: it gets a tab of its own." : nil, replaced(old), doubled(old, after: steps)]
+        return news.contains { $0 != nil } ? news.compactMap { $0 }.joined(separator: " ") : nil
+    }
+
+    private func replaced(_ old: Snapshot) -> String? {
+        guard let page, let was = old.page, !page.isSame(as: was) else { return nil }
+        let place = tabs.firstIndex(where: \.isInFront)
+        guard place == old.tabs.firstIndex(where: \.isInFront), place != nil || tabs.count <= 1 else { return nil }
+        return "\(Self.title(page.title)) took the place of \(Self.title(was.title)) in the same tab, so \(Self.title(was.title)) isn't open there any more. If the user wants both, call open with \(was.address.cut(to: Self.maxValue))."
+    }
+
+    private func doubled(_ old: Snapshot, after steps: [Action]) -> String? {
+        guard !steps.isEmpty, page != nil, tabs.count > old.tabs.count || old.page == nil, let name = tabs.first(where: \.isInFront)?.title, !name.isEmpty else { return nil }
+        let before = old.tabs.count { $0.title == name }
+        guard before > 0, tabs.count(where: { $0.title == name }) > before else { return nil }
+        return "Another open tab is called \(Self.title(name)) too. If it's the same page and the user doesn't want it twice, close this one with cmd+w."
     }
 
     public static func line(_ control: Control, isFocused: Bool = false) -> String {

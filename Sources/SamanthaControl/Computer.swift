@@ -324,6 +324,7 @@ public actor Computer: Hands {
         if hasNumbers { await showNumbers(true) }
         var seen = snapshot(of: shown!)
         seen.isMacAsking = Desktop.isMacAsking
+        seen.otherWindows = app.element.elements(kAXWindowsAttribute).filter { $0 != shown!.reading.window }.map { $0.string(kAXTitleAttribute) ?? "" }
         if let number = seen.focused { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
         return seen
     }

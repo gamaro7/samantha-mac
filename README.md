@@ -69,6 +69,8 @@ With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. O
 
 Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen. Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.
 
+- **Tabs and windows.** She knows which are open, and a web address she opens gets a tab of its own.
+
 <p align="center">
   <img src="docs/images/how-she-sees.webp" width="100%" alt="A chat window with Amy, and how she works in it, in three parts. 1, a window: a message, a text field and a Send button. 2, she reads it in two ways. The accessibility tree is macOS's list of what is in it: the window Amy, the text Are you close?, number 1, the text field Message, and number 2, the button Send. The picture shows how it looks, and what the list leaves out, like a drawing. 3, she acts: your AI looks up Send and says Press number 2, the safety gate checks whether you asked for it, and she presses Send in the app. Then she waits for the window to change and looks again, until it's done.">
 </p>
@@ -98,7 +100,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - The date and time, when she last spoke to you after hours apart, the app and window in front, and the instant commands she just carried out.
 - The character in use, with the name it calls you.
 - Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. The apps she never looks at, and the names of your microphone and speaker, only when she looks at those panes herself.
-- During a task, or when you ask about the screen: a picture of it, the control with the cursor, and the controls she looks up by name.
+- During a task, or when you ask about the screen: a picture of it, the names of the app's other windows and tabs, the control with the cursor, and the controls and texts she looks up.
 - The items of a list she opens, and of a menu when the name she chose isn't in it.
 - The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
 - The goal of a task she is in the middle of, what she learned that fits your request, and notes from past conversations, when memory is on.

@@ -388,6 +388,8 @@ public struct ScreenTree: Sendable {
         var snapshot = Snapshot(app: app, window: window, focused: number, controls: controls)
         snapshot.unlisted = strong.count + weak.count - chosen.count + (page == nil ? 0 : 1)
         snapshot.isPartial = !isWhole
+        snapshot.tabs = nodes.indices.filter { nodes[$0].subrole == "AXTabButton" && !isWeb($0) }.map { .init(label($0), isInFront: nodes[$0].value == "1") }
+        snapshot.page = nodes.firstIndex { $0.role == "AXWebArea" }.flatMap { page in nodes[page].url.flatMap { Website.isOnTheWeb($0) ? .init(title: label(page), address: $0.absoluteString) : nil } }
         snapshot.textDigest = text.finalize()
         return (snapshot, chosen)
     }
