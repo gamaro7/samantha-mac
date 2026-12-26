@@ -298,6 +298,7 @@ enum Keys {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
             event?.flags = flags
+            event?.setIntegerValueField(.eventSourceUserData, value: OwnInput.mark)
             event?.postToPid(pid)
             usleep(4_000)
         }
