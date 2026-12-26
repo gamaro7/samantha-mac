@@ -121,13 +121,13 @@ enum SearchRecorder {
 
     private static func sight(of app: NSRunningApplication, isPage: Bool, since start: ContinuousClock.Instant) async throws -> Sight {
         let at = start.millisecondsToNow, root = AXElement.app(app.processIdentifier)
-        let area = (root.element(kAXFocusedWindowAttribute) ?? root.element(kAXMainWindowAttribute))?.frame ?? .zero
+        let area = root.windowInFront?.frame ?? .zero
         return Sight(at: at, shade: try await ScreenCapture.shade(of: app.processIdentifier, showing: area, isBrowser: isPage))
     }
 
     private nonisolated static func words(in app: NSRunningApplication, isPage: Bool, since start: ContinuousClock.Instant) async -> Words {
         let at = start.millisecondsToNow, root = AXElement.app(app.processIdentifier)
-        guard let window = root.element(kAXFocusedWindowAttribute) ?? root.element(kAXMainWindowAttribute) else { return Words(at: at, took: 0, seen: [], bars: 0, isLoading: nil) }
+        guard let window = root.windowInFront else { return Words(at: at, took: 0, seen: [], bars: 0, isLoading: nil) }
         let reading = Reading.window(window, focus: nil), nodes = reading.tree.nodes, area = nodes.first?.frame ?? .infinite
         let shown = nodes.filter { area.intersects($0.frame) }
         let page = zip(nodes, reading.elements).first { $0.0.role == "AXWebArea" }?.1

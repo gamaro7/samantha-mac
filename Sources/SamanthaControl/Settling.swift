@@ -3,7 +3,7 @@ import SamanthaCore
 
 extension Computer {
     struct Expected: Sendable {
-        let hope: Readiness.Hope, request: Request, app: pid_t, before: Shade, sights: Sights?, visit: Visit?, asked: Asked?
+        let hope: Readiness.Hope, request: Request, app: pid_t?, before: Shade?, sights: Sights?, visit: Visit?, asked: Asked?
         var isReloaded: Bool
     }
 
@@ -41,9 +41,11 @@ extension Computer {
         expected = nil
         let isShownOld = isShownOld
         self.isShownOld = true
-        guard let hope = Self.hope(aim), let (app, before) = await steadySight(awaitsWindow: false) else { return }
-        let reading = asked != nil && isShownOld ? window(of: app).map { Reading.window($0, focus: nil) } : shown?.app == app ? shown?.reading : nil
-        expected = Expected(hope: hope, request: request, app: app.pid, before: before, sights: reading.map { Sights($0.tree, isBrowser: app.isBrowser) }, visit: visit, asked: asked, isReloaded: last != nil && last == visit?.address)
+        guard let hope = Self.hope(aim) else { return }
+        let sight = await steadySight(awaitsWindow: false), app = sight?.0
+        guard sight != nil || hope == .sure else { return }
+        let reading = asked != nil && isShownOld ? app.flatMap(window).map { Reading.window($0, focus: nil) } : app != nil && shown?.app == app ? shown?.reading : nil
+        expected = Expected(hope: hope, request: request, app: app?.pid, before: sight?.1, sights: reading.map { Sights($0.tree, isBrowser: app?.isBrowser == true) }, visit: visit, asked: asked, isReloaded: last != nil && last == visit?.address)
     }
 
     public func settle() async -> String? {
@@ -85,8 +87,8 @@ extension Computer {
     private func verdict(on expected: Expected) async -> Readiness.Verdict {
         let start = ContinuousClock.now
         var readiness = Readiness(expected.hope), last = expected.before, lastApp = expected.app, read: (reading: Reading?, at: Double)?
-        while !Task.isCancelled, let (app, now) = await steadySight(awaitsWindow: true) {
-            func change(from other: Shade, of owner: pid_t) -> Double { owner == app.pid ? now.change(from: other) : 1 }
+        while !Task.isCancelled, let (app, now) = await steadySight(awaitsWindow: true, tries: expected.hope == .sure ? 50 : 15) {
+            func change(from other: Shade?, of owner: pid_t?) -> Double { owner == app.pid ? now.change(from: other) : 1 }
             func reading() -> Reading? {
                 if let read, start.millisecondsToNow - read.at < 400 { return read.reading }
                 let now = window(of: app).map { Reading.window($0, focus: nil) }
@@ -125,10 +127,14 @@ extension Computer {
         }
     }
 
-    private func steadySight(awaitsWindow: Bool) async -> (App, Shade)? {
-        for _ in 0..<15 {
+    private func steadySight(awaitsWindow: Bool, tries: Int = 15) async -> (App, Shade)? {
+        let start = ContinuousClock.now
+        var tried = 0
+        while tried < tries {
             if let seen = try? await sight() { return seen }
             guard let app = try? await frontApp(), !isNeverSeen(app), awaitsWindow || window(of: app) != nil else { return nil }
+            let isStarting = NSRunningApplication(processIdentifier: app.pid)?.isFinishedLaunching == false
+            tried += isStarting && start.millisecondsToNow < Readiness.limit ? 0 : 1
             guard (try? await Task.sleep(for: .milliseconds(60))) != nil else { return nil }
         }
         return nil

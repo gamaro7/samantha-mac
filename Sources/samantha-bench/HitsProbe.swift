@@ -9,7 +9,7 @@ enum HitsProbe {
         guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name }) else { throw BenchError("\(name) isn't running") }
         await Computer.wake(app.processIdentifier)
         let root = AXElement.app(app.processIdentifier)
-        guard let window = root.element(kAXMainWindowAttribute) ?? root.elements(kAXWindowsAttribute).first, let area = window.frame?.insetBy(dx: 10, dy: 10),
+        guard let window = root.windowInFront, let area = window.frame?.insetBy(dx: 10, dy: 10),
             !area.isEmpty
         else { throw BenchError("\(name) has no window") }
         var times: [Double] = [], wrongAtFirst = 0, wrong: [String] = []

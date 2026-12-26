@@ -12,6 +12,7 @@ extension Computer {
         let browser = await Desktop.browser(for: aim.context.said, front: aim.app)
         if case .website(let url) = opening, try await fillBlankTab(of: browser, with: url.absoluteString) { return }
         try await Desktop.open(opening, in: browser)
+        if case .app(let name) = opening, let app = await Desktop.running(named: name) { _ = await Desktop.bringForward(app) }
     }
 
     private func fillBlankTab(of browser: URL?, with link: String) async throws -> Bool {

@@ -68,7 +68,7 @@ enum AppProbe {
                 let window = if let title = target.title {
                     element.elements(kAXWindowsAttribute).first { $0.label.contains(title) }
                 } else {
-                    element.element(kAXFocusedWindowAttribute) ?? element.element(kAXMainWindowAttribute)
+                    element.windowInFront
                 }
                 if let window { return (app, window) }
             }

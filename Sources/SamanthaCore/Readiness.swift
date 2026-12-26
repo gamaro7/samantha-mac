@@ -13,8 +13,8 @@ public struct Readiness: Sendable {
         }
     }
 
-    public static let newText = 5, blank = 0.9
-    private static let limit = 10_000.0, patience = 3_000.0, slight = 0.015
+    public static let newText = 5, blank = 0.9, limit = 10_000.0
+    private static let patience = 3_000.0, slight = 0.015
 
     private let hope: Hope
     private var movedAt = 0.0, filledAt: Double?

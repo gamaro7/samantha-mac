@@ -29,7 +29,7 @@ enum ReadBench {
                 continue
             }
             let element = AXElement.app(app.processIdentifier)
-            guard let window = element.element(kAXFocusedWindowAttribute) ?? element.element(kAXMainWindowAttribute)
+            guard let window = element.windowInFront
                 ?? element.elements(kAXWindowsAttribute).max(by: { area($0) < area($1) })
             else {
                 print("\(name): no window")

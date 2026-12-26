@@ -54,6 +54,8 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return AXElement(value as! AXUIElement)
     }
 
+    package var windowInFront: AXElement? { element(kAXFocusedWindowAttribute) ?? element(kAXMainWindowAttribute) ?? elements(kAXWindowsAttribute).first }
+
     public func elements(_ attribute: String) -> [AXElement] {
         (value(attribute) as? [AXUIElement] ?? []).map(AXElement.init)
     }

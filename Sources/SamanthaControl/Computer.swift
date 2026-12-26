@@ -329,7 +329,7 @@ public actor Computer: Hands {
 
     private static func read(_ app: App) async throws -> Shown {
         let element = app.element
-        guard let window = element.element(kAXFocusedWindowAttribute) ?? element.element(kAXMainWindowAttribute) else {
+        guard let window = element.windowInFront else {
             throw Problem("\(app.name) has no open window.")
         }
         let focus = element.element(kAXFocusedUIElementAttribute)
@@ -492,10 +492,7 @@ public actor Computer: Hands {
         return reading.isWhole || reading.tree.addressees.isEmpty && !found.isEmpty ? found : found + [ActionContext.unreadable]
     }
 
-    func window(of app: App) -> AXElement? {
-        let element = app.element
-        return element.element(kAXFocusedWindowAttribute) ?? element.element(kAXMainWindowAttribute) ?? element.elements(kAXWindowsAttribute).first
-    }
+    func window(of app: App) -> AXElement? { app.element.windowInFront }
 
     public func answer() async -> AssistantAnswer? {
         guard let watch else { return nil }

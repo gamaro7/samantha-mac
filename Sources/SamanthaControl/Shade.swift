@@ -26,8 +26,8 @@ package struct Shade: Sendable {
         return pixels
     }
 
-    func looksDifferent(from other: Shade, at part: CGRect) -> Bool {
-        guard let bars, let before = other.bars, bars.map == before.map, bars.pixels.count == before.pixels.count else { return false }
+    func looksDifferent(from other: Shade?, at part: CGRect) -> Bool {
+        guard let bars, let before = other?.bars, bars.map == before.map, bars.pixels.count == before.pixels.count else { return false }
         let width = bars.map.width, room = CGRect(x: 0, y: 0, width: width, height: bars.pixels.count / width)
         let box = bars.map.pixels(part).integral.intersection(room)
         guard !box.isEmpty else { return false }
@@ -45,8 +45,8 @@ package struct Shade: Sendable {
         return Double(shades[max(0, common - 4)...min(255, common + 4)].reduce(0, +)) / Double(changed)
     }
 
-    package func change(from other: Shade) -> Double {
-        guard other.pixels.count == pixels.count, !pixels.isEmpty else { return 1 }
+    package func change(from other: Shade?) -> Double {
+        guard let other, other.pixels.count == pixels.count, !pixels.isEmpty else { return 1 }
         return Double(zip(pixels, other.pixels).count { abs(Int($0) - Int($1)) > 8 }) / Double(pixels.count)
     }
 }
