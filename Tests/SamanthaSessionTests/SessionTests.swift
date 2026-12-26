@@ -2232,7 +2232,7 @@ private struct Stage {
     @Test func afterANoToAMessageSheAsksWhatToChange() async {
         let stage = await turningDown("No.", then: [], offering: [])
         await stage.until("she asks") { await stage.mouth.sentences.last == Self.changeWhat }
-        #expect(await stage.log.answers.last?.contains(" No by") == true)
+        await stage.until("the answer") { await stage.log.answers.last?.contains(" No by") == true }
         #expect(await stage.hands.done.isEmpty)
     }
 
