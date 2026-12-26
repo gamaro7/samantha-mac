@@ -404,40 +404,22 @@ enum RemoteBench {
         let sealer = Sealer(file: folder.appending(path: "Seal"), chip: .software), clock = ContinuousClock()
         var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.9.3", mac: "Test Mac")
         let secret = visits.invite()
-        var helper = try await answering(for: visits, sealer, helperFile, script), pump: Task<Void, Never>?, asked = 0, answers: [Bool] = [], steps: [String] = []
+        let mac = UpdatingMac(visits: visits, helper: try await answering(for: visits, sealer, helperFile, script), sealer: sealer)
+        var steps: [String] = []
         let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder)
         defer {
-            pump?.cancel()
-            helper.stop()
+            mac.stop()
             phone.stop()
         }
-        func apply(_ effects: [Visits.Effect]) {
-            for effect in effects {
-                switch effect {
-                case .update:
-                    asked += 1
-                    apply(visits.ask("Update Samantha now?", detail: "The Mac locks first.\nUnlock it from here afterwards.", choices: (no: "Not now", yes: "Update"), about: Data(), faceID: true))
-                case .answer(_, let yes, let faceID): answers.append(yes && faceID)
-                default: if let command = visits.command(for: effect, sealer: sealer) { helper.send(command) }
-                }
-            }
-        }
-        func listen() {
-            let current = helper
-            pump = Task { @MainActor in
-                while !Task.isCancelled, let event = try? await current.next(seconds: 120, { _ in true }) { apply(visits.received(event)) }
-            }
-        }
         func restart(_ version: String) async throws {
-            apply(visits.disconnect(saying: "Samantha was closed on your Mac."))
+            mac.apply(mac.visits.disconnect(saying: "Samantha was closed on your Mac."))
             try await Task.sleep(for: .seconds(1))
-            pump?.cancel()
-            helper.stop()
-            visits = Visits(signIn: visits.signIn, version: version, mac: "Test Mac")
-            helper = try await answering(for: visits, sealer, helperFile, script)
-            listen()
+            mac.stop()
+            mac.visits = Visits(signIn: mac.visits.signIn, version: version, mac: "Test Mac")
+            mac.helper = try await answering(for: mac.visits, sealer, helperFile, script)
+            mac.listen()
         }
-        func tell(_ text: String, isGoing: Bool) { apply(visits.tell(.init(.update, text: text, on: isGoing))) }
+        func tell(_ text: String, isGoing: Bool) { mac.apply(mac.visits.tell(.init(.update, text: text, on: isGoing))) }
         func shows(_ text: String, _ step: String, seconds: Int = 40) async throws {
             try await phone.when("document.body.innerText.includes('\(text)')", seconds: seconds)
             steps.append(step)
@@ -448,16 +430,16 @@ enum RemoteBench {
         }
         func approve(_ times: Int) async throws {
             try await press("update")
-            for _ in 0..<100 where answers.count < times { try await Task.sleep(for: .milliseconds(100)) }
+            for _ in 0..<100 where mac.answers.count < times { try await Task.sleep(for: .milliseconds(100)) }
         }
         let start = clock.now
         do {
-            listen()
+            mac.listen()
             try await phone.reload(running: released("1.9.3"))
             try await phone.addPasskeys()
             try await press("make")
-            while visits.signIn.pending == nil { try await Task.sleep(for: .milliseconds(100)) }
-            apply(visits.pair(sealer: sealer))
+            while mac.visits.signIn.pending == nil { try await Task.sleep(for: .milliseconds(100)) }
+            mac.apply(mac.visits.pair(sealer: sealer))
             _ = try await phone.evaluate("(() => { window.released = '1.10.1'; return {} })()")
             try await press("go")
             try await shows("Test Mac has Samantha 1.9.3.\\nUpdate it there to 1.10.1.", "a Mac that can’t be updated from here")
@@ -483,7 +465,7 @@ enum RemoteBench {
             _ = try await phone.evaluate("(() => { window.released = '1.10.2'; return {} })()")
             tell("Checking 1.10.2", isGoing: true)
             try await shows("Checking 1.10.2", "an update asked for in words")
-            apply(visits.tell(.init(.state, text: "Asleep", name: "paused")))
+            mac.apply(mac.visits.tell(.init(.state, text: "Asleep", name: "paused")))
             tell("The update was cancelled at the Mac", isGoing: false)
             try await phone.when("document.getElementById('gate').hidden && document.getElementById('said').textContent === 'Asleep' && document.body.innerText.includes('The update was cancelled at the Mac')")
             steps.append("back to the visit when it is cancelled")
@@ -494,8 +476,8 @@ enum RemoteBench {
             try await press("go")
             try await phone.when("document.getElementById('words')")
         } catch { steps.append("\(error)") }
-        let isUpdated = steps.count == 9 && asked == 2 && answers == [true, true]
-        report("remote page, updating from the device", isUpdated, "\(steps.joined(separator: ", ")); asked \(asked) times, Face ID \(answers); \(ms(start.duration(to: clock.now)))")
+        let isUpdated = steps.count == 9 && mac.asked == 2 && mac.answers == [true, true]
+        report("remote page, updating from the device", isUpdated, "\(steps.joined(separator: ", ")); asked \(mac.asked) times, Face ID \(mac.answers); \(ms(start.duration(to: clock.now)))")
         return isUpdated
     }
 
@@ -753,5 +735,41 @@ enum RemoteBench {
         }
         </script>
         """
+    }
+}
+
+@MainActor
+private final class UpdatingMac {
+    var visits: Visits, helper: HelperProcess
+    private(set) var asked = 0, answers: [Bool] = []
+    private let sealer: Sealer
+    private var pump: Task<Void, Never>?
+
+    init(visits: Visits, helper: HelperProcess, sealer: Sealer) {
+        (self.visits, self.helper, self.sealer) = (visits, helper, sealer)
+    }
+
+    func apply(_ effects: [Visits.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .update:
+                asked += 1
+                apply(visits.ask("Update Samantha now?", detail: "The Mac locks first.\nUnlock it from here afterwards.", choices: (no: "Not now", yes: "Update"), about: Data(), faceID: true))
+            case .answer(_, let yes, let faceID): answers.append(yes && faceID)
+            default: if let command = visits.command(for: effect, sealer: sealer) { helper.send(command) }
+            }
+        }
+    }
+
+    func listen() {
+        let current = helper
+        pump = Task {
+            while !Task.isCancelled, let event = try? await current.next(seconds: 120, { _ in true }) { apply(visits.received(event)) }
+        }
+    }
+
+    func stop() {
+        pump?.cancel()
+        helper.stop()
     }
 }
