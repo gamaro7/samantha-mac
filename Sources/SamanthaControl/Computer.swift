@@ -86,6 +86,7 @@ public actor Computer: Hands {
     private var went: Typing?
     var unseen: Typing?
     private var picture: ScreenMap?
+    private var seenList = SeenList()
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
     var watch: AnswerWatch?
@@ -571,7 +572,7 @@ public actor Computer: Hands {
             else {
                 throw Problem.notAList(number, aim.context.target?.label ?? "")
             }
-            let found = try await choice(option, in: element)
+            let found = try await choice(option, in: element, request)
             aim.action = .select(control: number, option: found)
             aim.context.destination = .init("menu item", found, isWeb: false)
             return aim
@@ -899,10 +900,12 @@ public actor Computer: Hands {
         return nil
     }
 
-    private func choice(_ option: String, in control: AXElement) async throws -> String {
-        let items = try await openMenu(of: control)
+    private func choice(_ option: String, in control: AXElement, _ request: Request) async throws -> String {
+        let isOpen = Self.menu(of: control) != nil, items = try await openMenu(of: control)
         defer { control.children.first { $0.role == kAXMenuRole }?.perform(kAXCancelAction) }
-        return try Self.pick(option, from: items) { .notInList(option, holding: $0) }.title
+        let found = try Self.pick(option, from: items) { .notInList(option, holding: $0) }.title
+        if request.origin == .ai { try seenList.check(found, among: items.map(\.label).filter { !$0.isEmpty }, isOpen: isOpen, for: request.words.said) }
+        return found
     }
 
     private func told(carryingOut aim: Aim, _ request: Request) async throws -> ActionOutcome? {

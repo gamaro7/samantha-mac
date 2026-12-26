@@ -79,4 +79,19 @@ public struct Problem: Error, Equatable, Sendable {
     public static func notInList(_ option: String, holding options: [String]) -> Problem {
         Problem("I don't see “\(option)” in that list.", hint: Snapshot.holding(options, closestTo: option))
     }
+    fileprivate static func unseen(_ option: String, holding options: [String]) -> Problem {
+        Problem("The user didn't say “\(option)” and you hadn't seen this list, so I chose nothing yet.", hint: Snapshot.holding(options, closestTo: option))
+    }
+}
+
+public struct SeenList: Sendable {
+    private var options: [String] = []
+
+    public init() {}
+
+    public mutating func check(_ option: String, among options: [String], isOpen: Bool, for said: String) throws(Problem) {
+        let isKnown = isOpen || self.options == options || Set(Words.normalized(option)).isSubset(of: Words.normalized(said))
+        self.options = options
+        guard isKnown else { throw .unseen(option, holding: options) }
+    }
 }
