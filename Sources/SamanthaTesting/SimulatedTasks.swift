@@ -141,6 +141,18 @@ public enum SimulatedTasks {
             .init(name: "a later part" + end, turns: ["On this page, which day is the market in Oxmouth, and what do they sell there?"], hasPictures: true, world: world(.towns)) { seen in
                 seen.heard.says("thursday") && seen.heard.says(any: ["pear", "pears"])
             },
+            .init(name: "what loads further down", turns: ["Where does the key of the boat house hang now? It must be somewhere on this page"], hasPictures: true, world: world(.notices)) { seen in
+                seen.heard.says("clock") && seen.heard.says("kitchen")
+            },
+            .init(name: "the end of what loads", turns: ["What was the very first notice they ever put on this board?"], hasPictures: true, world: world(.notices)) { seen in
+                seen.heard.says(any: ["welcome", "new", "old", "pier"]) && seen.heard.says(any: ["board", "harbour", "pier"])
+            },
+            .init(name: "one line of what loads", turns: ["Find the notice of 20 October on this page. What does it say, and who wrote it?"], hasPictures: true, world: world(.notices)) { seen in
+                seen.heard.says("high water") && seen.heard.says("noon") && seen.heard.says("freya")
+            },
+            .init(name: "words in a picture", turns: ["When does the run on this page start, and what does it cost for my daughter? She's eight"], hasPictures: true, world: world(.run)) { seen in
+                seen.heard.says(any: ["9:40", "9 40", "nine forty", "twenty to ten"]) && seen.heard.says(any: ["free", "nothing"])
+            },
         ]
     }
 

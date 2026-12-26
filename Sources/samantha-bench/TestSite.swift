@@ -80,7 +80,12 @@ final class TestSite: Sendable {
         case "soon": DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.send(page, on: connection) }
         case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
         case "report": send(TestPaper.report, on: connection)
-        case "drawing": send(TestPaper.drawing, on: connection)
+        case "drawing", "moved": send(TestPaper.drawing, on: connection)
+        case "feed": send(TestPaper.feed, on: connection)
+        case "window": send(TestPaper.window, on: connection)
+        case "timeline": send(TestPaper.timeline, on: connection)
+        case "editor": send(TestPaper.editor, on: connection)
+        case "mixed": send(TestPaper.mixed, on: connection)
         case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
         default: send(page, on: connection)
         }

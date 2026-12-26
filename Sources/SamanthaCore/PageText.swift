@@ -4,12 +4,11 @@ import Foundation
 extension ScreenTree {
     public struct Read: Equatable, Sendable {
         public let text: String, parts: Int
-        public var isEmpty = false
+        public var isEmpty = false, isPage = false
 
-        public func with(_ picture: PictureReading) -> String {
+        public func with(_ picture: PictureReading, next: Int? = nil) -> String {
             guard !picture.lines.isEmpty else { return text }
-            let end = picture.isWhole ? "down to the end" : "and it goes on. Call read again to go on from there"
-            return "\(text) This was read from its picture, from what was on the screen \(end). A letter or digit can be wrong.\n" + picture.lines.joined(separator: "\n")
+            return "\(text)\(isEmpty ? " This" : "\nThe rest of what it shows has no text of its own. It") was read from its picture, from what was on the screen \(picture.told(next))"
         }
     }
 
@@ -17,13 +16,21 @@ extension ScreenTree {
 
     struct Piece: Sendable {
         let text: String, index: Int
-        var isPressable = false, isExtra = false, startsCell = false
+        var isPressable = false, isExtra = false, startsCell = false, isPicture = false
+
+        func shown(_ number: (Int) -> Int?) -> String {
+            guard isPicture, let number = number(index) else { return isPressable ? "[\(text)]" : text }
+            return "(picture #\(number)\(text.isEmpty ? "" : " \(Snapshot.quote(text, Snapshot.maxLabel))"))"
+        }
     }
 
     struct Line: Sendable {
         var pieces: [Piece], mark = "", level: Int? = nil
 
-        var text: String { mark + Self.join(pieces.map { ($0.isPressable ? "[\($0.text)]" : $0.text, $0.startsCell) }) }
+        var text: String { text { _ in nil } }
+        var hasText: Bool { pieces.contains { !$0.text.allSatisfy(\.isWhitespace) } }
+
+        func text(_ number: (Int) -> Int?) -> String { mark + Self.join(pieces.map { ($0.shown(number), $0.startsCell) }.filter { !$0.0.isEmpty || $0.1 }) }
         var plain: String { Self.join(pieces.filter { !$0.isExtra }.map { ($0.text, $0.startsCell) }) }
 
         private static func join(_ parts: [(text: String, startsCell: Bool)]) -> String {
@@ -35,8 +42,22 @@ extension ScreenTree {
     }
 
     static let partLength = 16_000
+    static let pictures = "A picture's own words aren't in this text. Call read with its number to get them."
+    private static func only(_ parts: Int) -> String { "There \(parts == 1 ? "is only 1 part" : "are only \(parts) parts")." }
+    private static func goesOn(at part: Int) -> String { "If the page should go on below this, call read with part \(part)." }
+    public var below: String? {
+        let read = read()
+        return read.isPage ? Self.goesOn(at: read.parts + 1) : nil
+    }
     static let leftOut = "The menus and edges of the page are left out. Use find to look in them."
-    private static let mostTexts = 20
+    public func picture(_ index: Int) -> Read { Read(text: "The picture \(Snapshot.quote(label(index), Snapshot.maxLabel)) \(Snapshot.noText)", parts: 1, isEmpty: true) }
+
+    public func text(before index: Int) -> Int? {
+        let pieces = pageInFront.map { lines(of: $0).flatMap(\.pieces) } ?? []
+        return pieces.firstIndex { $0.index == index }.flatMap { pieces[..<$0].last { nodes[$0.index].role == "AXStaticText" }?.index }
+    }
+
+    private static let mostTexts = 20, fewestDrawn = 3
 
     private func lines(of index: Int) -> [Line] {
         var writer = PageWriter(self)
@@ -50,35 +71,58 @@ extension ScreenTree {
         return text.isEmpty ? label(index) : text
     }
 
-    public func read(_ index: Int? = nil, part: Int = 1) -> Read {
-        guard let index else { return readAll(part) }
+    public func read(_ index: Int? = nil, part: Int = 1, isDrawn: Bool = false, number: (Int) -> Int? = { _ in nil }) -> Read {
+        guard let index else { return readAll(part, isDrawn, number) }
         let lines = nodes[index].level != nil ? section(index) : isField(index) ? Self.lines(valueShown(index) ?? "", index) : lines(of: index)
-        return Self.read(lines, title: "", part, or: label(index).isEmpty ? "It \(Snapshot.noText)" : label(index), notes: isWhole ? [] : [Snapshot.partial])
+        return Self.read(lines, title: "", part, or: label(index).isEmpty ? "It \(Snapshot.noText)" : label(index), notes: isWhole ? [] : [Snapshot.partial], number)
     }
 
-    private func readAll(_ part: Int) -> Read {
+    var pageTitle: String { "Page \(Snapshot.quote(pageInFront.map(label) ?? "", Snapshot.maxLabel))" }
+    var pageLines: [String] { pageInFront.map { body(of: $0).lines.map(\.text) } ?? [] }
+
+    private func body(of page: Int) -> (lines: [Line], isPart: Bool) {
+        let all = lines(of: page)
+        guard let main = main(of: page), Self.length(main) * 2 >= Self.length(all) else { return (all, false) }
+        return (main, main.count < all.count)
+    }
+
+    public func drawn(among writing: [CGRect]) -> CGRect? {
+        guard let inside = readArea else { return nil }
+        let known = nodes.indices.filter(hasWords).map { nodes[$0].frame }
+        let drawn = writing.filter { box in !known.contains { Self.size($0.intersection(box)) > Self.size(box) * 0.3 } }
+        guard drawn.count >= Self.fewestDrawn, drawn.count * 2 >= writing.count, let first = drawn.map(\.minY).min(), case let top = max(first - 4, inside.minY) else { return nil }
+        return CGRect(x: inside.minX, y: top, width: inside.width, height: inside.maxY - top)
+    }
+
+    private func hasWords(_ index: Int) -> Bool {
+        if nodes[index].role == "AXStaticText" { return !(nodes[index].value ?? nodes[index].title).isEmpty }
+        return isField(index) ? nodes[index].value?.isEmpty == false : isControl(index) && !label(index).isEmpty
+    }
+
+    private static func size(_ box: CGRect) -> CGFloat { box.isNull ? 0 : box.width * box.height }
+
+    private func readAll(_ part: Int, _ isDrawn: Bool, _ number: (Int) -> Int?) -> Read {
         let page = pageInFront, root = page ?? 0
         guard nodes.indices.contains(root) else { return Read(text: "It \(Snapshot.noText)", parts: 1, isEmpty: true) }
-        let all = lines(of: root), main = page.flatMap(main), title = "\(page == nil ? "Window" : "Page") \(Snapshot.quote(label(root), Snapshot.maxLabel))"
-        let isMost = main.map { Self.length($0) * 2 >= Self.length(all) } == true, bare = sheets.count { lines(of: $0).isEmpty }
+        let (lines, isPart) = body(of: root), title = page == nil ? "Window \(Snapshot.quote(label(root), Snapshot.maxLabel))" : pageTitle
+        let bare = sheets.count { !self.lines(of: $0).contains(where: \.hasText) }
         guard bare == 0 || bare * 2 < sheets.count else { return Read(text: "\(title) has pages without text that can be read.", parts: 1, isEmpty: true) }
-        let notes = (isMost && main!.count < all.count ? [Self.leftOut] : []) + (isWhole ? [] : [Snapshot.partial]) + (bare == 0 ? [] : ["\(bare) of its \(sheets.count) pages have no text that can be read."])
-        return Self.read(isMost ? main! : all, title: title, part, or: "\(title) \(Snapshot.noText)", notes: notes)
+        let notes = (isPart ? [Self.leftOut] : []) + (isWhole ? [] : [Snapshot.partial]) + (bare == 0 ? [] : ["\(bare) of its \(sheets.count) pages have no text that can be read."])
+        return Self.read(lines, title: title, part, or: "\(title) \(Snapshot.noText)", notes: notes, number, isPage: page != nil, isDrawn: isDrawn)
     }
 
-    private var pageInFront: Int? {
+    var pageInFront: Int? {
         let pages = nodes.indices.filter { nodes[$0].role == "AXWebArea" }
         return pages.first { !nodes[$0].frame.isEmpty && !isSmall($0) } ?? pages.first { nodes[$0].frame.isEmpty && !nodes[$0].children.isEmpty }
     }
     private var sheets: [Int] { nodes.indices.filter { nodes[$0].role == "AXPage" } }
     public var readArea: CGRect? {
         let holder = sheets.first.flatMap { ancestors($0).first { nodes[$0].role == "AXScrollArea" } }
-        return [pageInFront, holder, nodes.indices.first].lazy.compactMap { $0 }.map { nodes[$0].frame }.first { !$0.isEmpty }
+        return [pageInFront, holder, nodes.indices.first].lazy.compactMap { $0 }.map { nodes[$0].frame.intersection(nodes[0].frame) }.first { !$0.isEmpty }
     }
 
     private func isSmall(_ page: Int) -> Bool {
-        func size(_ index: Int) -> CGFloat { nodes[index].frame.width * nodes[index].frame.height }
-        return size(page) < size(0) / 2
+        Self.size(nodes[page].frame) < Self.size(nodes[0].frame) / 2
     }
 
     private func main(of page: Int) -> [Line]? { nodes.indices.first { nodes[$0].subrole == "AXLandmarkMain" && ancestors($0).contains(page) }.map(lines) }
@@ -117,18 +161,19 @@ extension ScreenTree {
         return lines
     }
 
-    private static func read(_ lines: [Line], title: String, _ part: Int, or nothing: String, notes: [String]) -> Read {
-        guard !lines.isEmpty else { return Read(text: ([nothing] + notes).joined(separator: "\n"), parts: 1, isEmpty: true) }
+    private static func read(_ lines: [Line], title: String, _ part: Int, or nothing: String, notes: [String], _ number: (Int) -> Int?, isPage: Bool = false, isDrawn: Bool = false) -> Read {
+        guard lines.contains(where: \.hasText) else { return Read(text: part > 1 ? only(1) : ([nothing] + notes).joined(separator: "\n"), parts: 1, isEmpty: true) }
         let parts = parts(lines.flatMap(short))
-        guard parts.indices.contains(part - 1) else { return Read(text: "There \(parts.count == 1 ? "is only 1 part" : "are only \(parts.count) parts").", parts: parts.count) }
+        guard parts.indices.contains(part - 1) else { return Read(text: only(parts.count), parts: parts.count, isPage: isPage) }
         let place = parts.count == 1 ? "" : "part \(part) of \(parts.count)"
         let head = [title, title.isEmpty ? place.prefix(1).uppercased() + place.dropFirst() : place].filter { !$0.isEmpty }.joined(separator: ", ")
         let next = parts.indices.dropFirst(part).map { number in
             let headings = parts[number].filter { $0.level != nil }.prefix(20).map { $0.plain.cut(to: Snapshot.maxLabel) }
             return "part \(number + 1)" + (headings.isEmpty ? "" : ": " + headings.joined(separator: ", "))
         }
-        let after = next.isEmpty ? [] : ["Still to read, \(next.joined(separator: "; "))"]
-        return Read(text: ((head.isEmpty ? [] : [head + ":"]) + parts[part - 1].map(\.text) + after + notes).joined(separator: "\n"), parts: parts.count)
+        let after = next.isEmpty ? isPage && !isDrawn ? [goesOn(at: part + 1)] : [] : ["Still to read, \(next.joined(separator: "; "))"]
+        let hasPictures = parts[part - 1].contains { $0.pieces.contains { $0.isPicture && number($0.index) != nil } }, shown = parts[part - 1].map { $0.text(number) }.filter { !$0.isEmpty }
+        return Read(text: ((head.isEmpty ? [] : [head + ":"]) + shown + after + (hasPictures ? [Self.pictures] : []) + notes).joined(separator: "\n"), parts: parts.count, isPage: isPage)
     }
 
     public func found(_ words: String) -> [Found] {
@@ -162,7 +207,7 @@ private struct PageWriter {
     private let tree: ScreenTree
     private(set) var lines: [ScreenTree.Line] = []
     private var pieces: [ScreenTree.Piece] = [], mark = ""
-    private static let longestRow = 500
+    private static let longestRow = 500, narrowestPicture = 200.0, lowestPicture = 40.0
 
     init(_ tree: ScreenTree) { self.tree = tree }
 
@@ -189,15 +234,15 @@ private struct PageWriter {
     private mutating func flush() {
         let line = ScreenTree.Line(pieces: pieces, mark: mark)
         pieces = []
-        guard line.pieces.contains(where: { !$0.text.allSatisfy(\.isWhitespace) }) else { return }
+        guard line.hasText || line.pieces.contains(where: \.isPicture) else { return }
         lines.append(line)
         mark = ""
     }
 
-    private mutating func add(_ text: String, _ index: Int, isPressable: Bool = false, isExtra: Bool = false) {
-        guard !text.isEmpty else { return }
+    private mutating func add(_ text: String, _ index: Int, isPressable: Bool = false, isExtra: Bool = false, isPicture: Bool = false) {
+        guard !text.isEmpty || isPicture else { return }
         if let last = pieces.last.map({ tree.nodes[$0.index].frame }), case let next = tree.nodes[index].frame, !last.isEmpty, !next.isEmpty, next.minY >= last.maxY { flush() }
-        pieces.append(.init(text: text, index: index, isPressable: isPressable, isExtra: isExtra))
+        pieces.append(.init(text: text, index: index, isPressable: isPressable, isExtra: isExtra, isPicture: isPicture))
     }
 
     private mutating func visit(_ index: Int, _ depth: Int) -> [Step] {
@@ -213,8 +258,8 @@ private struct PageWriter {
         case "AXStaticText":
             add(node.value ?? node.title, index)
             return []
-        case "AXImage" where !node.description.isEmpty:
-            add(node.description, index)
+        case "AXImage":
+            add(node.description, index, isPicture: node.frame.width >= Self.narrowestPicture && (node.frame.height >= Self.lowestPicture || node.frame.height == 0))
             return []
         case "AXListMarker":
             let marker = [node.value ?? "", tree.label(index)].map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""

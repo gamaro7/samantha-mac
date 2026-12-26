@@ -90,12 +90,15 @@ public actor SimulatedMac: Hands {
         var address = "", searched: String?, earlier: [Tab] = [], long: LongPage?, line = 0
         var isBlank: Bool { searched == nil && long == nil }
         var title: String { long?.title ?? searched.map { "\($0) - Search" } ?? "Start Page" }
-        var shown: [String] { long.map { Array($0.lines[line...].prefix(LongPage.linesOnScreen)) } ?? [] }
+        var shown: [String] { long?.shown(from: line) ?? [] }
 
         init(address: String = "", searched: String? = nil, earlier: [Tab] = []) { (self.address, self.searched, self.earlier, long) = (address, searched, earlier, LongPage(site: address)) }
         init(_ page: LongPage) { (address, long) = (page.address, page) }
 
-        mutating func scroll(to line: Int) { self.line = min(max(line, 0), long?.lastStart ?? 0) }
+        mutating func scroll(to line: Int) {
+            self.line = min(max(line, 0), long?.lastStart ?? 0)
+            long?.load(near: self.line)
+        }
     }
 
     public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
@@ -199,6 +202,7 @@ public actor SimulatedMac: Hands {
     private let gate = SafetyGate()
     private var copied: UUID?, seenList = SeenList()
     private var given: (app: String, parts: [Int: Part]) = ("", [:])
+    private var loaded: (address: String, text: LoadedText)?
     private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
     private static let panes = [
         "Wi-Fi": ["wifi", "wi-fi", "network", "internet"], "Bluetooth": ["bluetooth"], "General": ["general", "about", "update"],
@@ -317,13 +321,8 @@ public actor SimulatedMac: Hands {
         }
         switch decision {
         case .allow:
-            if case .read(nil, _) = action, let page = pageInFront, page.isDrawn, let camera, let reader {
-                do {
-                    let picture = try await PictureReading.pass(height: Double(LongPage.linesOnScreen * LongPage.lineHeight)) {
-                        try await reader(camera("", world.shownLines))
-                    } scroll: { world.scroll($0 < 0 ? .up : .down, lines: Int(abs($0)) / LongPage.lineHeight) }
-                    return .text(page.tree.read().with(picture))
-                } catch { return Problem("\(error)").outcome }
+            if case .read(let number, let part) = action, let page = pageInFront {
+                do { if let text = try await read(page, number.map { parts[$0 - 1] }, part, numbers: parts) { return .text(text) } } catch { return Problem("\(error)").outcome }
             }
             let outcome = apply(action)
             if case .done = outcome, SafetyGate.copies(action, context) { copied = request.id }
@@ -334,6 +333,35 @@ public actor SimulatedMac: Hands {
             world.asked.append(Asked(action: action, question: question, would: preview(action)))
             return .question(question) { await self.approve(action) }
         }
+    }
+
+    private func read(_ page: LongPage, _ aim: Part?, _ part: Int, numbers: [Part]) async throws -> String? {
+        func scroll(_ distance: Double) { world.scroll(distance < 0 ? .up : .down, lines: Int(abs(distance)) / LongPage.lineHeight) }
+        func seen(_ lines: () -> [String]) async throws -> [PictureLine] {
+            guard let camera, let reader else { return [] }
+            return try await reader(camera("", lines()))
+        }
+        if case .line(let line)? = aim {
+            guard let words = page.words(ofPicture: line) else { return nil }
+            return page.tree().picture(LongPage.firstNode + line).with(try await .pass(height: Double(words.count * LongPage.lineHeight)) { try await seen { words } } scroll: { _ in })
+        }
+        guard aim == nil || aim == .page else { return nil }
+        if page.isDrawn, part > 1 { return page.tree().read(part: part).text }
+        if page.isDrawn { return page.tree().read(isDrawn: true).with(try await .pass(height: Double(LongPage.linesOnScreen * LongPage.lineHeight)) { try await seen { world.shownLines } } scroll: { scroll($0) }) }
+        let tree = page.tree(from: world.tab.line), known = loaded.flatMap { $0.address == page.address && $0.text.next == part ? $0.text : nil }
+        if var text = known ?? (part > tree.read().parts ? LoadedText(tree, after: part - 1) : nil) {
+            defer { loaded = text.isOver ? nil : (page.address, text) }
+            return try await text.readOn(wait: .zero) { world.tab.long?.tree(from: world.tab.line) ?? ScreenTree() } scroll: { scroll($0) }
+        }
+        var pictures: [Int] = []
+        let read = tree.read(part: part) { index in
+            let number = numbers.firstIndex(of: .line(index - LongPage.firstNode)).map { $0 + 1 }
+            pictures += number.map { [$0] } ?? []
+            return number
+        }
+        give(pictures, of: numbers)
+        if read.isPage, part == read.parts { loaded = (page.address, LoadedText(tree, after: part)) }
+        return read.text
     }
 
     private func preview(_ action: Action) -> [Change] {
@@ -442,15 +470,13 @@ public actor SimulatedMac: Hands {
         case .menu(let path): return world.menu(path, all: selectsAll)
         case .select(let number, let option):
             if case .picker(let name)? = part(number) { return choose(option, in: name) }
-        case .read(nil, let place):
-            if let page = pageInFront { return .text(page.tree.read(part: place).text) }
+        case .read(nil, _):
             return .text(snapshot.controls.map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") }.joined(separator: "\n"))
-        case .read(let number?, let place):
+        case .read(let number?, _):
             switch part(number) {
             case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))
             case .noteRow(let name)?: return .text(world.notes[name, default: ""])
-            case .page?: return .text(world.tab.long?.tree.read(1, part: place).text ?? "")
-            case .line(let line)?: return .text(world.tab.long?.tree.read(LongPage.firstNode + line).text ?? "")
+            case .line(let line)?: return .text(world.tab.long?.tree().read(LongPage.firstNode + line).text ?? "")
             case .email(let id)?:
                 world.seen.insert("email \(id)")
                 return .text(world.office.emails.first { $0.id == id }?.text ?? "")
@@ -458,13 +484,15 @@ public actor SimulatedMac: Hands {
             default: return .text(snapshot.text)
             }
         case .find(let words):
-            return .text(
-                Snapshot.searches(in: words).map { search in
-                    let wanted = Words.normalized(search)
-                    let matches = snapshot.controls.filter { !wanted.isEmpty && ScreenTree.matches(wanted, [$0.label, $0.value ?? ""]) }, listed = Array(matches.prefix(Snapshot.mostFound))
-                    give(listed.map(\.number), of: parts)
-                    return Snapshot.found(listed, of: matches.count, focused: snapshot.focused, for: search)
-                }.joined(separator: "\n"))
+            var below: String?
+            let found = Snapshot.searches(in: words).map { search in
+                let wanted = Words.normalized(search)
+                let matches = snapshot.controls.filter { !wanted.isEmpty && ScreenTree.matches(wanted, [$0.label, $0.value ?? ""]) }, listed = Array(matches.prefix(Snapshot.mostFound))
+                give(listed.map(\.number), of: parts)
+                if listed.isEmpty { below = pageInFront?.tree().below }
+                return Snapshot.found(listed, of: matches.count, focused: snapshot.focused, for: search)
+            }
+            return .text((found + [below].compactMap(\.self)).joined(separator: "\n"))
         case .write(let app, let text, let andSend):
             if let written = world.write(in: app, text, send: andSend) { return written }
             guard let named = Self.chatOrder.keys.first(where: { Words.normalized(app) == Words.normalized($0) }) else { return .problem("I can't find where to write in \(app).") }
@@ -561,9 +589,9 @@ public actor SimulatedMac: Hands {
             items.append(("button", "Back", nil, .back, !world.tab.earlier.isEmpty))
             items.append(("text field", "Address and search", world.address, .address, true))
             for (place, tab) in world.tabs.enumerated() { items.append(("radio button", tab.title, "tab", .tab(place), true)) }
-            if let page = world.tab.long {
+            if let page = world.tab.long, case let tree = page.tree() {
                 items.append((Snapshot.page, window, nil, .page, true))
-                for (place, line) in page.lines.enumerated() where !page.isDrawn { items.append((page.tree.role(LongPage.firstNode + place), line, nil, .line(place), true)) }
+                for (place, line) in page.lines.enumerated() where !page.isDrawn { items.append((tree.role(LongPage.firstNode + place), line, nil, .line(place), true)) }
             } else if let searched = world.searched {
                 items.append(("text", "Results for “\(searched)”", nil, .plain, true))
                 let lower = searched.lowercased()

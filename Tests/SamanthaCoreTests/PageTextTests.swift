@@ -75,6 +75,7 @@ import Testing
                   - Not on Sunday
                 1. Buy a ticket
                 2. Go up
+                If the page should go on below this, call read with part 2.
                 """)
     }
 
@@ -93,7 +94,9 @@ import Testing
         tree.add(.init("AXStaticText", value: "to us", frame: row), to: paragraph)
         tree.add(.init("AXStaticText", value: "Below", frame: row.offsetBy(dx: 0, dy: 60)), to: paragraph)
         tree.add(.init("AXCheckBox", title: "Weekly news", value: "1", frame: row), to: web)
-        #expect(tree.read().text == "Page \"Plans\":\nSee the [guide], or write to us\nBelow\n[Weekly news: on]")
+        #expect(tree.read().text == "Page \"Plans\":\nSee the [guide], or write to us\nBelow\n[Weekly news: on]\nIf the page should go on below this, call read with part 2.")
+        #expect(tree.read(isDrawn: true).text == "Page \"Plans\":\nSee the [guide], or write to us\nBelow\n[Weekly news: on]", "A drawing is read to its end at once")
+        #expect(tree.read(part: 2, isDrawn: true).text == "There is only 1 part.")
         #expect(tree.text(of: paragraph) == "See the guide, or write to us\nBelow")
     }
 
@@ -121,6 +124,7 @@ import Testing
         let all = (1...first.parts).map { long.read(part: $0).text }.joined(separator: "\n")
         #expect((1...9).allSatisfy { all.contains("## Chapter \($0)\n") })
         #expect(long.read(part: first.parts + 1).text == "There are only \(first.parts) parts.")
+        #expect(long.below == "If the page should go on below this, call read with part \(first.parts + 1).")
         #expect((1...first.parts).allSatisfy { Snapshot.quote(long.read(part: $0).text, .max).count < Snapshot.longestResult }, "No part may be cut on its way to the AI")
     }
 
@@ -165,7 +169,7 @@ import Testing
         var tree = ScreenTree(), parent = tree.add(.init("AXWebArea", title: "Deep"))
         for _ in 0..<20_000 { parent = tree.add(.init("AXGroup"), to: parent) }
         tree.add(.init("AXStaticText", value: "The bottom"), to: parent)
-        #expect(tree.read().text.hasSuffix("The bottom"))
+        #expect(tree.read().text.contains("\nThe bottom\n"))
     }
 
     @Test(arguments: [ScreenTree.Node("AXListMarker", value: "1. "), .init("AXListMarker", value: "1"), .init("AXListMarker", description: "1. ", value: "")])
@@ -196,5 +200,62 @@ import Testing
         let read = tree.read()
         #expect(read.isEmpty == isEmpty && tree.readArea == area)
         #expect(read.text.contains("1 of its 4 pages have no text") == (pages == 4 && written == 3))
+    }
+
+    private func chart(width: Double = 600, height: Double = 400) -> ScreenTree {
+        var tree = ScreenTree()
+        let web = tree.add(.init("AXWebArea", title: "Report", frame: Self.window), to: tree.add(.init("AXWindow", title: "Report", frame: Self.window)))
+        for (role, words, top, size) in [("AXStaticText", "Sales in May", 20.0, 20.0), ("AXImage", "Chart", 60, height), ("AXStaticText", "They grew.", 700, 20)] {
+            let frame = CGRect(x: 10, y: top, width: role == "AXImage" ? width : 300, height: size)
+            tree.add(role == "AXImage" ? .init(role, description: words, frame: frame) : .init(role, value: words, frame: frame), to: tree.add(.init("AXGroup"), to: web))
+        }
+        return tree
+    }
+
+    @Test func aBigPictureOnAPageHasANumberToReadItsWordsWith() {
+        let tree = chart(), text = tree.read { tree.nodes[$0].role == "AXImage" ? 12 : nil }.text
+        #expect(text == """
+            Page "Report":
+            Sales in May
+            (picture #12 "Chart")
+            They grew.
+            If the page should go on below this, call read with part 2.
+            A picture's own words aren't in this text. Call read with its number to get them.
+            """)
+        #expect(tree.read().text.contains("\nChart\n") && !tree.read().text.contains("own words"))
+    }
+
+    @Test(arguments: [(120.0, 400.0, false), (600, 24, false), (600, 0, true), (600, 400, true)])
+    func anIconHasNoNumberButAPictureBelowTheScreenDoes(width: Double, height: Double, hasNumber: Bool) {
+        #expect(chart(width: width, height: height).read { _ in 5 }.text.contains("picture #5") == hasNumber)
+    }
+
+    @Test func theTextBeforeAPictureIsFound() {
+        let tree = chart(), picture = tree.nodes.firstIndex { $0.role == "AXImage" }!
+        #expect(tree.text(before: picture).map { tree.nodes[$0].value } == "Sales in May")
+        #expect(tree.text(before: tree.nodes.firstIndex { $0.value == "Sales in May" }!) == nil)
+    }
+
+    private static func rows(_ count: Int, from top: Double) -> [CGRect] { (0..<count).map { CGRect(x: 40, y: top + Double($0) * 40, width: 500, height: 18) } }
+
+    private func editor() -> ScreenTree {
+        page([.text("Harbour sheet"), .button("File"), .button("Edit"), .field("Search", "crane")])
+    }
+
+    @Test func aDocumentThatDrawsItsOwnTextIsReadFromItsPictureBelowItsToolbar() {
+        let tree = editor(), toolbar = tree.nodes.filter { ["AXStaticText", "AXButton", "AXTextField"].contains($0.role) }.map(\.frame)
+        #expect(tree.drawn(among: toolbar + Self.rows(12, from: 200)) == CGRect(x: 0, y: 196, width: 1_000, height: 604))
+    }
+
+    @Test func aPageWithItsOwnTextIsNotReadFromItsPicture() {
+        let tree = page((1...12).map { .text("Line \($0)") }), texts = tree.nodes.filter { $0.role == "AXStaticText" }.map(\.frame)
+        #expect(tree.drawn(among: texts) == nil)
+        #expect(tree.drawn(among: texts + Self.rows(5, from: 500)) == nil)
+        #expect(editor().drawn(among: Self.rows(2, from: 300)) == nil)
+    }
+
+    @Test func whatIsReadOnTheScreenIsCutToTheWindow() {
+        let tree = page([.text("Tall")], pageFrame: CGRect(x: 0, y: -900, width: 1_000, height: 4_200))
+        #expect(tree.readArea == Self.window)
     }
 }

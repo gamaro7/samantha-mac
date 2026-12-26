@@ -6,17 +6,27 @@ public struct PictureLine: Equatable, Sendable {
 }
 
 public struct PictureReading: Sendable {
-    private static let step = 0.7, firstLooks = 5
+    private static let step = 0.7, firstLooks = 5, triesBack = 3, nearEnough = 4.0
 
     public private(set) var lines: [String] = [], distance = 0.0, isWhole = false
-    private var last: [PictureLine] = [], fixed: [PictureLine] = [], start = -Double.infinity
+    private var home: [PictureLine] = [], last: [PictureLine] = [], fixed: [PictureLine] = [], start = -Double.infinity
 
     public init() {}
 
+    func told(_ next: Int?) -> String {
+        let end = isWhole ? "down to the end" : next.map { "and it goes on. Call read with part \($0) for more" } ?? "and the rest is left out"
+        return "\(end). A letter or digit can be wrong.\n" + lines.joined(separator: "\n")
+    }
+
+    public func told(as part: Int) -> String {
+        lines.isEmpty ? "Nothing more is below this." : "Part \(part) was read from the picture too, from where part \(part - 1) ended \(told(part + 1))"
+    }
+
     public static func pass(
-        height: Double, isolation: isolated (any Actor)? = #isolation, see: () async throws -> [PictureLine], scroll: (Double) async throws -> Void
+        _ earlier: Self = Self(), height: Double, isolation: isolated (any Actor)? = #isolation, see: () async throws -> [PictureLine], scroll: (Double) async throws -> Void
     ) async throws -> Self {
-        var reading = Self()
+        var reading = earlier
+        reading.lines = []
         for look in 0..<firstLooks where reading.last.isEmpty {
             if look > 0 { try await Task.sleep(for: .milliseconds(400)) }
             _ = reading.add(try await see())
@@ -29,7 +39,12 @@ public struct PictureReading: Sendable {
             for _ in 0..<2 where !isNew { isNew = reading.add(try await see(), scrolled: height * step) }
             guard !isNew else { continue }
             reading.end()
-            if reading.distance > 0 { try await scroll(-reading.distance) }
+            guard reading.distance > 0 else { break }
+            try await scroll(-reading.distance)
+            for _ in 0..<triesBack {
+                guard let rest = reading.wayHome(from: try await see()), abs(rest) > nearEnough else { break }
+                try await scroll(-rest)
+            }
             break
         }
         return reading
@@ -37,7 +52,7 @@ public struct PictureReading: Sendable {
 
     public mutating func add(_ screen: [PictureLine], scrolled: Double = 0) -> Bool {
         guard !last.isEmpty else {
-            last = screen
+            (home, last) = (screen, screen)
             return !screen.isEmpty
         }
         let changed = screen.filter { !$0.stays(in: last) }
@@ -56,6 +71,12 @@ public struct PictureReading: Sendable {
         let known = fixed
         keep(until: .infinity) { $0.stays(in: known) }
         (last, isWhole) = ([], true)
+    }
+
+    private func wayHome(from screen: [PictureLine]) -> Double? {
+        let known = Dictionary(grouping: screen, by: \.text).compactMapValues { $0.count == 1 ? $0[0].top : nil }
+        let moves = home.filter { !$0.stays(in: fixed) }.compactMap { line in known[line.text].map { line.top - $0 } }.sorted()
+        return moves.isEmpty ? nil : moves[moves.count / 2]
     }
 
     private mutating func keep(until end: Double, isFixed: (PictureLine) -> Bool) {

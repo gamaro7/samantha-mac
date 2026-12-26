@@ -12,6 +12,13 @@ public struct Reading: Sendable {
 
     func index(of element: AXElement) -> Int? { indexes[element] }
 
+    var pictures: [AXElement] { tree.nodes.indices.filter { tree.nodes[$0].role == kAXImageRole }.map { elements[$0] } }
+
+    func steady(in part: CGRect) -> (element: AXElement, frame: CGRect)? {
+        tree.nodes.indices.first { tree.nodes[$0].role == kAXStaticTextRole && tree.isWeb($0) && !tree.nodes[$0].frame.isEmpty && part.insetBy(dx: 0, dy: 1).contains(tree.nodes[$0].frame) }
+            .map { (elements[$0], tree.nodes[$0].frame) }
+    }
+
     private mutating func add(_ element: AXElement, _ node: ScreenTree.Node, to parent: Int?) -> Int {
         let index = tree.add(node, to: parent)
         elements.append(element)

@@ -32,7 +32,7 @@ public struct Heard: Sendable {
 
     func first(_ word: String) -> Int? { words.firstIndex(of: word) }
 
-    func says(any phrases: [String]) -> Bool {
+    public func says(any phrases: [String]) -> Bool {
         phrases.contains { Words.appears(Self.plain($0), in: words) }
     }
 }

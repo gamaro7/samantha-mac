@@ -172,10 +172,10 @@ enum EndToEnd {
         throw BenchError("Screen Recording isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Screen & System Audio Recording, then run this again")
     }
 
-    static func readyToSee(_ requests: [String]) throws -> (profiles: [Profile], samantha: Profile) {
+    static func readyToSee(_ requests: [String], isBesideHer: Bool = false) throws -> (profiles: [Profile], samantha: Profile) {
         try needAccessibility()
         try needScreenRecording()
-        try needSamanthaQuit()
+        if !isBesideHer { try needSamanthaQuit() }
         let instant = requests.filter { InstantCommand.parse($0) != nil }
         guard instant.isEmpty else { throw BenchError("These would skip the AI as instant commands: \(instant.joined(separator: ", "))") }
         let profiles = try Stage.store().profiles

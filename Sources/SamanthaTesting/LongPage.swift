@@ -3,26 +3,47 @@ import Foundation
 import SamanthaCore
 
 public struct LongPage: Sendable {
-    let title: String, address: String, lines: [String]
-    private(set) var tree: ScreenTree, isDrawn = false
+    let title: String, address: String
+    private let nodes: [ScreenTree.Node], words: [Int: [String]]
+    private(set) var isDrawn = false, ready: Int
 
     static let linesOnScreen = 9
     static let lineHeight = 52
     static let firstNode = 2
+    private static let batch = 30
 
-    private init(_ title: String, at address: String, _ text: String) {
+    private init(_ title: String, at address: String, ready: Int? = nil, _ text: String) {
         (self.title, self.address) = (title, address)
-        var tree = ScreenTree(), lines: [String] = []
-        let area = CGRect(x: 0, y: 0, width: 1_000, height: 600)
-        let page = tree.add(.init("AXWebArea", title: title, frame: area), to: tree.add(.init("AXWindow", title: title, frame: area)))
+        var nodes: [ScreenTree.Node] = [], words: [Int: [String]] = [:]
         for (place, written) in text.components(separatedBy: "\n").enumerated() {
-            let level = written.prefix { $0 == "#" }.count, line = level == 0 ? written : String(written.dropFirst(level + 1))
-            let frame = CGRect(x: 10, y: place * Self.lineHeight, width: 900, height: 40)
-            tree.add(level == 0 ? .init("AXStaticText", value: line, frame: frame) : .init("AXHeading", title: line, frame: frame, level: level), to: page)
-            lines.append(line)
+            let level = written.prefix { $0 == "#" }.count, frame = CGRect(x: 10, y: place * Self.lineHeight, width: 900, height: 40)
+            if let picture = written.wholeMatch(of: /!\[(.+)\] (.+)/) {
+                words[place] = picture.2.components(separatedBy: " / ")
+                nodes.append(.init("AXImage", description: String(picture.1), frame: frame))
+            } else {
+                nodes.append(level == 0 ? .init("AXStaticText", value: written, frame: frame) : .init("AXHeading", title: String(written.dropFirst(level + 1)), frame: frame, level: level))
+            }
         }
-        (self.tree, self.lines) = (tree, lines)
+        (self.nodes, self.words, self.ready) = (nodes, words, ready ?? nodes.count)
     }
+
+    var lines: [String] { nodes.prefix(ready).map { $0.value ?? $0.title + $0.description } }
+    func shown(from line: Int) -> [String] { zip(line..., lines[line...]).prefix(Self.linesOnScreen).flatMap { words[$0] ?? [$1] } }
+    func words(ofPicture line: Int) -> [String]? { words[line] }
+
+    func tree(from line: Int = 0) -> ScreenTree {
+        let area = CGRect(x: 0, y: 0, width: 1_000, height: 600)
+        var tree = ScreenTree()
+        let page = tree.add(.init("AXWebArea", title: title, frame: area), to: tree.add(.init("AXWindow", title: title, frame: area)))
+        if isDrawn { tree.add(.init("AXImage", frame: area), to: page) }
+        for var node in nodes.prefix(isDrawn ? 0 : ready) {
+            node.frame.origin.y -= CGFloat(line * Self.lineHeight)
+            tree.add(node, to: page)
+        }
+        return tree
+    }
+
+    mutating func load(near line: Int) { if line + 2 * Self.linesOnScreen > ready { ready = min(nodes.count, ready + Self.batch) } }
 
     init?(site address: String) {
         guard !address.contains(where: \.isWhitespace), let parts = URLComponents(string: address.contains("://") ? address : "https://\(address)"), parts.query == nil,
@@ -33,9 +54,7 @@ public struct LongPage: Sendable {
 
     var drawn: LongPage {
         var page = self
-        (page.isDrawn, page.tree) = (true, ScreenTree())
-        let area = tree.nodes[0].frame, top = page.tree.add(.init("AXWebArea", title: title, frame: area), to: page.tree.add(.init("AXWindow", title: title, frame: area)))
-        page.tree.add(.init("AXImage", frame: area), to: top)
+        page.isDrawn = true
         return page
     }
 
@@ -170,6 +189,45 @@ public struct LongPage: Sendable {
                 The oldest house in \(name) is the inn, where the traders used to sleep the night before. Today it has \(4 + place % 9) rooms and a small museum about the market in its cellar.
                 """
         }.joined(separator: "\n"))
+
+    static let notices = LongPage(
+        "Notice board - Harbour Rowing Club", at: "harbourrowing.example.org/notices", ready: 41,
+        "# Notice board\n" + (0..<70).map { place in
+            let text = place == 57 ? "The key of the boat house now hangs behind the clock in the kitchen. Please put it back there."
+                : place == 69 ? "Welcome to our new notice board! The old one went into the harbour together with the pier." : "\(news[place % news.count]) \(ends[place % ends.count])"
+            return "### \(28 - place % 28) \(["December", "November", "October"][place / 28]), \(people[place % people.count])\n\(text)"
+        }.joined(separator: "\n"))
+
+    private static let people = ["Marta", "Joost", "Ines", "Tobias", "Freya"]
+    private static let news = [
+        "The blue boat is back from the workshop.", "Training on Sunday starts an hour later.", "Two new oars have arrived.", "The showers are cold until Friday.",
+        "We won the race in Dunmere!", "Somebody left a green jacket on the slipway.", "The harbour master asks us to keep to the left of the buoys.", "Coffee money is due.",
+        "The stove in the club room works again.", "High water is at noon this weekend.", "We need three people to paint the fence.",
+    ]
+    private static let ends = ["Thanks to everybody who helped.", "Write to me if you have questions.", "See you on the water."]
+
+    static let run = LongPage(
+        "Harbour Run", at: "harbourrun.example.org",
+        """
+        # Harbour Run
+        Once a year the whole town runs around the harbour.
+        ## This year
+        You find everything you need to know on the poster below.
+        ## What it is like
+        The course is flat and follows the water.
+        There are drinks at the fish market and at the lighthouse.
+        A band plays on the old crane.
+        Dogs can come along on a lead.
+        ## Getting here
+        Leave the car at home. The trams run every five minutes that morning.
+        You can change and leave your bag in the school.
+        ## The poster
+        ![Poster of the run] Harbour Run / Saturday 22 May / Start at 9:40 at the Old Quay / 5 or 10 kilometres / Adults 12 euros / Children under 14 run for free / Sign up until 1 May
+        ## Helpers
+        We are looking for people who hand out drinks. You get lunch and a shirt.
+        ## Last year
+        1,204 people came in, the last one with a pram.
+        """)
 
     private static let names = [
         "Aldbrook", "Barrowby", "Cawden", "Dunmere", "Eastley", "Farrowdale", "Greywick", "Hollin", "Ivelow", "Jarrold", "Kelder", "Lowick", "Marbeck", "Netherby", "Oakhanger", "Pellow",

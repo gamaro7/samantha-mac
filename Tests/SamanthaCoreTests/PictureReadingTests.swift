@@ -1,5 +1,6 @@
-import SamanthaCore
 import Testing
+
+@testable import SamanthaCore
 
 struct PictureReadingTests {
     private static let page = (1...60).map { "Line \($0) of the scanned letter" }
@@ -75,5 +76,20 @@ struct PictureReadingTests {
         var reading = PictureReading()
         let hasWords = reading.add([])
         #expect(!hasWords && reading.lines.isEmpty)
+    }
+
+    @Test(arguments: [0, 19, 68, 300]) func aLongDrawingIsReadInPartsAndPutBackWhereItWas(short: Double) async throws {
+        let page = (1...900).map { "Row \($0) of a long drawn letter" }
+        var reading = PictureReading(), top = 0.0, parts: [[String]] = [], missing = short
+        repeat {
+            reading = try await .pass(reading, height: 600) { screen(page, from: top) } scroll: { distance in
+                top = min(max(0, top + distance + (distance < 0 ? missing : 0)), Double(page.count * 30) - 600)
+                if distance < 0 { missing = 0 }
+            }
+            parts.append(reading.lines)
+            #expect(reading.isWhole || parts.last!.reduce(0) { $0 + $1.count + 1 } >= ScreenTree.partLength)
+        } while !reading.isWhole && parts.count < 9
+        #expect(parts.count == 2 && parts.flatMap(\.self) == page && top <= 4, "Also when a browser leaves out some of the long way back")
+        #expect(reading.told(as: 2).hasPrefix("Part 2 was read from the picture too, from where part 1 ended down to the end."))
     }
 }

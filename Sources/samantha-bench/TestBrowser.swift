@@ -86,6 +86,13 @@ struct TestBrowser {
 
     private static func loose(_ window: AXElement) -> Int { window.outsidePages.count { $0.subrole == "AXTabButton" && ($0.frame?.width ?? 0) > 60 } }
 
+    func moveWindow(by distance: Double, after time: Duration = .zero) async throws {
+        try await Task.sleep(for: time)
+        guard isInOurs, let window = Self.window(of: app), var place = window.frame?.origin else { throw BenchError("another window is in front") }
+        place.y += distance
+        guard let value = AXValueCreate(.cgPoint, &place), window.set(kAXPositionAttribute, value) == .success else { throw BenchError("its window doesn't move") }
+    }
+
     private static func window(of app: NSRunningApplication) -> AXElement? {
         AXElement.app(app.processIdentifier).windowInFront
     }

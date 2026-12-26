@@ -61,14 +61,24 @@ struct Spotify: Player {
 @MainActor
 final class Browsers: Player {
     private var browser: TestBrowser?, tabs = 0
+    private let site: TestSite
+
+    init() async throws { site = try await TestSite() }
 
     func prepare(_ setup: String?) async throws {
         try await browser?.close()
         browser = nil
-        let opened = try await TestBrowser(setup ?? "Safari")
-        guard opened.isAlone else {
+        let parts = (setup ?? "Safari").split(separator: /\ (?=\/|https:)/).map(String.init), opened = try await TestBrowser(parts[0])
+        func leave(_ why: String) async throws -> Never {
             try await opened.close()
-            throw BenchError("your own \(opened.name) is open")
+            throw BenchError(why)
+        }
+        guard opened.isAlone else { try await leave("your own \(opened.name) is open") }
+        if let page = parts.dropFirst().first, let link = URL(string: page.hasPrefix("/") ? site.address + page : page) {
+            try opened.show(link)
+            await Computer.wake(opened.app.processIdentifier)
+            for _ in 0..<100 where opened.page != link.absoluteString { try await Task.sleep(for: .milliseconds(100)) }
+            guard opened.page == link.absoluteString else { try await leave("\(page) didn't open") }
         }
         (browser, tabs) = (opened, opened.tabs)
     }
@@ -81,5 +91,5 @@ final class Browsers: Player {
         return found
     }
 
-    func end() {}
+    func end() { site.close() }
 }

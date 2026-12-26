@@ -50,15 +50,24 @@ enum TabBench {
     }
 
     private static func checkReading(_ browser: TestBrowser, _ site: String, _ options: Options) async throws {
-        for path in ["report", "drawing"] {
+        for path in options.string("pages", "report,drawing,moved,feed,window,timeline,editor,mixed").split(separator: ",") {
             try browser.show(URL(string: "\(site)/\(path)")!)
             for _ in 0..<100 where browser.page != "\(site)/\(path)" { try await Task.sleep(for: .milliseconds(50)) }
             guard NSWorkspace.shared.frontmostApplication == browser.app else { throw BenchError("it isn't in front") }
-            try await PaperBench.check(browser.name, isDrawn: path == "drawing", options)
+            let moving = path == "moved" ? Task { try await browser.moveWindow(by: 60, after: .seconds(5)) } : nil
+            try await PaperBench.check("\(browser.name), \(path)", isDrawn: path != "report", options)
+            if let moving {
+                try await moving.value
+                try await browser.moveWindow(by: -60)
+            }
+            var place = -1, before = -2
+            for _ in 0..<8 where place != before {
+                before = place
+                try await Task.sleep(for: .milliseconds(500))
+                place = browser.title?.split(separator: " ").last.flatMap { Int($0) } ?? 0
+            }
+            if path != "report" { report("\(browser.name), \(path), back where it was", place < 20, "\(place) points from the top") }
         }
-        try await Task.sleep(for: .milliseconds(500))
-        let place = browser.title?.split(separator: " ").last.flatMap { Int($0) }
-        report("\(browser.name), back where the page was", place.map { $0 < 20 } == true, "\(place.map { "\($0) points" } ?? "not known") from the top")
     }
 
     private static func checkAsked(_ browser: TestBrowser, _ site: String, _ count: Int) async throws {

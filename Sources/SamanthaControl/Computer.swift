@@ -87,6 +87,7 @@ public actor Computer: Hands {
     var unseen: Typing?
     private var picture: ScreenMap?
     private var seenList = SeenList()
+    var loaded: Loaded?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
     var watch: AnswerWatch?
@@ -329,34 +330,7 @@ public actor Computer: Hands {
         return seen
     }
 
-    private func read(_ aim: Aim, _ part: Int, _ request: Request) async throws -> String {
-        if let element = aim.element, element.role != "AXHeading" { return Reading.window(element, focus: nil, isFull: true).tree.read(0, part: part).text }
-        try await waitForPage(in: aim.app)
-        let reading = try await Self.read(aim.app, isFull: true).reading, index = aim.element.flatMap(reading.index)
-        guard aim.element == nil || index != nil else { throw Problem("It isn't there any more.") }
-        let read = reading.tree.read(index, part: part)
-        guard read.isEmpty, index == nil, let area = reading.tree.nodes.first?.frame, let inside = reading.tree.readArea else { return read.text }
-        let picture = try await PictureReading.pass(height: area.intersection(inside).height) {
-            try await ScreenCapture.lines(of: aim.app.pid, showing: area, inside: area.intersection(inside))
-        } scroll: { distance in
-            let outcome = await run([.scroll(control: nil, distance < 0 ? .up : .down, pixels: Int(abs(distance)))], request)
-            guard case .done = outcome else { throw Problem("It couldn't be read to the end, because it didn't scroll.") }
-            try await Task.sleep(for: .milliseconds(300))
-        }
-        return read.with(picture)
-    }
-
-    private func waitForPage(in app: App) async throws {
-        guard app.isBrowser || app.engine != nil, window(of: app)?.subrole == kAXStandardWindowSubrole as String else { return }
-        for round in 0..<40 {
-            Self.wake(app)
-            if let page = window(of: app)?.tab.area, !page.isStillLoading, round > 15 || !page.children.isEmpty { return }
-            try await Task.sleep(for: .milliseconds(150))
-        }
-        throw Problem("The page in \(app.name) can't be read yet. Wait and read again.")
-    }
-
-    private static func read(_ app: App, isFull: Bool = false) async throws -> Shown {
+    static func read(_ app: App, isFull: Bool = false) async throws -> Shown {
         let element = app.element
         guard let window = element.windowInFront else {
             throw Problem("\(app.name) has no open window.")
@@ -685,26 +659,37 @@ public actor Computer: Hands {
         return context
     }
 
+    private func give(_ index: Int, in shown: inout Shown) -> Int {
+        if !shown.order.contains(index) {
+            shown.order.append(index)
+            found.append(shown.reading.elements[index])
+        }
+        let number = shown.order.firstIndex(of: index)! + 1
+        given[number] = shown.reading.elements[index]
+        return number
+    }
+
+    func give(_ elements: [AXElement]) -> [AXElement: Int] {
+        guard var shown else { return [:] }
+        defer { self.shown = shown }
+        return elements.reduce(into: [:]) { numbers, element in numbers[element] = shown.reading.index(of: element).map { give($0, in: &shown) } }
+    }
+
     private func find(_ words: String) throws -> String {
         guard var shown else { throw Problem("Look at the screen first.") }
         let tree = shown.reading.tree
         let searches = Snapshot.searches(in: words).map { search in
             let matches = tree.found(search), listed = matches.prefix(Snapshot.mostFound), near = tree.textsApart(listed.filter { $0.line == nil }.map(\.index))
             let controls = listed.map { match in
-                let index = match.index
-                if !shown.order.contains(index) {
-                    shown.order.append(index)
-                    found.append(shown.reading.elements[index])
-                }
-                let number = shown.order.firstIndex(of: index)! + 1
-                given[number] = shown.reading.elements[index]
+                let index = match.index, number = give(index, in: &shown)
                 return tree.control(index, number: number, map: picture, line: match.line, near: match.line == nil ? near[index] ?? "" : match.under)
             }
             return (search, controls, matches.count)
         }
         self.shown = shown
         let focused = tree.focused.flatMap(shown.order.firstIndex(of:)).map { $0 + 1 }
-        return searches.map { Snapshot.found($0.1, of: $0.2, focused: focused, for: $0.0) }.joined(separator: "\n")
+        let below = searches.contains { $0.1.isEmpty } ? tree.below : nil
+        return (searches.map { Snapshot.found($0.1, of: $0.2, focused: focused, for: $0.0) } + [below].compactMap(\.self)).joined(separator: "\n")
     }
 
     static func mayType(into context: ActionContext, number: Int) throws {

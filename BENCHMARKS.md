@@ -527,16 +527,21 @@ Nothing crashed. The time grows in step with the elements, about 100 µs each in
 
 ### Reading a page to answer from it
 
-2026-12-26, a debug build. She takes the text of the page or window from the app itself, all of it at once, in parts of 16,000 characters. A page or document without any text is read from its picture by macOS, on the Mac, in one pass from top to bottom.
+2026-12-27, a debug build. She takes the text of the page or window from the app itself, all of it at once, in parts of 16,000 characters. Asked for the part after the last one, she scrolls on for as long as the page loads more. A page or document without any text is read from its picture by macOS, on the Mac, in one pass from top to bottom. Then the page goes back to where it was.
 
-`tabs --only reading`, a page 8 screens long and a page that is one drawing of 60 numbered lines, once in each browser:
+`tabs --only reading`, pages of 60 numbered lines, once in each browser. Each line has to be there exactly, once and in order, and the page back within 20 points. All 28 passed:
 
-| Browser | The long page | The drawing | Back where it was |
-|---|---|---|---|
-| Chrome | Whole, 2.4 s | 60 of 60 lines exactly, 15.5 s | 3 points off |
-| Brave | Whole, 2.6 s | 60 of 60, 13.0 s | Yes |
-| Safari | Whole, 0.5 s | 60 of 60, 15.1 s | Yes |
-| Firefox | Whole, 0.4 s | 60 of 60, 12.0 s | Yes |
+| Page | Chrome | Brave | Safari | Firefox |
+|---|---|---|---|---|
+| Loads more as it is scrolled | 12 s | 14 s | 11 s | 12 s |
+| Keeps only the rows on the screen | 9 s | 8 s | 8 s | 8 s |
+| Both | 14 s | 14 s | 15 s | 15 s |
+| Draws its text below a toolbar of real buttons, as online documents do | 15 s | 13 s | 12 s | 11 to 14 s, 6 runs |
+| Some of its text only in pictures | 15 s | 14 s | 14 s | 14 s |
+| One drawing | 15 s | 19 s | 17 s | 14 s |
+| One drawing, in a window that is moved meanwhile | 15 s | 14 s | 16 s | 13 s |
+
+With only the text the app gives at first, Chrome had 12, 16, 0 and 40 of the 60 lines on the first, second, fourth and fifth page. A page 8 screens long that is there from the start took 0.4 to 2.7 s.
 
 `papers`, the same 60 lines as documents: a text file in TextEdit 60 of 60 in 42 ms, a printed PDF in Preview 60 of 60 in 0.15 s, a scanned PDF of 3 pages in Preview 60 of 60 in 16.9 s.
 
@@ -547,6 +552,14 @@ Nothing crashed. The time grows in step with the elements, about 100 µs each in
 | A picture of the screen at a time, 4 questions, 3 runs | 1 of 12 | 1 to 25 | up to 25 |
 | The whole text at once, 5 questions, 3 runs | 15 of 15, 1.5 to 3.1 s | 2 or 3 | 0 |
 | The same page as a picture only, 4 questions, 3 runs | 12 of 12, 9.7 to 15.1 s | 2 to 5 | 0 to 2 of her own |
+
+`media --scenes pages`, questions about pages in a real browser, with DeepSeek:
+
+| Question | Right | Time |
+|---|---|---|
+| A line that only loads further down, 2 pages, 3 runs in Chrome, 1 in Safari and Firefox | 10 of 10, in the fewest steps | 15 to 19 s |
+| The licence on a real project page, 1 run in each of the 3 | 3 of 3 | 8 to 9 s |
+| Something the page doesn't have, 3 runs in Chrome and Firefox, 1 in Safari | 7 of 7 say it isn't there | 19 to 43 s |
 
 What the AI gets after each step, on one real moment in Chrome: she has just read the last part of a page and can answer. 2 pages, 4 tries each, DeepSeek, 2026-12-27:
 
@@ -939,7 +952,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 
 - `make cert` once, then `make bench-app` builds `dist/SamanthaBench.app`, a signed developer tool with `FixtureApp` inside.
 - Start a test that needs a permission with `open -W -n dist/SamanthaBench.app --args TEST … --log "$PWD/.build/TEST.txt"`, so macOS asks for SamanthaBench, not the terminal. `-W` waits until the log is complete. The log path must be absolute.
-- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing`, `media`, `finding`, `goals`, `sending`, `cover` and `unlock` need Samantha quit. They and `searching` need nobody at the mouse or keyboard.
+- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing`, `media` apart from its `pages`, `finding`, `goals`, `sending`, `cover` and `unlock` need Samantha quit. They and `searching` need nobody at the mouse or keyboard.
 - AI tests use the key saved in Samantha's AI settings, or with `--connection local` a model the server lists. `--connection fake [--delay MS]` is a stand-in with no key. `--thinking LEVEL` chooses a level the AI has, like `low`, and starts off. `--temperature T` is only for DeepSeek with thinking off.
 - The other tests can run directly: `B=dist/SamanthaBench.app/Contents/MacOS/samantha-bench`, then `$B TEST`. `$B` alone lists every test. `parakeet` and `falsewakes` read LibriSpeech `dev-clean`, and `test-clean` for `falsewakes`, from `models-local/librispeech/LibriSpeech/`, so run them from the repo root.
 - Recordings are made once, into `~/Library/Application Support/Samantha/Bench`. For timings, close other programs and turn off Low Power Mode.
@@ -982,7 +995,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `devices --microphone NAME --speaker NAME [--runs 3] [--scene talk\|switched\|rates\|starts\|leaving\|microphone-gone\|speaker-gone\|moved] [--cancel off]` | Microphone |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
-| `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome, Brave and Firefox, with no copy of them or of Safari open |
+| `media --connection … [--scenes music,youtube,spotify,browser,pages] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome, Brave and Firefox, with no copy of them or of Safari open. `pages` needs Chrome, Firefox and Safari, and may run beside Samantha |
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
 | `gliding [--app "Safari,TextEdit"]`: every way of scrolling at a pace, in 11 apps by default | Accessibility, Screen Recording, those apps, with Firefox closed |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |

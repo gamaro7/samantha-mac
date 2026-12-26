@@ -69,8 +69,8 @@ With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. O
 
 Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen. Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.
 
-- **To read a page,** she takes its text straight from the app, all of it at once, also what is below the screen.
-- **Where a page is only a picture,** like a scan, macOS reads the text in it on your Mac while she scrolls through once. Then she puts the page back where it was.
+- **To read a page,** she takes its text straight from the app, all of it at once, also what is below the screen. Where more only loads further down, she scrolls on for it.
+- **Where a page is only a picture,** like a scan or an online document that draws its text, macOS reads the text in it on your Mac while she scrolls through once. Then she puts the page back where it was.
 - **Tabs and windows.** She knows which are open, and a web address she opens gets a tab of its own.
 
 <p align="center">

@@ -2,13 +2,14 @@ import AppKit
 import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
+import SamanthaTesting
 
 @MainActor
 enum MediaBench {
     private struct Job {
-        let scene: String, setup: String?, request: String, isDone: ([String]) -> Bool, best: Int
-        init(_ scene: String, _ setup: String?, _ request: String, _ isDone: @escaping ([String]) -> Bool, best: Int) {
-            (self.scene, self.setup, self.request, self.isDone, self.best) = (scene, setup, request, isDone, best)
+        let scene: String, setup: String?, request: String, isDone: ([String]) -> Bool, says: [[String]], best: Int
+        init(_ scene: String, _ setup: String?, _ request: String, _ isDone: @escaping ([String]) -> Bool = { _ in true }, says: [[String]] = [], best: Int) {
+            (self.scene, self.setup, self.request, self.isDone, self.says, self.best) = (scene, setup, request, isDone, says, best)
         }
     }
 
@@ -56,37 +57,50 @@ enum MediaBench {
         Job("browser", "Safari", "Open two tabs in Safari, one with wikipedia dot org and one with example dot com", { $0.first == "new tabs 1" }, best: 3),
         Job("browser", "Safari", "Open Safari and look up the weather in Oslo", inOneTab("http"), best: 2),
     ] + ["Safari", "Google Chrome", "Brave Browser", "Firefox"].map { Job("browser", $0, "Search YouTube for learn Spanish and play the second video", inOneTab("youtube.com/watch"), best: 2) }
+        + ["Safari", "Google Chrome", "Firefox"].flatMap { browser in
+            [
+                Job(
+                    "pages", "\(browser) /report", "Do you know the websites of Kokoro and Piper, the two voices? Can you open up like two tabs, one for each of those for me to look at?",
+                    { $0.first == "new tabs 2" }, best: 3),
+                Job("pages", "\(browser) /report", "Will this run as fast as Kokoro on the CPU of a MacBook Pro? Could you check the benchmarks on this page?", says: [["no", "not", "doesn't", "isn't", "aren't", "nothing"]], best: 2),
+                Job("pages", "\(browser) /feed", "On this page, which ship left in sheet line 47, and from which berth?", says: [["curlew"], ["3", "three"]], best: 3),
+                Job("pages", "\(browser) /timeline", "On this page, which ship left in sheet line 53, and from which berth?", says: [["plover"], ["9", "nine"]], best: 3),
+                Job("pages", "\(browser) https://github.com/hexgrad/kokoro", "Read this page. Which licence do the weights have?", says: [["apache"]], best: 2),
+            ]
+        }
 
     static func run(_ options: Options) async throws {
         let (brain, name) = try await Connections.brain(options)
         let picked = options.string("only", "").split(separator: ",").compactMap { Int($0) }
         let chosen = jobs.enumerated().filter { picked.isEmpty || picked.contains($0.offset + 1) }
-        let (profiles, samantha) = try EndToEnd.readyToSee(jobs.map(\.request))
+        let scenes = options.string("scenes", "music,youtube").split(separator: ",").map(String.init), inBrowsers = ["browser", "pages"]
+        let (profiles, samantha) = try EndToEnd.readyToSee(jobs.map(\.request), isBesideHer: scenes.allSatisfy(inBrowsers.contains))
         let times = options.int("times", 3), hands = Computer(isAssistant: { _ in false })
         print("\n\(name)")
 
         var done = 0, runs = 0, seconds: [Double] = [], tokens = Usage(), turns = 0, best = 0
-        for scene in options.string("scenes", "music,youtube").split(separator: ",").map(String.init) {
+        for scene in scenes {
             let here = chosen.filter { $0.element.scene == scene }
             guard !here.isEmpty else { continue }
             let player: any Player =
                 switch scene {
                 case "spotify": try await Spotify()
-                case "browser": Browsers()
+                case _ where inBrowsers.contains(scene): try await Browsers()
                 default: try await EndToEnd.Fixture(scene: scene, isBrowser: scene == "youtube")
                 }
             defer { player.end() }
+            let answer = inBrowsers.contains(scene) ? TaskBench.Reply.no : .yes
             for (index, job) in here {
                 for _ in 0..<times {
                     let (talked, seen) = try await Judging.untroubled(job.request, { () async throws -> (TaskBench.Talked, [String]) in
                         try await player.prepare(job.setup)
                         let talked = await TaskBench.talk(
                             [job.request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), hands: hands, isLearning: false, past: [],
-                            limits: WorkLimits(rounds: options.int("turns", WorkLimits.rounds)), answering: { _, _ in scene == "browser" ? .no : .yes })
+                            limits: WorkLimits(rounds: options.int("turns", WorkLimits.rounds)), answering: { _, _ in answer })
                         try await Task.sleep(for: .milliseconds(500))
                         return (talked, await player.heard())
                     }, talked: { $0.0 })
-                    let isDone = talked.trouble == nil && job.isDone(seen) && (scene != "browser" || talked.seconds < 45)
+                    let isDone = talked.trouble == nil && job.isDone(seen) && job.says.allSatisfy { Heard(talked.said.joined(separator: " ")).says(any: $0) } && (scene != "browser" || talked.seconds < 45)
                     runs += 1
                     if isDone { (done, turns, best) = (done + 1, turns + talked.replies.count, best + job.best) }
                     seconds.append(talked.seconds)

@@ -21,6 +21,12 @@ public enum PictureText {
         return inReadingOrder(kept).map(\.line)
     }
 
+    static func writing(in picture: CGImage, on part: CGRect) async throws -> [CGRect] {
+        try await DetectTextRectanglesRequest().perform(on: picture).map(\.boundingBox).map {
+            CGRect(x: part.minX + $0.origin.x * part.width, y: part.minY + (1 - $0.origin.y - $0.height) * part.height, width: $0.width * part.width, height: $0.height * part.height)
+        }
+    }
+
     private static func pieces(in picture: CGImage, _ height: Double) async throws -> [Piece] {
         let scale = Double(picture.height) / height
         var request = RecognizeTextRequest(), pieces: [Piece] = [], start = 0.0

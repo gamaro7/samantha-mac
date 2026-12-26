@@ -42,6 +42,16 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(lines.last == "Nothing in this window matches “zorp”.")
     }
 
+    @Test func aPageIsReadOnAlsoWhenItsFirstPartWasNotRead() async {
+        let mac = SimulatedMac(.init(reading: .notices))
+        guard case .text(let found) = await run(mac, .find("boat house")), case .text(let more) = await run(mac, .read(control: nil, part: 2)) else {
+            Issue.record("find or read gave no text")
+            return
+        }
+        #expect(found == "Nothing in this window matches “boat house”.\nIf the page should go on below this, call read with part 2.")
+        #expect(more.hasPrefix("Page \"Notice board - Harbour Rowing Club\", part 2 of 2:") && more.contains("behind the clock") && more.hasSuffix("Nothing more loads below this."))
+    }
+
     @Test func theCoverComesUpWhenAskedForAndElseAfterAYes() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
         guard case .done = await asked.perform(Action.cover, for: UserRequest("Cover the screen")) else { Issue.record("It asked"); return }

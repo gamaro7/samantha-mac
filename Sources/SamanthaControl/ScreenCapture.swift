@@ -49,6 +49,11 @@ public enum ScreenCapture {
         return try await PictureText.lines(in: image.cropping(to: map.pixels(part)) ?? image, height: part.height)
     }
 
+    static func writing(of app: pid_t, showing area: CGRect, inside part: CGRect) async throws -> [CGRect] {
+        let (image, map) = try await window(of: app, showing: area, scale: 2, longEdge: 4_096)
+        return try await PictureText.writing(in: image.cropping(to: map.pixels(part)) ?? image, on: part)
+    }
+
     private static func window(of app: pid_t, showing area: CGRect, scale: CGFloat, longEdge: Int) async throws -> (CGImage, ScreenMap) {
         guard isAllowed else { throw notAllowed }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
