@@ -1271,6 +1271,7 @@ public actor Session {
     static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. " + missed
     static let clickedBefore = "not done again. You clicked there already and the screen hasn't changed since. If that did what was asked, go on with the next step, or call done if there is none. " + missed
     private static let missed = "If it was meant to open or play something and didn't, it missed: find the thing by its words, then press its number."
+    static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
         + " One yes counts once, so if they wanted it more than once, tell them it was done once and that they can ask again."
     static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
@@ -1402,11 +1403,15 @@ public actor Session {
                 return .again(isLookAsked: action.isByPosition)
             }
             if work?.doneNow.contains(where: \.mayChangeScreen) == false, work?.doneOnScreen.contains(where: { action.repeats($0, on: shown) }) == true {
-                if work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
+                if action.acts, work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
                     if reply?.sentences.count == saidBeforeRound { await say(closing(Self.doneAlready), id) }
                     return .finished
                 }
-                let why = if case .click(_, _, .left) = action { Self.clickedBefore } else { Self.unchanged }
+                let why = switch action {
+                case .click(_, _, .left): Self.clickedBefore
+                case .read, .find: Self.knownBefore
+                default: Self.unchanged
+                }
                 work?.told.append(action)
                 note(action.line, why)
                 failure = why

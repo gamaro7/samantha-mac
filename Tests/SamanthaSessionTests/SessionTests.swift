@@ -974,6 +974,16 @@ private struct Stage {
         #expect(await stage.script.asked[2].text.contains("press #1: \(Session.unchanged)"))
     }
 
+    @Test(arguments: ["read part 2", #"find "berth""#]) func whatSheKnowsIsNotLookedUpAgainWhileTheScreenStaysTheSame(_ look: String) async {
+        let stage = Stage(["read", look, look, look, #"done "It leaves at nine.""#])
+        await stage.session.typed("When does the ferry on this page leave?")
+        await stage.until("the answer") { await stage.mouth.sentences == ["It leaves at nine."] }
+        #expect(await stage.hands.lines == ["read", look])
+        let isTold = await stage.script.asked.map { $0.text.contains(Session.knownBefore) }
+        #expect(isTold == [false, false, false, true, true])
+        #expect(await !stage.mouth.sentences.contains(Session.doneAlready), "Asking again never ends the task without an answer")
+    }
+
     @Test func aPressThatOnlyMovedTheFocusChangedNothing() async {
         let stage = Stage(["press #1", "press #1", #"done "Said hello.""#])
         await stage.hands.moveTheFocusEachStep()
@@ -1042,15 +1052,6 @@ private struct Stage {
         #expect(await stage.hands.lines == ["click 100 100", "wait 500"])
         #expect(await stage.script.asked[1].text.contains("click 100 100: done, \(place)"))
         #expect(await stage.script.asked.allSatisfy(\.isSeeing))
-    }
-
-    @Test func lookingIsNeverARepeat() async {
-        let looks = [#"find "Dispatch""#, #"find "Dispatch""#, "read #1", "read #1", #"find "Dispatch""#]
-        let stage = Stage(looks + [#"done "There's no Dispatch button.""#])
-        await stage.session.typed("Use the button on this page that ships the order")
-        await stage.until("the answer") { await stage.mouth.sentences.last == "There's no Dispatch button." }
-        #expect(await stage.hands.lines == looks)
-        #expect(await !stage.mouth.sentences.contains(Session.doneAlready))
     }
 
     @Test func sheSaysWhatFailedInsteadOfDoneWhenNothingWorked() async {
