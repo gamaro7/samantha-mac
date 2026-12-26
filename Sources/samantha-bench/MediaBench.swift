@@ -66,8 +66,12 @@ enum MediaBench {
                 Job("pages", "\(browser) /feed", "On this page, which ship left in sheet line 47, and from which berth?", says: [["curlew"], ["3", "three"]], best: 3),
                 Job("pages", "\(browser) /timeline", "On this page, which ship left in sheet line 53, and from which berth?", says: [["plover"], ["9", "nine"]], best: 3),
                 Job("pages", "\(browser) https://github.com/hexgrad/kokoro", "Read this page. Which licence do the weights have?", says: [["apache"]], best: 2),
+                Job("pages", "\(browser) /drawing", "On this page, from which berth did the Albatross leave?", says: [["no", "not", "doesn't", "isn't", "didn't", "never", "nothing"]], best: 2),
+                Job("pages", "\(browser) /drawing", "Scroll down to the end of this page", { isPast(1_500, $0) }, best: 5),
             ]
         }
+
+    private static func isPast(_ place: Int, _ seen: [String]) -> Bool { seen.last?.split(separator: " ").last.flatMap { Int($0) }.map { $0 > place } ?? false }
 
     static func run(_ options: Options) async throws {
         let (brain, name) = try await Connections.brain(options)
@@ -75,7 +79,7 @@ enum MediaBench {
         let chosen = jobs.enumerated().filter { picked.isEmpty || picked.contains($0.offset + 1) }
         let scenes = options.string("scenes", "music,youtube").split(separator: ",").map(String.init), inBrowsers = ["browser", "pages"]
         let (profiles, samantha) = try EndToEnd.readyToSee(jobs.map(\.request), isBesideHer: scenes.allSatisfy(inBrowsers.contains))
-        let times = options.int("times", 3), hands = Computer(isAssistant: { _ in false })
+        let times = options.int("times", 3), hands = await EndToEnd.besideHer()
         print("\n\(name)")
 
         var done = 0, runs = 0, seconds: [Double] = [], tokens = Usage(), turns = 0, best = 0

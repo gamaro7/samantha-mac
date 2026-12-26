@@ -6,6 +6,7 @@ public struct PictureLine: Equatable, Sendable {
 }
 
 public struct PictureReading: Sendable {
+    static let all = "That was all its text down to the end, so what isn't in it isn't further down either."
     private static let step = 0.7, firstLooks = 5, triesBack = 3, nearEnough = 4.0
 
     public private(set) var lines: [String] = [], distance = 0.0, isWhole = false
@@ -15,7 +16,7 @@ public struct PictureReading: Sendable {
 
     func told(_ next: Int?) -> String {
         let end = isWhole ? "down to the end" : next.map { "and it goes on. Call read with part \($0) for more" } ?? "and the rest is left out"
-        return "\(end). A letter or digit can be wrong.\n" + lines.joined(separator: "\n")
+        return "\(end). A letter or digit can be wrong.\n" + (lines + (isWhole ? [Self.all] : [])).joined(separator: "\n")
     }
 
     public func told(as part: Int) -> String {

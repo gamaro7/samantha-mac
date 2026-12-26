@@ -78,6 +78,14 @@ private func incomplete(_ reason: String) -> String {
         #expect(await error(400, "x") == .failed(status: 400, message: "bad"))
     }
 
+    @Test func aRoundThatMustAnswerKeepsItsToolsAndCallsNone() {
+        var input = TurnInput(instructions: "fixed", text: "now", tools: .mac)
+        #expect(brain().body(input)["tool_choice"] == nil)
+        input.mustAnswer = true
+        let body = brain().body(input)
+        #expect(body["tool_choice"] as? String == "none" && (body["tools"] as? [Any])?.isEmpty == false)
+    }
+
     @Test func eachModelGetsItsOwnEffort() {
         func sent(level: String? = nil, retry: Bool = false, isAside: Bool = false) -> [String?] {
             var input = TurnInput(instructions: "fixed", text: "now", needsThinking: retry)

@@ -121,6 +121,7 @@ struct CompatibleBrain: Brain {
             "model": server.model, "messages": messages, "max_tokens": longest, "stream": true, "stream_options": ["include_usage": true],
         ]
         if let tools = input.tools { body["tools"] = Tools.compatible(tools) }
+        if input.mustAnswer { body["tool_choice"] = server.isLocal || level != nil ? "none" : ["type": "function", "function": ["name": "done"]] }
         if !server.isLocal { body["thinking"] = ["type": level == nil ? "disabled" : "enabled"] }
         if server.isLocal || level != nil { body["reasoning_effort"] = level == LocalModel.on ? "medium" : level ?? "none" }
         if server.isLocal || level == nil { body["temperature"] = temperature }

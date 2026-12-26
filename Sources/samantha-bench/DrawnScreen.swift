@@ -41,12 +41,16 @@ extension DrawnScreen {
             pen.window(window)
             for (row, line) in lines.enumerated() { pen.write(line, x: 60, y: 80 + row * 52, size: 24) }
         }
-        return Photograph(jpeg: jpeg, width: width, height: height)
+        return Photograph(jpeg: jpeg, width: width, height: height, outline: ScreenCapture.outline(of: try picture(in: jpeg)))
     }
 
     static func lines(of photograph: Photograph) async throws -> [PictureLine] {
-        guard let picture = NSBitmapImageRep(data: photograph.jpeg)?.cgImage else { throw BenchError("Can't read the test screen") }
-        return try await PictureText.lines(in: picture, height: Double(height))
+        try await PictureText.lines(in: picture(in: photograph.jpeg), height: Double(height))
+    }
+
+    private static func picture(in jpeg: Data) throws -> CGImage {
+        guard let picture = NSBitmapImageRep(data: jpeg)?.cgImage else { throw BenchError("Can't read the test screen") }
+        return picture
     }
 
     private static func jpeg(_ draw: (Pen) -> Void) throws -> Data {

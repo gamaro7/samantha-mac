@@ -183,6 +183,14 @@ enum EndToEnd {
         return (profiles, samantha)
     }
 
+    static func besideHer() async -> Computer {
+        let computer = Computer(isAssistant: { _ in false })
+        var rules = ControlRules()
+        rules.neverSeen = [Samantha.identifier]
+        await computer.use(rules)
+        return computer
+    }
+
     static func needSamanthaQuit() throws {
         guard NSRunningApplication.runningApplications(withBundleIdentifier: Samantha.identifier).isEmpty else {
             throw BenchError("Quit Samantha while this runs. She holds the same shortcut and watches the same keys")

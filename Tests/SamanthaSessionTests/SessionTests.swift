@@ -157,7 +157,7 @@ private struct Stage {
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
             lines.append(action.line)
             if isChanging { screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)")) }
-            if isRewording { screen.textDigest = lines.count }
+            if isRewording { screen.texts = [lines.count] }
             if !windows.isEmpty { screen.window = windows.removeFirst() }
             if isFocusing { screen.focused = action.control ?? (screen.focused ?? 0) + 1 }
             requests.append(request)
@@ -1018,13 +1018,36 @@ private struct Stage {
         #expect(asked.count == 3 && !asked[0].contains("still loading") && asked[1].contains("It is still loading."), "Asked before the first step there is nothing to wait for")
     }
 
-    @Test func afterSixSearchesOfAnUnchangedScreenSheIsToldToGoAnotherWay() async {
-        let words = ["model", "key", "local", "download", "server", "choose", "engine"]
-        let stage = Stage(words.map { "find \"\($0)\"" } + [#"done "I couldn't find it.""#])
+    @Test func searchesThatFindNothingEndWithAnAnswer() async {
+        let words = ["model", "key", "local", "download"]
+        let stage = Stage(words.map { "find \"\($0)\"" } + [#"say "There is no model on this page.""#])
+        await stage.hands.will(words.map { .text("Nothing in this window matches “\($0)”.") })
         await stage.session.typed("Which model do you use on this page?")
-        await stage.until("the answer") { await stage.mouth.sentences == ["I couldn't find it."] }
-        let isTold = await stage.script.asked.map { $0.text.contains(Session.searchedEnough) }
-        #expect(isTold == [false, false, false, false, false, false, true, true])
+        await stage.until("the answer") { await stage.mouth.sentences == ["There is no model on this page."] }
+        let asked = await stage.script.asked
+        #expect(asked.map { $0.text.contains(Session.nothingNew) } == [false, false, true, true, false])
+        #expect(asked.map { $0.text.contains(Session.answerNow) } == asked.map(\.mustAnswer))
+        #expect(asked.map(\.mustAnswer) == [false, false, false, false, true])
+        #expect(asked[4].text.contains(#"You tried: find "model", find "key", find "local", find "download"."#))
+        #expect(asked.map(\.history.count) == [0, 2, 2, 2, 2], "Only the last fruitless step stays in what the AI sees of itself")
+        #expect(asked[4].history.last?.text == #"find "download""#)
+    }
+
+    @Test func someoneWhoLooksOnWhenSheMustAnswerIsAskedWhetherToGoOn() async {
+        let stage = Stage(Array(repeating: #"find "model""#, count: 7))
+        await stage.session.typed("Which model do you use on this page?")
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        let asked = await stage.script.asked.count, done = await stage.hands.lines
+        #expect(asked == 5 && done == [#"find "model""#])
+    }
+
+    @Test func glidingOnAtTheEndOfAPageIsNoFailure() async {
+        let stage = Stage(Array(repeating: "glide down 900", count: 4) + [#"done "That's the end of it.""#])
+        await stage.hands.will([.text(Glide.ended)] + Array(repeating: Glide.stayed.outcome, count: 3))
+        await stage.session.typed("Scroll down to the end of this page")
+        await stage.until("the answer") { await stage.mouth.sentences == ["That's the end of it."] }
+        let asked = await stage.script.asked
+        #expect(asked[1].text.contains(Glide.ended) && asked[4].text.contains(Glide.stayed.text))
     }
 
     @Test func aNearbyClickOrALookOrAWaitInBetweenIsStillARepeat() async {

@@ -70,7 +70,7 @@ struct LoadedTextTests {
         return (lines, ends)
     }
 
-    private static let end = "Nothing more loads below this."
+    private static let end = "Nothing more loads below this. That was all its text down to the end, so what isn't in it isn't further down either."
 
     @Test(arguments: Frames.allCases)
     func aPageThatIsAllThereSaysNothingNew(frames: Frames) async throws {

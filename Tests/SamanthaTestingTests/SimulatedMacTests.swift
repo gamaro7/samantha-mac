@@ -49,7 +49,19 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
             return
         }
         #expect(found == "Nothing in this window matches “boat house”.\nIf the page should go on below this, call read with part 2.")
-        #expect(more.hasPrefix("Page \"Notice board - Harbour Rowing Club\", part 2 of 2:") && more.contains("behind the clock") && more.hasSuffix("Nothing more loads below this."))
+        #expect(more.hasPrefix("Page \"Notice board - Harbour Rowing Club\", part 2 of 2:") && more.contains("behind the clock") && more.hasSuffix("Nothing more loads below this. That was all its text down to the end, so what isn't in it isn't further down either."))
+    }
+
+    @Test func aGlideSaysWhenItReachedTheEnd() async {
+        let mac = SimulatedMac(.init(reading: .museum)), down = Action.glide(control: nil, Glide(.down, speed: 900))
+        guard case .text(Glide.ended) = await run(mac, down), case .problem(Glide.stayed.text, _) = await run(mac, down) else {
+            Issue.record("The end wasn't told")
+            return
+        }
+        guard case .done = await run(mac, .glide(control: nil, Glide(.up, goal: 50))) else {
+            Issue.record("Halfway isn't the end")
+            return
+        }
     }
 
     @Test func theCoverComesUpWhenAskedForAndElseAfterAYes() async {

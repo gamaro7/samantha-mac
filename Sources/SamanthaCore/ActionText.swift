@@ -81,7 +81,7 @@ extension Action {
         switch (self, earlier) {
         case (.read, _), (.find, _): return line == earlier.line
         case _ where !acts: return false
-        case (.key, _): return false
+        case (.key, _), (.scroll, _), (.glide, _): return false
         case let (.click(x, y, kind), .click(earlierX, earlierY, earlierKind)): return kind == earlierKind && near(x, y, .init(x: earlierX, y: earlierY))
         case let (.click(x, y, .left), .press(control?, .left)), let (.press(control?, .left), .click(x, y, .left)):
             return near(x, y, screen?.controls.first { $0.number == control }?.at)

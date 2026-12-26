@@ -54,7 +54,8 @@ public struct Snapshot: Equatable, Sendable {
     var isPartial = false
     public var isMacAsking = false
     public var tabs: [Tab] = [], otherWindows: [String] = [], page: Page?
-    public var textDigest = 0
+    public var texts: [Int] = []
+    public var textDigest: Int { texts.hashValue }
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }
         set { size = newValue.map { Size(width: $0.width, height: $0.height) } }
@@ -139,8 +140,11 @@ public struct Snapshot: Equatable, Sendable {
         return parts.isEmpty ? [words] : parts
     }
 
+    private static let nothingMatches = "Nothing in this window matches"
+    static func saysNothing(_ line: String) -> Bool { line.hasPrefix(nothingMatches) }
+
     public static func found(_ controls: [Control], of count: Int, focused: Int?, for words: String) -> String {
-        guard !controls.isEmpty else { return "Nothing in this window matches “\(words)”." }
+        guard !controls.isEmpty else { return "\(nothingMatches) “\(words)”." }
         let more = count > controls.count ? ["\(count - controls.count) more match. Use more words."] : []
         return (controls.map { line($0, isFocused: $0.number == focused) } + more).joined(separator: "\n")
     }

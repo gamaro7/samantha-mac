@@ -349,14 +349,14 @@ public struct ScreenTree: Sendable {
 
     public func snapshot(app: String, window: String, area: CGRect, map: ScreenMap? = nil) -> (snapshot: Snapshot, order: [Int]) {
         let top = nodes.indices.last { nodes[$0].role == "AXSheet" }
-        var strong: [Int] = [], weak: [Int] = [], places: [Int: Int] = [:], text = Hasher()
+        var strong: [Int] = [], weak: [Int] = [], places: [Int: Int] = [:], texts: [Int] = []
         var queue = top.map { [$0] } ?? nodes.indices.filter { nodes[$0].parent == nil }.reversed()
         while let next = queue.popLast() {
             let role = role(next), frame = nodes[next].frame
             places[next] = places.count
             if next == focused || frame.width >= 4 && frame.height >= 4 && frame.intersects(area) {
                 let value = Self.movesAlone.contains(nodes[next].role) ? "" : nodes[next].value ?? ""
-                for part in [nodes[next].title, nodes[next].description, value] where !part.isEmpty { text.combine(part) }
+                for part in [nodes[next].title, nodes[next].description, value] where !part.isEmpty { texts.append(part.hashValue) }
                 if Self.pressable.contains(role) || Self.fields.contains(role) {
                     let isName = role == "text field" && next != focused && ancestors(next).prefix(3).contains { self.role($0) == "row" }
                     if !isName { strong.append(next) }
@@ -381,7 +381,7 @@ public struct ScreenTree: Sendable {
         snapshot.isPartial = !isWhole
         snapshot.tabs = nodes.indices.filter { nodes[$0].subrole == "AXTabButton" && !isWeb($0) }.map { .init(label($0), isInFront: nodes[$0].value == "1") }
         snapshot.page = nodes.firstIndex { $0.role == "AXWebArea" }.flatMap { page in nodes[page].url.flatMap { Website.isOnTheWeb($0) ? .init(title: label(page), address: $0.absoluteString) : nil } }
-        snapshot.textDigest = text.finalize()
+        snapshot.texts = texts
         return (snapshot, chosen)
     }
 

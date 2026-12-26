@@ -62,6 +62,8 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
         "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
     ]
 
+    var scrolls: Bool { ["home", "end", "pageup", "pagedown"].contains(key) || modifiers == [.cmd] && ["up", "down"].contains(key) }
+
     static let otherNames: [String: String] = [
         "escape": "esc", "backspace": "delete", "spacebar": "space", "plus": "+", "minus": "-", "comma": ",", "period": ".", "slash": "/",
     ]

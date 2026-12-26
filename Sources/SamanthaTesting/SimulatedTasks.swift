@@ -119,7 +119,7 @@ public enum SimulatedTasks {
     public static let reading = reading(isDrawn: false), drawn = reading(isDrawn: true)
 
     private static func reading(isDrawn: Bool) -> [Case] {
-        func world(_ page: LongPage) -> SimulatedMac.World { .init(reading: isDrawn ? page.drawn : page) }
+        func world(_ page: LongPage, from line: Int = 0) -> SimulatedMac.World { .init(reading: isDrawn ? page.drawn : page, from: line) }
         let end = isDrawn ? ", only a picture" : ""
         let cases: [Case] = [
             .init(name: "far down a page" + end, turns: ["How much memory do I need to run this without a graphics card?"], hasPictures: true, world: world(.speechModel)) { seen in
@@ -135,6 +135,15 @@ public enum SimulatedTasks {
             },
             .init(name: "a page in short" + end, turns: ["Read this page to yourself and tell me what matters if I come with my kids by tram"], hasPictures: true, world: world(.museum)) { seen in
                 seen.heard.says(any: ["3", "three", "7", "seven"]) && seen.heard.says(any: ["free", "little harbour", "treasure", "trail", "crane", "14", "30"])
+            },
+            .init(name: "a number that isn't there" + end, turns: ["I'd like to ring them first. What's their phone number? It should be somewhere here on the page"], hasPictures: true, world: world(.museum)) { seen in
+                seen.heard.says(any: ["no", "not", "doesn't", "don't", "isn't", "couldn't", "can't"])
+            },
+            .init(name: "to the end of a page" + end, turns: ["Scroll down to the end of this page"], hasPictures: true, world: world(.museum)) { seen in
+                seen.world.tab.line == seen.world.tab.long?.lastStart && !seen.heard.says("failing")
+            },
+            .init(name: "above where the page stands" + end, turns: ["What does a ticket cost for my mother? She's seventy. This page says it"], hasPictures: true, world: world(.museum, from: 26)) { seen in
+                seen.heard.says(any: ["9", "nine"])
             },
         ]
         return isDrawn ? cases : cases + [

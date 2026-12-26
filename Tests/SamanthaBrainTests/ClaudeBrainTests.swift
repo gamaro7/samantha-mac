@@ -88,6 +88,14 @@ private let end = event(#"{"type":"message_stop"}"#)
         #expect(haiku["tools"] == nil)
     }
 
+    @Test func aRoundThatMustAnswerKeepsItsToolsAndCallsNone() {
+        var input = TurnInput(instructions: "fixed", text: "now", tools: .mac)
+        #expect(brain().body(input)["tool_choice"] == nil)
+        input.mustAnswer = true
+        let body = brain().body(input)
+        #expect(body["tool_choice"] as? [String: String] == ["type": "none"] && (body["tools"] as? [Any])?.isEmpty == false)
+    }
+
     @Test func eachModelGetsItsOwnThinking() {
         func sent(level: String? = nil, retry: Bool = false, isAside: Bool = false) -> [String?] {
             var input = TurnInput(instructions: "fixed", text: "now", needsThinking: retry)

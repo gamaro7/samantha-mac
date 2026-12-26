@@ -13,7 +13,7 @@ public enum ActionOutcome: Sendable {
 
 extension ActionOutcome {
     public static let messageWent = "The message box is empty now, so the message went."
-    public var isDone: Bool { switch self { case .done, .landed: true; default: false } }
+    public var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
 }
 
 public struct Question: Hashable, Sendable {

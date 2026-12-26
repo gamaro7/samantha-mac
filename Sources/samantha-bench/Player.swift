@@ -85,7 +85,8 @@ final class Browsers: Player {
 
     func heard() async -> [String] {
         guard let browser else { return [] }
-        let found = ["new tabs \(browser.tabs - tabs)", "page \(browser.page ?? "none")"]
+        let place = browser.title?.split(separator: " ").last.flatMap { Int($0) } ?? 0
+        let found = ["new tabs \(browser.tabs - tabs)", "page \(browser.page ?? "none")", "at \(place)"]
         try? await browser.close()
         self.browser = nil
         return found

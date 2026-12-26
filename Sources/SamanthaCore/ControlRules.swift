@@ -17,6 +17,18 @@ extension Action {
         }
     }
 
+    var onlyLooks: Bool { if case .read = self { true } else if case .find = self { true } else { mayShowMore } }
+
+    public var mayShowMore: Bool {
+        switch self {
+        case .look, .hover, .scroll, .glide: true
+        case .key(let combo): combo.scrolls
+        default: false
+        }
+    }
+
+    var waits: Bool { if case .wait = self { true } else { false } }
+
     public var isArranging: Bool { if case .window(_, let place) = self { place != .front } else { false } }
 
     var changes: Bool {

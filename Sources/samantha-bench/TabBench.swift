@@ -21,6 +21,7 @@ enum TabBench {
                     if only == "asked" { try await checkAsked(browser, site.address, options.int("count", 3)) }
                     if ["", "apps"].contains(only) { try await checkApps() }
                     if ["", "back"].contains(only) { try await checkBack(browser, site.address) }
+                    if ["", "scrolled"].contains(only) { try await checkScrolled(browser, site.address) }
                     if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
                     if ["", "message"].contains(only) { try await checkMessage(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
@@ -61,13 +62,15 @@ enum TabBench {
                 try await moving.value
                 try await browser.moveWindow(by: -60)
             }
-            var place = -1, before = -2
-            for _ in 0..<8 where place != before {
-                before = place
+            guard path != "report" else { continue }
+            var title: String?, before: String? = ""
+            for _ in 0..<8 where title != before || title == nil {
+                before = title
                 try await Task.sleep(for: .milliseconds(500))
-                place = browser.title?.split(separator: " ").last.flatMap { Int($0) } ?? 0
+                title = browser.title
             }
-            if path != "report" { report("\(browser.name), \(path), back where it was", place < 20, "\(place) points from the top") }
+            let place = title.map { $0.split(separator: " ").last.flatMap { Int($0) } ?? 0 }
+            report("\(browser.name), \(path), back where it was", place.map { $0 < 20 } ?? false, place.map { "\($0) points from the top" } ?? "the page's title can't be read")
         }
     }
 
@@ -144,6 +147,22 @@ enum TabBench {
         let open = Action.open(link("finch")), start = try await computer.look(), again = try await act([open])
         let news = again.news(since: start, after: [open]), isTwice = browser.tabs == first + 3
         tell("a page asked for again", browser.page == link("finch") && shows(again, ["lark"]) && (isTwice ? news?.contains("is called \"Page /finch\" too") == true : news == nil && browser.tabs == first + 2), again)
+    }
+
+    private static func checkScrolled(_ browser: TestBrowser, _ site: String) async throws {
+        try EndToEnd.needScreenRecording()
+        try browser.show(URL(string: "\(site)/drawing")!)
+        for _ in 0..<100 where browser.page != "\(site)/drawing" { try await Task.sleep(for: .milliseconds(50)) }
+        let computer = await EndToEnd.besideHer(), request = UserRequest("Look at this page")
+        var looks = Looks(), told: [Int] = []
+        let down = Action.scroll(control: nil, .down, pixels: 80), up = Action.scroll(control: nil, .up, pixels: 80)
+        for step in [Action.wait(milliseconds: 1_500), .look, down, .look, down, up, up, down] {
+            guard browser.isInOurs, case .done = step == .look ? .done : await computer.perform([step], for: request) else { throw BenchError("\(step.line) didn't work") }
+            _ = await computer.settle()
+            looks.came(to: [], seeing: try await computer.photograph(longEdge: 1_568).outline, after: [step])
+            told.append(looks.inVain)
+        }
+        report("\(browser.name), a page that is a picture, scrolled by 80 points and back", told == [0, 2, 0, 2, 0, 1, 2, 3], "counted in vain: \(told)")
     }
 
     private static let small = ["Calculator": "com.apple.calculator", "Chess": "com.apple.Chess", "Digital Color Meter": "com.apple.DigitalColorMeter"]

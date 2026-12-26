@@ -360,7 +360,7 @@ public actor Computer: Hands {
         let app = try await frontApp()
         let taken = try await ScreenCapture.take(showing: window(of: app)?.frame ?? .zero, longEdge: longEdge, hidden: gate.rules.neverSeen)
         picture = taken.map
-        return Photograph(jpeg: taken.jpeg, width: taken.map.width, height: taken.map.height)
+        return Photograph(jpeg: taken.jpeg, width: taken.map.width, height: taken.map.height, outline: taken.outline)
     }
 
     package func measure() async throws -> ScreenMap {
@@ -999,7 +999,7 @@ public actor Computer: Hands {
             guard let point = aim.point else { break }
             if await Desktop.pointer != point { await fingers.move(to: point) }
             await fingers.scroll(at: point, direction, pixels: pixels)
-        case .glide(_, let glide): do { try await self.glide(glide, over: aim.scrollers, in: aim.app) } catch is CancellationError {}
+        case .glide(_, let glide): do { told = try await self.glide(glide, over: aim.scrollers, in: aim.app) } catch is CancellationError {}
         case .hover: if let point = aim.point { await fingers.move(to: point) }
         case .open:
             if let opening = aim.context.opening { try await open(opening, aim) }

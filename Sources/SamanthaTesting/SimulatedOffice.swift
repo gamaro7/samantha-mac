@@ -538,6 +538,7 @@ extension SimulatedMac.World {
     }
 
     var shownLines: [String] { front == "Safari" ? tab.shown : [] }
+    var isDrawn: Bool { front == "Safari" && tab.long?.isDrawn == true }
     public var scrolls: Int { done.count { if case .scroll = $0 { true } else { $0.glide != nil } } }
 
     mutating func scroll(_ direction: Action.Direction, lines: Int) {
@@ -545,9 +546,12 @@ extension SimulatedMac.World {
         tab.scroll(to: tab.line + (direction.isForward ? lines : -lines))
     }
 
-    mutating func scroll(_ glide: Glide) {
-        guard let end = tab.long?.lastStart else { return }
+    mutating func scroll(_ glide: Glide) -> ActionOutcome {
+        guard let end = tab.long?.lastStart, !glide.direction.isAcross else { return .done }
+        let before = tab.line
         tab.scroll(to: glide.goal.map { Int($0 / 100 * Double(end)) } ?? (glide.direction.isForward ? end : 0))
+        guard glide.goal == nil else { return .done }
+        return tab.line == before ? Glide.stayed.outcome : .text(Glide.ended)
     }
 
     @discardableResult mutating func openTab() -> ActionOutcome {

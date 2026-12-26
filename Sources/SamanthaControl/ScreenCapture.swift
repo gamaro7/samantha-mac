@@ -5,7 +5,7 @@ import ScreenCaptureKit
 import UniformTypeIdentifiers
 
 public enum ScreenCapture {
-    struct Picture: Sendable { let jpeg: Data, map: ScreenMap }
+    struct Picture: Sendable { let jpeg: Data, map: ScreenMap, outline: [UInt8] }
 
     public static let passwordManagerApps: [(name: String, bundles: [String])] = [
         ("Passwords", ["com.apple.Passwords"]), ("Keychain Access", ["com.apple.keychainaccess"]),
@@ -87,6 +87,18 @@ public enum ScreenCapture {
         return ringed
     }
 
+    package static func outline(of image: CGImage) -> [UInt8] {
+        let width = 64, height = 40
+        var shades = [UInt8](repeating: 0, count: width * height)
+        shades.withUnsafeMutableBytes { bytes in
+            let context = CGContext(
+                data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.interpolationQuality = .medium
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return shades
+    }
+
     static func take(showing area: CGRect, longEdge: Int, hidden: Set<String> = [], ring: (spot: CGRect, color: CGColor)? = nil) async throws -> Picture {
         guard isAllowed else { throw notAllowed }
         guard let display = await Desktop.display(showing: area) else { throw Problem("I can't find a display.") }
@@ -101,6 +113,6 @@ public enum ScreenCapture {
         guard let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { throw notMade }
         CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
         guard CGImageDestinationFinalize(file) else { throw notMade }
-        return Picture(jpeg: data as Data, map: map)
+        return Picture(jpeg: data as Data, map: map, outline: outline(of: image))
     }
 }

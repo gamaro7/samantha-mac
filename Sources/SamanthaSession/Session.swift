@@ -140,6 +140,7 @@ public actor Session {
         var seen: Snapshot?
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = []
+        var asked: [Action] = [], looks = Looks(), lastNew = 0
         var told: [Action] = []
         var avoided: [(action: Action, question: Question)] = []
         var toldOnce: Set<Question> = []
@@ -154,6 +155,12 @@ public actor Session {
             guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
             rounds[last] = .init(.user, lastSeen, screenshot: rounds[last].screenshot)
             left = last
+        }
+        mutating func forgetLooksInVain() {
+            guard looks.inVain > 0 else { return lastNew = rounds.count }
+            guard looks.isTimeToTell, lastNew + 1 < rounds.count - 1 else { return }
+            rounds.removeSubrange(lastNew + 1..<rounds.count - 1)
+            if let left, left > lastNew { self.left = nil }
         }
         mutating func forgetPictures() { for index in rounds.indices where index != left { rounds[index].screenshot = nil } }
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
@@ -1078,7 +1085,7 @@ public actor Session {
         }
     }
 
-    private enum Next { case finished, again(isLookAsked: Bool), declined(String), ignored, resumed, problem(Notice), gone }
+    private enum Next { case finished, again(isLookAsked: Bool), declined(String), ignored, resumed, stuck, problem(Notice), gone }
 
     private func run(_ id: Int) async {
         var isLookAsked = false
@@ -1098,6 +1105,7 @@ public actor Session {
                 }
                 return await overlook(before)
             case .resumed: return await resume()
+            case .stuck: return await giveBack()
             case .declined(let words):
                 if !status.steps.isEmpty { status.steps.removeLast() }
                 work?.isAsking = words.hasSuffix(Self.whatToChange)
@@ -1202,8 +1210,10 @@ public actor Session {
         let isSame = !read.isEmpty && read == now.screen
         if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
         now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
-        if case .find? = now.doneNow.last, now.doneOnScreen.count(where: { if case .find = $0 { true } else { false } }) >= Self.mostSearches { now.results.append(Self.searchedEnough) }
-        (now.screen, now.doneNow) = (read, [])
+        if shown != nil || picture != nil { now.looks.came(to: Set(shown?.texts ?? []), seeing: picture?.outline ?? [], after: now.asked) }
+        now.forgetLooksInVain()
+        if now.looks.isTimeToTell { now.results.append((now.looks.isOver ? Self.answerNow : Self.nothingNew) + " You tried: \(now.looks.tried).") }
+        (now.screen, now.doneNow, now.asked) = (read, [], [])
         now.leave(for: place)
         if picture == nil { now.left = nil }
         now.forgetPictures()
@@ -1213,7 +1223,7 @@ public actor Session {
             instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
-        input.isSeeing = shown != nil || pictured != nil
+        (input.isSeeing, input.mustAnswer) = (shown != nil || pictured != nil, now.looks.isOver)
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
         now.results = []
@@ -1269,8 +1279,9 @@ public actor Session {
     }
 
     static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
-    static let mostSearches = 6
-    static let searchedEnough = "You have searched this screen \(mostSearches) times or more and it hasn't changed, so what you look for likely isn't here. Don't search it again. Go another way, or tell the user what you found and what you couldn't find."
+    static let nothingNew = "Your last steps only looked, and brought nothing you hadn't seen or read before, so what you look for likely isn't here. "
+        + "Don't do them again. Go another way, or tell the user what you found and what isn't there."
+    static let answerNow = "You have looked at all of this before. Tell the user now what you found, and plainly what isn't there."
     static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. " + missed
     static let clickedBefore = "not done again. You clicked there already and the screen hasn't changed since. If that did what was asked, go on with the next step, or call done if there is none. " + missed
     private static let missed = "If it was meant to open or play something and didn't, it missed: find the thing by its words, then press its number."
@@ -1354,6 +1365,7 @@ public actor Session {
             if case .say = action { isLastSpeech = true; return nil }
             isLastSpeech = false
             if work?.news.isEmpty == false, action.isSpoken == false { return .finished }
+            if work?.looks.isOver == true, action.isSpoken == false { return .stuck }
             switch action {
             case .ask(let question):
                 work?.isAsking = true
@@ -1369,7 +1381,9 @@ public actor Session {
                 failure = Self.notStopped
                 return .again(isLookAsked: false)
             case .ignore: return work?.rounds.isEmpty == true && work?.steps.isEmpty == true && reply?.sentences.isEmpty == true ? .ignored : .finished
-            case .look: return .again(isLookAsked: true)
+            case .look:
+                work?.asked.append(action)
+                return .again(isLookAsked: true)
             case .history(let from, let to, let search):
                 note(action.line, await lookUp(from, to, search))
                 return .again(isLookAsked: false)
@@ -1400,6 +1414,7 @@ public actor Session {
                 return nil
             default: break
             }
+            work?.asked.append(action)
             if action.control != nil && shown == nil || action.isByPosition && pictured == nil {
                 let problem = action.isByPosition ? "There was no screenshot to take that position from." : "You hadn't seen the controls yet."
                 note(action.line, "failed. \(problem)")
@@ -1418,7 +1433,7 @@ public actor Session {
                 }
                 work?.told.append(action)
                 note(action.line, why)
-                failure = why
+                if action.acts { failure = why }
                 return .again(isLookAsked: false)
             }
             let (doing, done) = (action.doing(on: shown), action.did(on: shown))
@@ -1450,11 +1465,12 @@ public actor Session {
             case .done: note(action.line, "done")
             case .landed(let place): note(action.line, "done, \(place)")
             case .text(let text):
+                work?.looks.got(text)
                 note(action.line, Snapshot.quote(text, Snapshot.longestResult))
                 return .again(isLookAsked: false)
             case .problem(let problem, let hint):
                 note(action.line, "failed. \(problem)" + (hint.isEmpty ? "" : " " + hint))
-                failure = problem
+                if !action.mayShowMore { failure = problem }
                 return .again(isLookAsked: false)
             case .allowedBefore(let question):
                 if work?.toldOnce.contains(question) == true {

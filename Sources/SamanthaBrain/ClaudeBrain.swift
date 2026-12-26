@@ -107,6 +107,7 @@ struct ClaudeBrain: Brain {
             "messages": messages,
         ]
         if let tools = input.tools { body["tools"] = Tools.anthropic(tools) }
+        if input.mustAnswer { body["tool_choice"] = ["type": "none"] }
         if level != nil { body["fallbacks"] = "default" }
         return body
     }

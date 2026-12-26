@@ -54,7 +54,8 @@ public struct UserRequest: Sendable, Equatable {
 public struct Photograph: Sendable {
     public let jpeg: Data
     public let width: Int, height: Int
-    public init(jpeg: Data, width: Int, height: Int) { (self.jpeg, self.width, self.height) = (jpeg, width, height) }
+    public let outline: [UInt8]
+    public init(jpeg: Data, width: Int, height: Int, outline: [UInt8] = []) { (self.jpeg, self.width, self.height, self.outline) = (jpeg, width, height, outline) }
 }
 
 public struct AppLost: Error, Equatable, Sendable {

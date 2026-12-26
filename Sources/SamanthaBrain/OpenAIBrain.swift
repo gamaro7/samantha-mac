@@ -73,6 +73,7 @@ struct OpenAIBrain: Brain {
             "reasoning": ["effort": level ?? "none"], "max_output_tokens": level == nil ? TurnInput.longestReply : TurnInput.longestThinking,
         ]
         if let tools = asked.tools { body["tools"] = Tools.openAI(tools) }
+        if asked.mustAnswer { body["tool_choice"] = "none" }
         return body
     }
 

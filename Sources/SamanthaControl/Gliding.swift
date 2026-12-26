@@ -16,15 +16,15 @@ extension Computer {
         return found.compactMap(\.self) + (main == nil && pointed?.isKnown != true && middle.mayScroll ? [middle] : [])
     }
 
-    func glide(_ glide: Glide, over scrollers: [Scroller], in app: App) async throws {
+    func glide(_ glide: Glide, over scrollers: [Scroller], in app: App) async throws -> String? {
         var isMeasured = false
         for scroller in scrollers {
             if await Desktop.pointer != scroller.point { await fingers.move(to: scroller.point) }
             guard let hasMoved = try await Flow(glide, over: scroller, in: app, mayRead: !isNeverSeen(app), by: fingers).run() else { continue }
-            if hasMoved { return }
+            if hasMoved { return glide.goal == nil ? Glide.ended : nil }
             isMeasured = true
         }
-        throw Problem(isMeasured ? "Nothing moves that way there, so it may be at its end." : "I can't tell how long that is, so tell me when to stop instead.")
+        throw isMeasured ? Glide.stayed : Problem("I can't tell how long that is, so tell me when to stop instead.")
     }
 }
 

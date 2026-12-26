@@ -54,7 +54,7 @@ public struct LoadedText: Sendable {
         }
         if isOver { try await goBack(to: home, height * Self.step, wait, see, scroll) }
         defer { (lines, next) = ([], next + 1) }
-        let after = isOver ? "Nothing more loads below this." : "It goes on. Call read with part \(next + 1) for more."
+        let after = isOver ? "Nothing more loads below this. \(PictureReading.all)" : "It goes on. Call read with part \(next + 1) for more."
         return ((lines.isEmpty ? [] : ["\(home.tree.pageTitle), part \(next)\(isOver ? " of \(next)" : ""):"]) + lines + [after]).joined(separator: "\n")
     }
 

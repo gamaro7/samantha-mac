@@ -12,6 +12,8 @@ public struct Glide: Equatable, Sendable {
     }
 
     public static let speeds = 20...6_000
+    public static let ended = "It moved as far as it goes that way, so this is the end, and scrolling on that way brings nothing."
+    public static let stayed = Problem("Nothing moves that way there, so it may be at its end.", hint: "Don't scroll on that way. If the end is all the user asked for, it is done.")
 
     public var direction: Action.Direction
     public var speed: Int?

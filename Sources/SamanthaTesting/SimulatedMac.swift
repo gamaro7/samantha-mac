@@ -153,7 +153,10 @@ public actor SimulatedMac: Hands {
 
         init(in app: String) { front = app }
 
-        init(reading page: LongPage, isNewTabStuck: Bool = false) { (front, tab, self.isNewTabStuck) = ("Safari", Tab(page), isNewTabStuck) }
+        init(reading page: LongPage, from line: Int = 0, isNewTabStuck: Bool = false) {
+            (front, tab, self.isNewTabStuck) = ("Safari", Tab(page), isNewTabStuck)
+            tab.scroll(to: line)
+        }
 
         var isNewTabStuck = false
         var openTabs: [String] { (tabs + [tab]).map { "\($0.title) \($0.address)".lowercased() } }
@@ -220,10 +223,7 @@ public actor SimulatedMac: Hands {
         var (seen, parts) = screen()
         give(seen.focused.map { [$0] } ?? [], of: parts)
         seen.controls.removeAll { if case .option = parts[$0.number - 1] { true } else { parts[$0.number - 1].isLine } }
-        var text = Hasher()
-        for control in seen.controls { text.combine(control.label); text.combine(control.value) }
-        text.combine(world.shownLines)
-        seen.textDigest = text.finalize()
+        seen.texts = (seen.controls.flatMap { [$0.label, $0.value ?? ""] } + (world.isDrawn ? [] : world.shownLines)).map(\.hashValue)
         return seen
     }
 
@@ -475,7 +475,7 @@ public actor SimulatedMac: Hands {
             }
         case .key(let combo): return world.shortcut(combo, all: selectsAll)
         case .scroll(_, let direction, let pixels): world.scroll(direction, lines: max(1, pixels / LongPage.lineHeight))
-        case .glide(_, let glide): world.scroll(glide)
+        case .glide(_, let glide): return world.scroll(glide)
         case .copy: return world.copy(all: selectsAll)
         case .paste: return world.paste(replacing: selectsAll)
         case .menu(let path): return world.menu(path, all: selectsAll)
