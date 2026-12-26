@@ -26,11 +26,12 @@ public struct Question: Hashable, Sendable {
     private(set) var step = ""
     private(set) var kind = "do this step"
     private(set) var target = StepTarget()
-    private(set) var isCommand = false
+    private(set) var isCheckedOnADevice = false
     public private(set) var isNameless = false, carriesText = false
     public private(set) var isOffer = false
 
-    public var needsFaceID: Bool { needsHand || isCommand }
+    public var isAboutUpdating: Bool { step == Action.update.line }
+    public var needsFaceID: Bool { needsHand || isCheckedOnADevice }
 
     public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, isMessage: Bool = false, window: String = "") {
         (self.text, self.detail, self.yes, self.no, self.needsHand, self.isMessage, self.window) = (text, detail, yes, no, needsHand, isMessage, window)
@@ -56,7 +57,7 @@ public struct Question: Hashable, Sendable {
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         self.init(asked: action, risk, c)
-        (isCommand, isOffer, carriesText) = (risk == .command, risk == .cover, risk == .leak)
+        (isCheckedOnADevice, isOffer, carriesText) = ([.command, .update].contains(risk), risk == .cover, risk == .leak)
         (kind, target) = (Self.kind(of: action, risk, c), StepTarget(of: action, risk, c))
         if case .click = action { isNameless = !isAbout(c) }
     }
@@ -95,6 +96,7 @@ public struct Question: Hashable, Sendable {
         switch (risk, action) {
         case (.cover, _): self.init("Cover the screen?", yes: "Cover it", no: "Not now")
         case (.lock, _): self.init("Lock this Mac?", yes: "Lock it", no: "Not now")
+        case (.update, _): self.init("Update Samantha now?", yes: "Update", no: "Not now")
         case (.leak, _):
             let address = if case .website(let url)? = c.opening { url.absoluteString } else { draft ?? "" }
             self.init("Open “\(Self.short(address))”? It may carry text from your screen.", yes: "Open", no: "Don’t open")
@@ -148,6 +150,7 @@ public struct Question: Hashable, Sendable {
         case (.command, _): "run the command"
         case (.cover, _): "cover the screen"
         case (.lock, _): "lock this Mac"
+        case (.update, _): "update Samantha"
         case (_, .open):
             switch c.opening {
             case .website, .link: "open the website"

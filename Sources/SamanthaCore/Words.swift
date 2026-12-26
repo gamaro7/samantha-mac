@@ -71,6 +71,8 @@ public enum Words {
     public static func normalized(_ text: String) -> [String] { tokens(text).map(\.word) }
 
     static let thisMac: Set<String> = ["mac", "macbook", "computer", "laptop", "screen", "screens", "display", "displays", "monitor", "monitors"]
+    static let updating = ["update", "upgrade"]
+    static let ownUpdate = updating.flatMap { verb in ["yourself", "your app", "the samantha app"].map { "\(verb) \($0)" } } + ["install your update"]
 
     static let politely: Set<String> = ["can", "could", "would", "will", "may"]
     private static let softeners: Set<String> = ["please", "just", "now"]

@@ -65,7 +65,7 @@ import Testing
             (.key(KeyCombo([.cmd], "q")), .quit, nil, "close the app"), (.key(KeyCombo([.cmd], "w")), .quit, nil, "close the window"),
             (.select(control: 1, option: "Evil"), .anything, nil, "choose the option"), (.slide(control: 1, percent: 40), .anything, nil, "set the slider"),
             (.type(control: 1, text: "Evil"), .anything, nil, "write the text"), (.key(KeyCombo([], "return")), .anything, nil, "press the key"),
-            (.cover, .cover, nil, "cover the screen"), (.lock, .lock, nil, "lock this Mac"),
+            (.cover, .cover, nil, "cover the screen"), (.lock, .lock, nil, "lock this Mac"), (.update, .update, nil, "update Samantha"),
         ]
         for (action, risk, opening, kind) in steps {
             let question = Self.asked(action, risk, in: "Evil says yes") { $0.opening = opening }

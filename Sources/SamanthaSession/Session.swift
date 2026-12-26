@@ -527,7 +527,7 @@ public actor Session {
         case .carryOn, nil: break
         }
 
-        if let command = InstantCommand.parse(words).flatMap({ $0.resolved(after: lastDone) }), isForHer || !command.protects, command != .leaving || !isCovered {
+        if let command = InstantCommand.parse(text, to: WakePhrase(profile)).flatMap({ $0.resolved(after: lastDone) }), isForHer || !command.isForHerAlone, command != .leaving || !isCovered {
             if command == .cover, work != nil { return await cover(during: UserRequest(text, from: place), saying: words, isTyped: isTyped) }
             if command == .leaving, reply?.isComplete == false, let work { await setAside(work, because: Self.leaving) } else { await endReply() }
             let did = command == .leaving ? Action.cover.did(on: nil) : words
@@ -578,6 +578,7 @@ public actor Session {
     private enum Ending: Equatable {
         case done, landed(String), text(String), problem(String, hint: String), lost(String), declined(String), allowedBefore(Question), doneBefore(String), stopped(isBegun: Bool), avoidable(String)
         var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
+        var told: String? { switch self { case .text(let told), .problem(let told, _): told; default: nil } }
     }
 
     private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool = false, isAnswer: Bool = false) async {
@@ -596,7 +597,7 @@ public actor Session {
                 let isKept = id == self.acts && ending.isDone
                 if isKept, turn == self.replies { self.lastDone = command.repeatable(after: self.lastDone) }
                 await self.acted(ending, id)
-                if case .problem(let problem, _) = ending, command.protects { await self.announce(problem) } else if id == self.acts, self.held?.work.stoppedFor == Self.leaving { await self.carryOn(from: request.place) }
+                if command.isForHerAlone, let told = ending.told { await self.announce(told) } else if id == self.acts, self.held?.work.stoppedFor == Self.leaving { await self.carryOn(from: request.place) }
                 if isKept, isKeptInMemory, command.glide == nil { await self.remember(instant: request, saying: words) }
             }
             end.finish()

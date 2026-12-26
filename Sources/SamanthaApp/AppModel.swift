@@ -47,7 +47,7 @@ package final class AppModel {
     private(set) var store: ProfileStore
     var profiles: [Profile] { store.profiles }
     @ObservationIgnored private let known: Known
-    package private(set) var status: Session.Status {
+    package var status: Session.Status {
         didSet { if status.profile.accentColor != oldValue.profile.accentColor { cover.wear(coverShown, accent: status.profile.accentColor); face?.dress(status.profile.accentColor) } }
     }
     package var problem: Problem?
@@ -127,6 +127,7 @@ package final class AppModel {
         wasLocked = self.isLocked
         wireCover()
         wireRemote()
+        updates.changed = { [weak self] in self?.remote.follow($0) }
         updates.leave = { [weak self] in await self?.leave() == true }
         updates.comeBack = { [weak self] in await self?.comeBack() }
         updates.arguments = { [weak self] in self?.isMuted == true ? ["-isMuted", "YES"] : [] }
@@ -290,6 +291,8 @@ package final class AppModel {
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
         remote.turn = { [weak self] in self?.preferences.values.isRemoteOn = $0 }
         remote.unlock = { [weak self] in await self?.unlock($0) }
+        remote.update = { [weak self] in await self?.updateFromDevice() }
+        remote.locksToUpdate = { [weak self] in self.map { $0.cover.isUp && !$0.isLocked } ?? false }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in
             self?.phone = name.map { Pill.phone($0, since: .now) }
@@ -463,7 +466,8 @@ package final class AppModel {
         let computer = Computer(
             draw: { [weak self] marks in await self?.show(marks) }, acts: { [weak self] spot, asks in await self?.remote.acts(at: spot, asks: asks) },
             showSettings: { [weak self] pane in await self?.show(pane) },
-            cover: { [weak self] in try await self?.coverScreens() }, lock: { [weak self] in try await self?.lockMac() })
+            cover: { [weak self] in try await self?.coverScreens() }, lock: { [weak self] in try await self?.lockMac() },
+            update: { [weak self] in try await self?.updates.order() ?? "" })
         await computer.use(preferences.values.rules)
         let hands = GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }, face: { [weak self] in await self?.face })
         let session = Session(
@@ -833,13 +837,27 @@ package final class AppModel {
         if preferences.values.isRemoteOn { remote.start() }
     }
 
-    var isFree: Bool {
-        status.state == .asleep && !isTyping && !isMenuOpen && !isSettingUp && !isPreparing && trial == nil && !cover.isUp && remote.visitor == nil && remote.pairing == .idle
-            && face?.needsTime != true && !NSApplication.shared.windows.contains { $0.isSheet && $0.isVisible }
+    private var isUndisturbed: Bool {
+        !isTyping && !isMenuOpen && !isSettingUp && !isPreparing && trial == nil && remote.pairing == .idle && !NSApplication.shared.windows.contains { $0.isSheet && $0.isVisible }
     }
 
-    private func leave() async -> Bool {
-        guard await parts?.session.isOnTask != true, isFree else { return false }
+    var isFree: Bool { status.state == .asleep && isUndisturbed && !cover.isUp && remote.visitor == nil && face?.needsTime != true }
+
+    var mayUpdate: Bool { updates.isOrdered ? [.asleep, .listening].contains(status.state) && isUndisturbed : isFree }
+
+    private func updateFromDevice() async -> String? {
+        do {
+            let told = try await updates.order()
+            return updates.isOrdered ? nil : told
+        } catch { return error.explained }
+    }
+
+    func leave() async -> Bool {
+        guard await parts?.session.isOnTask != true, mayUpdate else { return false }
+        guard !cover.isUp else {
+            leaveCover("\(status.profile.name) is updating, so this Mac locked.")
+            return false
+        }
         isLeaving = true
         keys?.letGo()
         await letGo()

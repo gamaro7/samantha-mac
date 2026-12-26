@@ -22,6 +22,7 @@ public enum InstantCommand: Equatable, Sendable {
     case again
     case more(Amount)
     case cover, lock, leaving
+    case update
 
     public var isOpenEnded: Bool {
         switch self {
@@ -53,11 +54,11 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
-    public var protects: Bool { [.cover, .lock, .leaving].contains(self) }
+    public var isForHerAlone: Bool { [.cover, .lock, .leaving, .update].contains(self) }
 
     public var origin: ActionContext.Origin { self == .leaving ? .ai : .user }
 
-    public var isWhole: Bool { if case .steer(let steering) = self { !steering.isOnlyAWay } else { !isOpenEnded && !protects } }
+    public var isWhole: Bool { if case .steer(let steering) = self { !steering.isOnlyAWay } else { !isOpenEnded && !isForHerAlone } }
 
     public var glide: Glide? { if case .glide(let glide) = self { glide } else { nil } }
 
@@ -66,6 +67,11 @@ public enum InstantCommand: Equatable, Sendable {
 
 extension InstantCommand {
     public static func parse(_ text: String) -> InstantCommand? { parseExactly(text) ?? parseLoosely(text) }
+
+    public static func parse(_ text: String, to name: WakePhrase) -> InstantCommand? {
+        let words = name.withoutName(text), isNamedLast = words != text && text.hasPrefix(words)
+        return isNamedLast && Words.updating.contains(Words.withoutPoliteness(Words.normalized(words)[...]).joined(separator: " ")) ? .update : parse(words)
+    }
 
     private static let fillers: Set<String> = ["uh", "um", "so", "and", "okay", "ok", "well", "oh", "alright", "i"]
     private static let closedWords = Set(fixed.keys.flatMap { $0.split(separator: " ").map(String.init) })
@@ -83,7 +89,7 @@ extension InstantCommand {
             return known.count == 1 ? known.first! : word
         }
         for said in [words, near] {
-            if let command = parseExactly(said.joined(separator: " ")), command.isClosed, said == words || !command.protects { return command }
+            if let command = parseExactly(said.joined(separator: " ")), command.isClosed, said == words || !command.isForHerAlone { return command }
         }
         return nil
     }
@@ -388,6 +394,7 @@ extension InstantCommand {
             (.showNumbers, ["show numbers", "show the numbers", "show me the numbers", "show me numbers"]),
             (.hideNumbers, ["hide numbers", "hide the numbers"]),
             (.cover, ["activate cover", "activate the cover", "turn on the cover", "turn the cover on"] + thisMac.flatMap { ["cover \($0)", "hide \($0)"] }),
+            (.update, (Words.ownUpdate + Words.updating.map { "\($0) samantha" }).flatMap { order in ["", " now", " to the newest version", " to the latest version"].map { order + $0 } }),
             (.lock, ["activate lock", "activate the lock", "lock screen"] + thisMac.map { "lock \($0)" }),
             (.again, ["again", "do it again", "do that again", "one more time", "once more", "repeat that"]),
             (.more(.normal), ["more", "some more"]),

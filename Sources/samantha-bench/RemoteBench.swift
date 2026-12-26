@@ -92,8 +92,11 @@ enum RemoteBench {
 
     @MainActor
     private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, drops: Int, isStrict: Bool, shots: String) async throws {
-        let port = 8_767, origin = "http://localhost:\(port)"
-        let server = try await serveDocs(of: repo, on: port)
+        let port = 8_767, origin = "http://localhost:\(port)", site = folder.appending(path: "site")
+        try FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: repo.appending(path: "docs"), to: site.appending(path: "docs"))
+        try Data("const REPOSITORY='test/samantha'".utf8).write(to: site.appending(path: "docs/repository.js"))
+        let server = try await serveDocs(of: site, on: port)
         defer { end(server) }
         let voice = record("Find trains to Florence on Friday, and put the cheapest one in my calendar.", as: "voice", at: 48_000, in: folder), rate = KokoroVoice.sampleRate
         let herFile = record("Three trains leave for Florence on Friday. The cheapest one leaves at nine. Shall I put it in your calendar?", as: "her", at: 24_000, in: folder)
@@ -102,17 +105,12 @@ enum RemoteBench {
         var failures = 0
         for round in 1...runs {
             let sealer = Sealer(file: folder.appending(path: "seal-\(round)/Seal"), chip: .software)
-            var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.6.0", mac: "Test Mac")
-            let helper = try HelperProcess(helperFile, echo: false)
+            var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.10.0", mac: "Test Mac")
+            let secret = visits.invite(), helper = try await answering(for: visits, sealer, helperFile, script)
             defer { helper.stop() }
-            try await helper.next { $0.ready == true }
-            helper.send(.init(load: script))
-            let secret = visits.invite()
-            helper.send(.init(listen: visits.rooms(sealer: sealer)))
-            _ = try await helper.services(atLeast: 1, seconds: 15)
             let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/", folder: folder.appending(path: "page-\(round)"), microphone: voice)
             defer { phone.stop() }
-            try await phone.reload(running: soundCanStop + (isStrict ? blocksDirect : ""))
+            try await phone.reload(running: soundCanStop + released("1.10.0") + (isStrict ? blocksDirect : ""))
             try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], unlocks: [String?] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
@@ -388,7 +386,128 @@ enum RemoteBench {
             if !passed { failures += 1 }
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
+        if try await !updates(helperFile, script: script, folder: folder.appending(path: "updates"), origin: origin, shots: shots) { failures += 1 }
         report("remote page", failures == 0, "\(failures) rounds failed")
+    }
+
+    private static func answering(for visits: Visits, _ sealer: Sealer, _ helperFile: URL, _ script: String) async throws -> HelperProcess {
+        let helper = try HelperProcess(helperFile, echo: false)
+        try await helper.next { $0.ready == true }
+        helper.send(.init(load: script))
+        helper.send(.init(listen: visits.rooms(sealer: sealer)))
+        _ = try await helper.services(atLeast: 1, seconds: 15)
+        return helper
+    }
+
+    @MainActor
+    private static func updates(_ helperFile: URL, script: String, folder: URL, origin: String, shots: String) async throws -> Bool {
+        let sealer = Sealer(file: folder.appending(path: "Seal"), chip: .software), clock = ContinuousClock()
+        var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.9.3", mac: "Test Mac")
+        let secret = visits.invite()
+        var helper = try await answering(for: visits, sealer, helperFile, script), pump: Task<Void, Never>?, asked = 0, answers: [Bool] = [], steps: [String] = []
+        let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder)
+        defer {
+            pump?.cancel()
+            helper.stop()
+            phone.stop()
+        }
+        func apply(_ effects: [Visits.Effect]) {
+            for effect in effects {
+                switch effect {
+                case .update:
+                    asked += 1
+                    apply(visits.ask("Update Samantha now?", detail: "The Mac locks first. Unlock it from here afterwards.", choices: (no: "Not now", yes: "Update"), about: Data(), faceID: true))
+                case .answer(_, let yes, let faceID): answers.append(yes && faceID)
+                default: if let command = visits.command(for: effect, sealer: sealer) { helper.send(command) }
+                }
+            }
+        }
+        func listen() {
+            let current = helper
+            pump = Task { @MainActor in
+                while !Task.isCancelled, let event = try? await current.next(seconds: 120, { _ in true }) { apply(visits.received(event)) }
+            }
+        }
+        func restart(_ version: String) async throws {
+            apply(visits.disconnect(saying: "Samantha was closed on your Mac."))
+            try await Task.sleep(for: .seconds(1))
+            pump?.cancel()
+            helper.stop()
+            visits = Visits(signIn: visits.signIn, version: version, mac: "Test Mac")
+            helper = try await answering(for: visits, sealer, helperFile, script)
+            listen()
+        }
+        func tell(_ text: String, isGoing: Bool) { apply(visits.tell(.init(.update, text: text, on: isGoing))) }
+        func shows(_ text: String, _ step: String, seconds: Int = 40) async throws {
+            try await phone.when("document.body.innerText.includes('\(text)')", seconds: seconds)
+            steps.append(step)
+        }
+        func press(_ button: String) async throws {
+            try await phone.when("document.getElementById('\(button)')")
+            _ = try await phone.evaluate("(() => { document.getElementById('\(button)').click(); return {} })()")
+        }
+        func approve(_ times: Int) async throws {
+            try await press("update")
+            for _ in 0..<100 where answers.count < times { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        let start = clock.now
+        do {
+            listen()
+            try await phone.reload(running: released("1.9.3"))
+            try await phone.addPasskeys()
+            try await press("make")
+            while visits.signIn.pending == nil { try await Task.sleep(for: .milliseconds(100)) }
+            apply(visits.pair(sealer: sealer))
+            _ = try await phone.evaluate("(() => { window.released = '1.10.1'; return {} })()")
+            try await press("go")
+            try await shows("Test Mac has Samantha 1.9.3. Update it to 1.10.1 there, then come back.", "a Mac that can’t be updated from here")
+            try await restart("1.10.0")
+            try await phone.reload(running: released("1.10.1"))
+            try await press("go")
+            try await shows("Test Mac has Samantha 1.10.0. Update it to 1.10.1 to go on. The Mac locks first. Unlock it from here afterwards.", "the only choice")
+            try await phone.shoot("update", to: shots, isDark: false)
+            try await approve(1)
+            tell("Downloading 1.10.1, 12 of 48 MB", isGoing: true)
+            try await shows("Downloading 1.10.1, 12 of 48 MB", "a step")
+            tell("The download stopped. Check the internet", isGoing: false)
+            try await shows("The download stopped. Check the internet", "a failure")
+            try await phone.shoot("update-failed", to: shots, isDark: false)
+            try await press("again")
+            try await approve(2)
+            tell("1.10.1 is ready, and goes in once Samantha is free", isGoing: true)
+            try await shows("1.10.1 is ready", "the last step")
+            try await restart("1.10.1")
+            try await shows("Test Mac has Samantha 1.10.1 now.", "the new version", seconds: 90)
+            try await press("go")
+            try await phone.when("document.getElementById('words')")
+            _ = try await phone.evaluate("(() => { window.released = '1.10.2'; return {} })()")
+            tell("Checking 1.10.2", isGoing: true)
+            try await shows("Checking 1.10.2", "an update asked for in words")
+            apply(visits.tell(.init(.state, text: "Asleep", name: "paused")))
+            tell("The update was cancelled at the Mac", isGoing: false)
+            try await phone.when("document.getElementById('gate').hidden && document.getElementById('said').textContent === 'Asleep' && document.body.innerText.includes('The update was cancelled at the Mac')")
+            steps.append("back to the visit when it is cancelled")
+            tell("Checking 1.10.2", isGoing: true)
+            try await phone.when("!document.getElementById('gate').hidden")
+            try await restart("1.10.2")
+            try await shows("Test Mac has Samantha 1.10.2 now.", "the next version", seconds: 90)
+            try await press("go")
+            try await phone.when("document.getElementById('words')")
+        } catch { steps.append("\(error)") }
+        let isUpdated = steps.count == 9 && asked == 2 && answers == [true, true]
+        report("remote page, updating from the device", isUpdated, "\(steps.joined(separator: ", ")); asked \(asked) times, Face ID \(answers); \(ms(start.duration(to: clock.now)))")
+        return isUpdated
+    }
+
+    private static func released(_ version: String) -> String {
+        """
+        {
+          const real = window.fetch
+          window.released = '\(version)'
+          window.fetch = (at, ...more) => String(at).startsWith('https://api.github.com/') ? Promise.resolve(Response.json({tag_name: 'v' + window.released})) : real(at, ...more)
+        }
+
+        """
     }
 
     private static func blank(_ width: Int) throws -> Data {
@@ -418,14 +537,9 @@ enum RemoteBench {
     @MainActor
     private static func freeze(_ seconds: Int, _ helperFile: URL, script: String, folder: URL, voice: URL, origin: String) async throws -> Bool {
         let sealer = Sealer(file: folder.appending(path: "Seal"), chip: .software), clock = ContinuousClock()
-        var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.6.0", mac: "Test Mac")
-        let helper = try HelperProcess(helperFile, echo: false)
+        var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.10.0", mac: "Test Mac")
+        let secret = visits.invite(), helper = try await answering(for: visits, sealer, helperFile, script)
         defer { helper.stop() }
-        try await helper.next { $0.ready == true }
-        helper.send(.init(load: script))
-        let secret = visits.invite()
-        helper.send(.init(listen: visits.rooms(sealer: sealer)))
-        _ = try await helper.services(atLeast: 1, seconds: 15)
         let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder, microphone: voice)
         defer { phone.stop() }
         try await phone.addPasskeys()

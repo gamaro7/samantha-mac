@@ -115,7 +115,7 @@ public struct SafetyGate: Sendable {
 
     private func isIn(_ only: String, _ action: Action, _ c: ActionContext) -> Bool {
         if case .settings = action { return true }
-        if [.cover, .lock].contains(action) { return true }
+        if [.cover, .lock, .update].contains(action) { return true }
         if case .open = action {
             if c.origin == .user { return true }
             if case .app(let name)? = c.opening { return name == only }
@@ -149,6 +149,7 @@ public struct SafetyGate: Sendable {
         case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
         case .cover: return isNamed(Self.covering, c) ? .allow : isNamed(Self.locking, c) ? Self.locksInstead : .ask(.cover)
         case .lock: return isNamed(Self.locking, c) ? .allow : .ask(.lock)
+        case .update: return c.place == .mac && (c.origin == .user || RequestKind.wishesForAnUpdateOfHers(c.said.replacing(Self.quotes, with: ""))) ? .allow : .ask(.update)
         case .unlock: return c.origin == .user && c.place == .phone && c.isCheckedByFaceID && c.isLocked ? .allow : Self.onlyThePhoneUnlocks
         }
     }

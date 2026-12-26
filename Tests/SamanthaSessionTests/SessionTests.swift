@@ -2920,6 +2920,19 @@ private struct Stage {
         #expect(await stage.script.asked.isEmpty)
     }
 
+    @Test func anOrderToUpdateHerselfIsAnsweredInWordsWithoutTheAI() async {
+        let stage = Stage([])
+        for (said, told) in [("Hey Samantha, update yourself.", ActionOutcome.text("Updating now.")), ("Update Samantha.", .problem("GitHub couldn’t be reached."))] {
+            await stage.hands.will(told)
+            await stage.hear(said)
+            await stage.speakAll(1)
+            await stage.state(.listening)
+        }
+        #expect(await stage.log.commands == [.update, .update])
+        #expect(await stage.mouth.sentences == ["Updating now.", "GitHub couldn’t be reached."])
+        #expect(await stage.script.asked.isEmpty)
+    }
+
     @Test func aPlainOrderForSomeoneElseGoesToTheAI() async {
         var waits = Session.Waits.untimed()
         waits.follows = .zero

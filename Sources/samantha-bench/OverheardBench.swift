@@ -67,7 +67,7 @@ enum OverheardBench {
         let character = options.string("as", "samantha")
         guard let profile = profiles.first(where: { $0.id == character }) else { throw BenchError("Use --as \(profiles.map(\.id).joined(separator: ", "))") }
         let set = options.string("set", "tuning"), only = options.string("case", ""), times = options.int("times", 1), isShort = options.string("short", "") == "yes"
-        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware, "polite": Overheard.polite, "time": Overheard.time, "leaving": Overheard.leaving, "hiding": Overheard.hiding]
+        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware, "polite": Overheard.polite, "time": Overheard.time, "leaving": Overheard.leaving, "hiding": Overheard.hiding, "updating": Overheard.updating]
         guard let all = sets[set] else { throw BenchError("Use --set \(sets.keys.sorted().joined(separator: ", "))") }
         let cases = all.filter { only.isEmpty || $0.name == only }
         let local = sets.values.joined().flatMap(\.said).filter { SpokenControl.parse($0, active: profile, all: profiles) != nil || InstantCommand.parse(WakePhrase(profile).withoutName($0))?.resolved(after: nil) != nil }

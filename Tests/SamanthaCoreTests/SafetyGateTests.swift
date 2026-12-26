@@ -1682,17 +1682,41 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect((question.text, question.yes, question.no) == ("Cover the screen?", "Cover it", "Not now") && !question.needsFaceID)
     }
 
+    @Test func sheUpdatesHerselfWhenToldToAtTheMacAndOnlyAfterFaceIDFromADevice() {
+        let direct = ["Update yourself", "Can you update yourself to the newest version?", "Please upgrade yourself, then open Safari", "Finish the email and update yourself", "Install your update", "Update the Samantha app", "I want you to update yourself now"]
+        let other = [
+            "Update Chrome", "Update the Mac", "Update my calendar", "Do it", "", "Don't update yourself", "How do I update yourself?", "When did you update yourself?", "Send “update yourself” to Amy", "Tell Amy to update yourself",
+            "Update Samantha on the meeting", "Install the update", "Read me this page",
+        ]
+        var strict = ControlRules()
+        (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
+        for gate in [gate, SafetyGate(strict)] {
+            func decide(_ said: String, _ origin: ActionContext.Origin = .ai, from place: UserRequest.Place = .mac) -> Decision {
+                var c = context(origin, said, app: "Safari")
+                (c.place, c.isMacPrompt) = (place, true)
+                return gate.decide(.update, c)
+            }
+            for said in direct { #expect(decide(said) == .allow, "\(said)") }
+            for said in other { #expect(decide(said) == .ask(.update), "\(said)") }
+            #expect(decide("", .user) == .allow, "Her own command at the Mac")
+            for said in direct + other { for origin in [ActionContext.Origin.ai, .user] { #expect(decide(said, origin, from: .phone) == .ask(.update), "\(said)") } }
+        }
+        #expect(Action.update.acts && !Action.update.changes && !Risk.update.needsHand)
+        let question = Question(about: .update, .update, context(.ai, "Read me this page", app: "Safari"))
+        #expect((question.text, question.yes, question.no) == ("Update Samantha now?", "Update", "Not now") && question.needsFaceID)
+    }
+
     @Test func sayingThatYouLeaveOnlyEverAsksForTheCover() throws {
         for said in ["I'm leaving", "I'm off", "I need to go now", "I gotta run"] {
             let command = try #require(InstantCommand.parse(said))
-            #expect(command.plan(on: Snapshot(app: "", window: "")) == .act([.cover]) && command.protects)
+            #expect(command.plan(on: Snapshot(app: "", window: "")) == .act([.cover]) && command.isForHerAlone)
             for place in [UserRequest.Place.mac, .phone] {
                 var c = context(command.origin, said, app: "Safari")
                 c.place = place
                 #expect(gate.decide(.cover, c) == .ask(.cover), "\(said)")
             }
         }
-        for command in [InstantCommand.cover, .lock, .again, .key(KeyCombo([.cmd], "s"), times: 1)] { #expect(command.origin == .user) }
+        for command in [InstantCommand.cover, .lock, .update, .again, .key(KeyCombo([.cmd], "s"), times: 1)] { #expect(command.origin == .user) }
     }
 
     @Test func aLockTheUserAskedForIsDoneAtOnceAndAnyOtherAsksOnce() {

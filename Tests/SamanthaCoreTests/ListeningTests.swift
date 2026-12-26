@@ -308,6 +308,18 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         for command in [InstantCommand.cover, .lock] { #expect(!command.isWhole && command.repeatable(after: .again) == .again, "“Lock the screen” may go on with “rotation”, and “again” never locks") }
     }
 
+    @Test func onlyAWholeOrderUpdatesHerAtOnce() {
+        let toSamantha = WakePhrase(samantha), toJarvis = WakePhrase(jarvis)
+        for text in ["Update yourself", "Please update yourself.", "Hey Samantha, update yourself", "Can you upgrade yourself now?", "Install your update", "Update the Samantha app", "Update yourself to the newest version", "Update Samantha.", "Can you update Samantha?"] {
+            #expect(InstantCommand.parse(text, to: toSamantha) == .update, "\(text)")
+        }
+        for text in ["Update Jarvis", "Jarvis, update yourself", "Please update Samantha"] { #expect(InstantCommand.parse(text, to: toJarvis) == .update, "\(text)") }
+        for text in ["Update", "Samantha, update", "Update it", "Update Chrome", "Update the Mac", "Update my calendar, Samantha", "Update Samantha on the meeting", "Don't update yourself", "How do I update yourself?", "Install the update", "Tell Amy to update yourself", "Update yourself and open Safari"] {
+            #expect(InstantCommand.parse(text, to: toSamantha) != .update, "\(text)")
+        }
+        #expect(InstantCommand.update.isForHerAlone && !InstantCommand.update.isWhole && InstantCommand.update.repeatable(after: .again) == .again)
+    }
+
     @Test func sayingPlainlyThatYouLeaveIsACommand() {
         let leaving = [
             "I'm leaving", "I’m leaving now.", "I am leaving right now", "Okay, I'm heading out", "I'm going out now", "So I'm stepping out", "I am stepping away", "I'm off", "I need to leave",

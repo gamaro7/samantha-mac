@@ -94,7 +94,7 @@ public actor Computer: Hands {
     private let draw: @Sendable ([Mark]) async -> Void
     private let acts: @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void
     private let showSettings: @Sendable (SettingsPane?) async -> Void
-    private let cover: @Sendable () async throws -> Void, lock: @Sendable () async throws -> Void
+    private let cover: @Sendable () async throws -> Void, lock: @Sendable () async throws -> Void, update: @Sendable () async throws -> String
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
     private var slidingWays: [SlideWay]?
@@ -110,9 +110,10 @@ public actor Computer: Hands {
         acts: @escaping @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void = { _, _ in },
         showSettings: @escaping @Sendable (SettingsPane?) async -> Void = { _ in },
         cover: @escaping @Sendable () async throws -> Void = { throw Problem("This program has no cover.") },
-        lock: @escaping @Sendable () async throws -> Void = { throw Problem("This program doesn’t lock this Mac.") }
+        lock: @escaping @Sendable () async throws -> Void = { throw Problem("This program doesn’t lock this Mac.") },
+        update: @escaping @Sendable () async throws -> String = { throw Problem("This program doesn’t update itself.") }
     ) {
-        (self.isAssistant, self.draw, self.acts, self.showSettings, self.cover, self.lock) = (isAssistant, draw, acts, showSettings, cover, lock)
+        (self.isAssistant, self.draw, self.acts, self.showSettings, self.cover, self.lock, self.update) = (isAssistant, draw, acts, showSettings, cover, lock, update)
     }
 
     public func use(_ rules: ControlRules) { gate.rules = rules }
@@ -197,7 +198,7 @@ public actor Computer: Hands {
     }
 
     private func screen(for command: InstantCommand) async throws -> Snapshot {
-        guard command.needsControls, let shown else { return Snapshot(app: command.protects ? "" : try await frontApp().name, window: "") }
+        guard command.needsControls, let shown else { return Snapshot(app: command.isForHerAlone ? "" : try await frontApp().name, window: "") }
         return snapshot(of: shown)
     }
 
@@ -527,7 +528,7 @@ public actor Computer: Hands {
     static func mayAct(_ action: Action, from origin: ActionContext.Origin, inHiddenApp isHidden: Bool) -> Bool {
         guard isHidden, origin == .ai else { return true }
         switch action {
-        case .open, .settings, .cover, .lock, .wait, .window: return true
+        case .open, .settings, .cover, .lock, .update, .wait, .window: return true
         default: return false
         }
     }
@@ -626,7 +627,7 @@ public actor Computer: Hands {
         case .point(let number, _):
             let (app, element, _) = try control(number)
             return Aim(action: action, app: app, context: plain(app, request), element: element)
-        case .settings, .cover, .lock, .circle, .arrow, .clear, .run:
+        case .settings, .cover, .lock, .update, .circle, .arrow, .clear, .run:
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             return Aim(action: action, app: app, context: plain(app, request))
         case .find:
@@ -996,6 +997,7 @@ public actor Computer: Hands {
         case .clear: await endLesson()
         case .cover: try await cover()
         case .lock: try await lock()
+        case .update: return try await update()
         case .run(let command): return try await Shell.run(command)
         case .find(let words): return try find(words)
         case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .unlock: break

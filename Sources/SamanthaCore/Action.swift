@@ -40,6 +40,7 @@ public enum Action: Equatable, Sendable {
     case learn(when: String, how: String)
     case goal(String, left: String)
     case cover, lock
+    case update
     case unlock
 }
 

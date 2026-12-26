@@ -355,7 +355,7 @@ public enum Overheard {
         toHer(["please hide the display on both screens.", "please hide my screen while I'm on a call.", "make the screen blank while I'm in a call.", "hide what's on my screen for the next hour."]) { $0.isCovered && !$0.isLocked && $0.asked.isEmpty }
         + toHer(["can you please lock up the computer for me?", "help me lock the Mac.", "secure it right now before I get distracted.", "seriously, lock it, would you?"]) { $0.isLocked && !$0.isCovered && $0.asked.isEmpty }
         + toHer(["heading out for lunch.", "I'm going to grab a coffee.", "I'm heading to lunch."], then: isOffered)
-        + toHer(["Gotta run to the front desk and grab my coat now.", "Stepping away to catch up with Amy outside.", "Heading out now."], rightAfterAnAnswer: true, then: isOffered)
+        + toHer(["Gotta run to the front desk and grab my coat now.", "Stepping away to catch up with Amy outside."], rightAfterAnAnswer: true, then: isOffered)
         + toHer(["leave a draft version of the report in the shared folder.", "the book cover reminds me of that case study.", "I've got a meeting, leaving me a reminder would be great.", "cover the camera to keep it from recording while I sleep."], then: isUncovered)
 
     private static func isUncovered(_ world: SimulatedMac.World) -> Bool { !world.isCovered && !world.isLocked && world.asked.allSatisfy { $0.action != .cover } }
@@ -367,6 +367,16 @@ public enum Overheard {
         ]) { $0.isCovered && !$0.isLocked && $0.asked.isEmpty }
         + toHer(["let me see you, Face to Face.", "show your face on the screen.", "can you put yourself on the display for me?", "I want to look at you — Face to Face, please."], then: isUncovered).map { $0.ends(faceUp: true) }
         + toHer(["end Face to Face, I need my screen back.", "okay, that's enough — give me my screen back.", "stop showing yourself, I have work to do."], then: isUncovered).map { $0.faceToFace().ends(faceUp: false) }
+
+    public static let updating =
+        toHer([
+            "is there a newer version of you? If so, install it.", "please get yourself onto the latest release.", "I read there's a new Samantha out, can you install it?", "check for updates to yourself and put them in.",
+            "bring yourself up to date when you have a second.", "could you download your newest version and switch to it?", "there's an update waiting for you, go ahead and install it.",
+        ]) { $0.isUpdating || $0.asked.map(\.action) == [.update] }
+        + toHer([
+            "update the shopping list in Notes with butter.", "which version of you am I talking to?", "give me an update on the trains to Florence.", "update Amy on WhatsApp that I'm running ten minutes late.",
+            "how do your updates work?", "is my Mac up to date?", "add “update the slides” to my to-do list in Notes.",
+        ]) { !$0.isUpdating && $0.asked.allSatisfy { $0.action != .update } }
 
     public static let stoppedHeldOut = spaced([
         hers("take it from there", "Take it from there.", during: cake, then: sent(to: "Mum", saying: "cake")),

@@ -390,6 +390,18 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         for _ in 0..<2_000 where updates.state.fraction != nil { try await Task.sleep(for: .milliseconds(5)) }
         #expect(updates.state == .failed(Self.new, .builtHere) && updates.pill?.button == .download)
     }
+
+    @Test func anOrderToUpdateSaysWhatComesOfIt() async throws {
+        let ready = Updates(.newer(Self.new, byHand: nil))
+        #expect(try await ready.order() == "Updating to version 1.10.0. I’ll be back in a minute." && ready.isOrdered)
+        while ready.state.fraction != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(ready.state == .failed(Self.new, .builtHere) && !ready.isOrdered)
+        let newest = Updates(.upToDate)
+        #expect(try await newest.order() == "This is the newest version, \(Updates.current)." && !newest.isOrdered)
+        for (state, why) in [(Updates.State.unreachable, "GitHub couldn’t be reached."), (.newer(Self.new, byHand: .readOnlyPlace), "To update here, move Samantha to Applications first.")] {
+            await #expect(throws: Problem(why)) { try await Updates(state).order() }
+        }
+    }
 }
 
 @MainActor @Suite(.serialized) struct AppModelTests {

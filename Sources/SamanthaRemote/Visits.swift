@@ -4,7 +4,7 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, edit, talk, played
+        case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, edit, talk, played, update
         case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, answered, devices, problem, settings, hold, silence, locked
     }
 
@@ -75,7 +75,7 @@ public struct Visits: Sendable {
         case unlock(Data?)
         case shutOut
         case leftCharge
-        case stop, remoteOff
+        case stop, remoteOff, update
         case screen(Bool)
         case setting(String, String)
         case edit(String, [String: String])
@@ -252,6 +252,7 @@ public struct Visits: Sendable {
             signIn.signOut(device)
             return end(saying: "You signed out.")
         case .remoteOff: return [.remoteOff]
+        case .update: return [.update]
         case .setting:
             guard let name = message.name, let wanted = message.text else { return [] }
             return [.setting(String(name.prefix(200)), String(wanted.prefix(200)))]

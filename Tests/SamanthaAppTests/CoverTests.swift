@@ -349,6 +349,15 @@ final class PaperDefaults: UserDefaults {
         #expect(await mac.comes(to: lockedThenDown) && model.isFree)
     }
 
+    @Test func anOrderedUpdateLocksACoveredMacBeforeItGoesIn() async throws {
+        let (model, mac) = try visited()
+        model.status.state = .listening
+        model.updates.isOrdered = true
+        #expect(await !model.leave())
+        #expect(await mac.comes(to: lockedThenDown))
+        #expect(await model.leave())
+    }
+
     @Test func aMacThatLocksItselfIsUncoveredBehindTheLock() async throws {
         let (model, mac) = try visited()
         model.phoneInCharge(false)

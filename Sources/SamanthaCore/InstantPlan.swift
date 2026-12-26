@@ -25,7 +25,7 @@ extension InstantCommand {
 
     public func repeatable(after last: InstantCommand?) -> InstantCommand? {
         switch self {
-        case .showNumbers, .hideNumbers, .cover, .lock, .leaving: last
+        case .showNumbers, .hideNumbers, .cover, .lock, .leaving, .update: last
         case .glide(let glide): .glide(Glide(glide.direction, speed: glide.speed))
         default: isByNumber ? nil : self
         }
@@ -58,6 +58,7 @@ extension InstantCommand {
         case .hideNumbers: return .numbers(shown: false)
         case .cover, .leaving: return .act([.cover])
         case .lock: return .act([.lock])
+        case .update: return .act([.update])
         case .again, .more, .steer: return .problem("There is nothing to repeat yet.")
         }
     }

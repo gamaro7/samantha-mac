@@ -33,6 +33,8 @@ final class RemoteService {
     @ObservationIgnored var hidden: () -> Set<String> = { [] }
     @ObservationIgnored var turn: (Bool) -> Void = { _ in }
     @ObservationIgnored var unlock: (Data) async -> String? = { _ in nil }
+    @ObservationIgnored var update: () async -> String? = { nil }
+    @ObservationIgnored var locksToUpdate: () -> Bool = { false }
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
     @ObservationIgnored var settings: @MainActor () async -> [SettingRow] = { [] }
@@ -52,6 +54,8 @@ final class RemoteService {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var questions: [String: Int] = [:]
     @ObservationIgnored private var changes: [String: Change] = [:]
+    @ObservationIgnored private var updateAsked: String?
+    @ObservationIgnored private var updateTold: PhoneMessage?
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var spots: (step: CGRect?, question: CGRect?) = (nil, nil)
     @ObservationIgnored private var sentSettings: [PhoneSetting]?
@@ -79,8 +83,6 @@ final class RemoteService {
             failure = "Remote isn’t part of this copy of Samantha."
             return
         }
-        visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
-        visits?.notReady = notReady()
         signal(SIGPIPE, SIG_IGN)
         let process = Process(), toHelper = Pipe(), fromHelper = Pipe()
         process.executableURL = executable
@@ -91,7 +93,8 @@ final class RemoteService {
             failure = "Remote couldn’t start."
             return
         }
-        (helper, input, failure, startedAt) = (process, toHelper.fileHandleForWriting, signIn.unread.map { "Pair your devices again. \($0)" }, .now)
+        begin(signIn, through: toHelper.fileHandleForWriting)
+        (helper, failure, startedAt) = (process, signIn.unread.map { "Pair your devices again. \($0)" }, .now)
         let reading = fromHelper.fileHandleForReading
         Task.detached { [weak self] in
             for try await line in reading.bytes.lines {
@@ -109,6 +112,12 @@ final class RemoteService {
         }
         checkNetwork()
         log.notice("Remote started")
+    }
+
+    func begin(_ signIn: SignIn, through input: FileHandle) {
+        visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
+        visits?.notReady = notReady()
+        self.input = input
     }
 
     func stop(saying why: String = "Remote was turned off.") {
@@ -314,14 +323,14 @@ final class RemoteService {
         if lasted > .seconds(60) { start() } else { failure = "Remote stopped. Turn it off and on again." }
     }
 
-    private func received(_ event: HelperWire.Event) {
+    func received(_ event: HelperWire.Event) {
         guard event.quit != true else { return SamanthaApp.quit() }
         apply(visits?.received(event) ?? [])
     }
 
     private func tick() async {
-        let isAtWork = await session()?.isOnTask == true
-        apply(visits?.tick(isAtWork: isAtWork) ?? [])
+        let isOnTask = await session()?.isOnTask == true
+        apply(visits?.tick(isAtWork: isOnTask || updateTold?.on == true) ?? [])
         followReadiness()
         followLock()
         refreshSettings()
@@ -369,6 +378,9 @@ final class RemoteService {
             case .ask(let text): fromPhone(text)
             case .setting(let id, let wanted): Task { await change(id, to: wanted) }
             case .edit(let group, let fields): Task { await change(group, fields) }
+            case .answer(let id, let yes, let faceID) where id == updateAsked:
+                updateAsked = nil
+                Task { await update(isApproved: yes && faceID) }
             case .answer(let id, let yes, let faceID):
                 if let change = changes.removeValue(forKey: id) {
                     Task { await make(yes && faceID ? change : { nil }) }
@@ -379,6 +391,7 @@ final class RemoteService {
             case .stop: Task { await session()?.stop() }
             case .screen(let on): watch(on)
             case .remoteOff: turn(false)
+            case .update: askToUpdate()
             case .unlock(let opening): Task { await openMac(opening) }
             case .talk(let on): on && ScreenLock.isLocked ? askToUnlock() : talks(on)
             case .sound(let rate, let samples): heard(samples, rate)
@@ -397,7 +410,7 @@ final class RemoteService {
 
     private func startOver() {
         watch(false)
-        (mirror, sentSettings, askedToUnlock, whyLocked, changes, spots) = (PhoneMirror(), nil, nil, nil, [:], (nil, nil))
+        (mirror, sentSettings, askedToUnlock, whyLocked, changes, spots, updateAsked, updateTold) = (PhoneMirror(), nil, nil, nil, [:], (nil, nil), nil, nil)
     }
 
     func speak(_ say: SpeechRoute.ToPhone) {
@@ -447,6 +460,42 @@ final class RemoteService {
     private func make(_ change: Change) async {
         let problem = await change()
         send(await settings().map(\.shown), problem: problem)
+    }
+
+    private func askToUpdate() {
+        var context = ActionContext(.user, said: "", app: "Samantha")
+        context.place = .phone
+        guard case .ask(let risk) = SafetyGate().decide(.update, context) else { return }
+        updateAsked = ask(Question(about: .update, risk, context), showing: nil)
+    }
+
+    private var beforeUpdating: String? {
+        guard locksToUpdate() else { return nil }
+        let isOpenedFromHere = devices.contains { $0.id == visitor && $0.hasPassword }
+        return isOpenedFromHere ? "The Mac locks first. Unlock it from here afterwards." : "The Mac locks first, and its password isn’t saved for this device, so it has to be unlocked there."
+    }
+
+    private func update(isApproved: Bool) async {
+        if let problem = isApproved ? await update() : "Your device couldn’t be checked." { tellUpdate(problem, isGoing: false) }
+    }
+
+    func follow(_ updating: Updates.State) {
+        let words = updating.row(status()?.profile.name ?? "Samantha", checked: nil).words
+        switch updating {
+        case .downloading, .checking, .waiting: tellUpdate(words, isGoing: true)
+        case .failed: tellUpdate(words, isGoing: false)
+        default: if updateTold?.on == true { tellUpdate("The update was cancelled at the Mac", isGoing: false) }
+        }
+    }
+
+    private func tellUpdate(_ words: String, isGoing: Bool) {
+        let message = PhoneMessage(.update, text: words, on: isGoing)
+        guard visitor != nil, message != updateTold else { return }
+        updateTold = message
+        tell(message)
+        guard !isGoing else { return }
+        askedToUnlock = nil
+        followLock()
     }
 
     func followLock() {
@@ -510,10 +559,10 @@ final class RemoteService {
     }
 
     private func ask(_ question: Question, showing jpeg: Data?) -> String? {
-        let words = [question.text, question.detail ?? "", question.no, question.yes].joined(separator: "\n")
+        let detail = question.isAboutUpdating ? beforeUpdating : question.detail, words = [question.text, detail ?? "", question.no, question.yes].joined(separator: "\n")
         let step = Data(SHA256.hash(data: Data(words.utf8) + (jpeg ?? Data())))
         let id = UUID().uuidString
-        guard let effects = visits?.ask(question.text, detail: question.detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return nil }
+        guard let effects = visits?.ask(question.text, detail: detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return nil }
         apply(effects)
         return id
     }

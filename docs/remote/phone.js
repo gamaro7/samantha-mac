@@ -4,10 +4,11 @@
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
   const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
   const PANES = {General: 'gear', Characters: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
-  const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
+  const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000, RESTART = 300000, UPDATES_FROM_HERE = '1.10.0'
+  const HEARD_BEFORE_UPDATING = ['hello', 'resumed', 'signedOut', 'problem', 'question', 'update']
 
   const ua = navigator.userAgent
   const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'a device'
@@ -91,15 +92,16 @@
     const channel = await Link.dial(state.signals, room)
     state.signals.remove(room)
     if (!channel) return null
-    channel.onText = text => { try { hear(JSON.parse(text)) } catch {} }
-    channel.onBytes = (kind, bytes) => {
+    const inTurn = act => { state.turn = state.turn.then(() => [state.channel, state.reaching].includes(channel) && act()).catch(() => {}) }
+    channel.onText = text => inTurn(() => hear(JSON.parse(text)))
+    channel.onBytes = (kind, bytes) => inTurn(() => {
       if (bytes.length < 4 || !fresh(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0))) return
       if (kind === PICTURE) {
         send({type: 'played', id: 'picture'})
         picture(bytes.subarray(4))
       }
       if (kind === VOICE) play(bytes.subarray(4))
-    }
+    })
     channel.onClose = () => closed(channel)
     return channel
   }
@@ -136,9 +138,10 @@
       return signIn('The link to your Mac closed.')
     }
     unmic()
-    head('thinking', `Reconnecting to ${state.mac}…`)
+    if (state.isUpdating) updating(`${state.mac} is back in about a minute.`)
+    else head('thinking', `Reconnecting to ${state.mac}…`)
     state.signals?.wake()
-    for (let wait = 500, until = Date.now() + AWAY; Date.now() < until; wait = Math.min(wait * 2, 4000)) {
+    for (let wait = 500, until = Date.now() + (state.isUpdating ? RESTART : AWAY); Date.now() < until; wait = Math.min(wait * 2, 4000)) {
       const channel = await connect(visit.key)
       if (state.visit !== visit) return channel?.close()
       if (channel) {
@@ -155,7 +158,8 @@
   function leave() {
     quiet()
     const channels = [state.channel, state.reaching]
-    state.channel = state.reaching = state.visit = null
+    state.channel = state.reaching = state.visit = state.newer = null
+    state.isUpdating = false
     channels.forEach(channel => channel?.close())
   }
 
@@ -220,6 +224,8 @@
 
   async function offer(secret, made, keys) {
     show('thinking', 'Connecting…', `Finding ${state.mac}.`)
+    state.key = null
+    state.newest = newest()
     state.channel = await connect(secret)
     if (!state.channel) return unreachable(() => offer(secret, made, keys), 'the code still shows there. It works once, for 2 minutes')
     state.passkey = made.rawId
@@ -230,6 +236,7 @@
   function signIn(why = '') {
     show('speaking', 'Sign in', why || `This device checks it’s you by face, fingerprint or screen lock, then connects to ${state.mac}.`, {main: button('go', 'Continue'), other: anew, hint: `${ic('lock')}Direct and encrypted`, new: join, go: async () => {
       document.getElementById('go').disabled = true
+      state.newest = newest()
       try {
         const got = await verified(opening(), state.passkey)
         const keys = secrets(got)
@@ -250,30 +257,61 @@
     }})
   }
 
-  async function newer(version) {
+  async function newest() {
     if (!REPOSITORY) return null
     try {
-      const latest = await (await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`)).json()
-      const tag = String(latest.tag_name ?? '').replace(/^v/, '')
-      const parts = text => text.split('.').map(Number)
-      const [a, b] = [parts(version), parts(tag)]
-      for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0) ? tag : null
-    } catch {}
-    return null
+      const release = await (await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`, {signal: AbortSignal.timeout(5000)})).json()
+      return release.tag_name.replace(/^v/, '')
+    } catch { return null }
   }
 
-  async function hear(message) {
-    if (!fresh(message.number)) return
+  const isOlder = (version, than) => version.localeCompare(than, 'en', {numeric: true}) < 0
+  const outdated = () => `${state.mac} has Samantha ${state.version}.`
+
+  async function greet({name, version = '0'}) {
+    state.mac = name || state.mac
+    if (state.visit) {
+      if (version === state.version) return
+      leave()
+      return signIn(`${state.mac} has Samantha ${version} now.`)
+    }
+    state.version = version
+    const wanted = await state.newest
+    state.newer = wanted && isOlder(version, wanted) ? wanted : null
+    if (!state.newer || state.key && !isOlder(version, UPDATES_FROM_HERE)) return
+    const text = `${outdated()} Update it to ${state.newer} there, then come back.`
+    leave()
+    show('needs', 'Update Samantha', text)
+  }
+
+  const updating = text => card('thinking', 'Updating Samantha', text)
+
+  function askUpdate(message) {
+    card('needs', 'Update Samantha', `${outdated()} Update it to ${state.newer} to go on. ${message.detail ?? ''}`, {main: button('update', 'Update'), hint: 'Your device checks it’s you first', update: async event => {
+      const pressed = event.currentTarget
+      pressed.disabled = true
+      const signed = await proof(message)
+      if (!signed) return pressed.disabled = false
+      updating('')
+      send(signed)
+    }})
+  }
+
+  function followUpdate({on, text}) {
+    state.isUpdating = on
+    if (on) return updating(text)
+    if (state.newer) return card('problem', 'Not updated', text, {main: button('again', 'Try again'), again: () => send({type: 'update'})})
+    gate.hidden = true
+    say('step', text)
+  }
+
+  const isHidden = type => state.visit && (state.newer ? !HEARD_BEFORE_UPDATING.includes(type) : state.isUpdating && type === 'locked')
+
+  function hear(message) {
+    if (!fresh(message.number) || isHidden(message.type)) return
     switch (message.type) {
-      case 'hello': {
-        state.mac = message.name || state.mac
-        const tag = await newer(message.version ?? '0')
-        if (tag) {
-          leave()
-          show('needs', 'Update Samantha', `${state.mac} has Samantha ${message.version}. Update it to ${tag} there, then come back.`)
-        }
-        break
-      }
+      case 'hello': return greet(message)
+      case 'update': return followUpdate(message)
       case 'offered': return show('needs', 'Confirm on your Mac', `Click Pair on ${state.mac} if it shows this number.`, {main: `<span class="big">${html(state.code)}</span>`})
       case 'paired':
         leave()
@@ -285,7 +323,7 @@
       case 'signedIn':
         state.visit = {key: state.key, token: message.token, seen: 0, sent: 0, outbox: []}
         state.key = null
-        return talk()
+        return state.newer ? send({type: 'update'}) : talk()
       case 'resumed': {
         const visit = state.visit, channel = state.reaching
         if (!visit || !channel) return
@@ -297,6 +335,7 @@
         return head(...state.look)
       }
       case 'signedOut':
+        if (state.isUpdating && state.channel) return
         leave()
         return signIn(message.text)
       case 'problem':
@@ -307,7 +346,7 @@
         ready(message.on !== false)
         return head(...state.look)
       case 'said': return say(message.name ?? 'her', message.text ?? '')
-      case 'question': return question(message)
+      case 'question': return state.newer ? askUpdate(message) : question(message)
       case 'answered': return message.id === state.card && asked()
       case 'settings':
         state.settings = message.settings ?? []

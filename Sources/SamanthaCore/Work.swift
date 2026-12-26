@@ -112,9 +112,18 @@ public enum RequestKind {
 
     private static let itself: Set<String> = ["it", "up", "yourself", "everything", "all", "down"]
 
-    static func says(any stems: [String], ofThisMac request: String) -> Bool {
+    private static func wishes(to stems: [String], in request: String) -> [ArraySlice<String>] {
         let orders = sentences(of: request).filter { isOrdered($0, to: stems) || clauses(of: $0).last.map { $0.count == 2 && Words.politely.contains($0[0]) && $0[1] == "you" } == true }
-        return orders.flatMap(wishes).map({ $0.prefix { !dictating.contains($0) } }).contains { wish in
+        return orders.flatMap(wishes).map { $0.prefix { !dictating.contains($0) } }
+    }
+
+    static func wishesForAnUpdateOfHers(_ request: String) -> Bool {
+        let orders = Words.ownUpdate.map(Words.normalized)
+        return wishes(to: orders.compactMap(\.first), in: request).contains { wish in orders.contains { Words.appears($0, in: Array(wish)) } }
+    }
+
+    static func says(any stems: [String], ofThisMac request: String) -> Bool {
+        wishes(to: stems, in: request).contains { wish in
             wish.indices.contains { at in
                 stems.contains(where: wish[at].hasPrefix) && wish[..<at].last != "a" && (wish[(at + 1)...].first.map(itself.contains) == true || !Words.thisMac.isDisjoint(with: wish))
             }

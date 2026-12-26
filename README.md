@@ -111,7 +111,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Other connections**
 
-- GitHub, once a day to check for updates, and when you click **Update**.
+- GitHub, once a day to check for updates, and when you update her.
 - Hugging Face, for the speech models, and for each extra voice when first used.
 - With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your device to your Mac. They see your internet address and sealed messages they can't read. When a device connects, Google and Cloudflare tell each side its own address. The device opens the page from GitHub, and asks it for the newest version.
 - Nothing else. There is no telemetry.
@@ -143,7 +143,7 @@ You need a Mac with Apple silicon, macOS 15 or later and 2 GB free. She understa
 
 She isn't distributed through Apple. Every release is signed with the project's own certificate, so your permissions carry over.
 
-**To update,** click **Update to** and the new version in her menu. She checks the download's signature, and opens again once she's free. She looks for a new version once a day. If you built your copy yourself, replace it with the one in the new **Samantha.dmg**.
+**To update,** click **Update to** and the new version in her menu, or say “update yourself”. She checks the download's signature, and opens again once she's free. She looks for a new version once a day. If you built your copy yourself, replace it with the one in the new **Samantha.dmg**.
 
 <details>
 <summary><strong>Check that your copy came from this project</strong></summary>
@@ -224,7 +224,7 @@ Your Mac in the browser of your phone, tablet or another computer, with nothing 
 
 - **The screen, live.** A new picture whenever something changes, up to once a second.
 - **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
-- **Your yes, from there.** Each question comes with a picture of the screen. Deleting and paying need Face ID or the screen lock.
+- **Your yes, from there.** Each question comes with a picture of the screen. Deleting, paying and updating her need Face ID or the screen lock.
 - **Unlock your Mac** from the device. The password never leaves the Mac, and the Mac alone can't open it.
 - **Cover.** Every screen of the Mac is hidden, also after your visit, and a touch there locks it.
 - **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in. [Privacy](#privacy) names the public services that introduce them.
@@ -251,7 +251,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
-- **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
+- **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, and making, importing, exporting, resetting or deleting a character.
 - **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once no device is connected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. After a restart, log in at the Mac first.
 - **How the password is kept.** Locked twice: by the Mac's security chip, and by a key from your device's passkey. It opens only with your device's answer, after Face ID or the screen lock, and each answer works once. Forgetting a device deletes its copy, and turning Remote off deletes them all.
@@ -260,7 +260,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 - **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no. With **Cover** off, the Mac locks a minute after the task. When you sign in again, the page shows what she said.
 - **Not ready.** While she loads, when a permission is off or when Samantha is closed, the page says so and takes no request. If her voice can't start again, she answers in writing.
 - **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
-- **The newest version.** The page works only with the newest Samantha, and says so when the Mac needs an update.
+- **The newest version.** The page works only with the newest Samantha. If the Mac has an older one, tap **Update**, confirm with Face ID or the screen lock, and sign in again once she's back. A covered Mac locks first.
 - **Letting her look at an app again** asks for Face ID or the screen lock.
 - **Forget** a device, or turn Remote off, in Settings, **Remote**, at the Mac or on the device.
 
@@ -434,6 +434,7 @@ They run at once on your Mac, without the AI or the internet, and pass the same 
 | “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
 | “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
 | “Cover the screen”, “activate cover”, “lock the Mac”, “activate lock” | Covers the screens or locks the Mac |
+| “Update yourself” | Looks for a new version of her, and installs it |
 | “I'm leaving”, “I have to go” | Asks whether to cover the screens |
 
 </details>

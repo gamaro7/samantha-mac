@@ -13,13 +13,21 @@ final class Updates {
 
     enum Act: String { case update = "Update", tryAgain = "Try again", cancel = "Cancel", download = "Download", look = "Check now" }
 
-    var state: State { didSet { isSeen = false } }
+    var state: State {
+        didSet {
+            isSeen = false
+            changed(state)
+        }
+    }
     private(set) var checked: Date?
     private var isSeen = false
+    @ObservationIgnored var changed: @MainActor (State) -> Void = { _ in }
+    @ObservationIgnored var isOrdered = false
     @ObservationIgnored var leave: @MainActor () async -> Bool = { true }
     @ObservationIgnored var comeBack: @MainActor () async -> Void = {}
     @ObservationIgnored var arguments: () -> [String] = { [] }
     @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var search: Task<Void, Never>?
     @ObservationIgnored private var opened: NSRunningApplication?
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
@@ -45,6 +53,20 @@ final class Updates {
         }
     }
 
+    func order() async throws(Problem) -> String {
+        if work == nil {
+            await find()
+            switch state {
+            case .newer(_, nil): update()
+            case .upToDate: return "This is the newest version, \(Self.current)."
+            case .newer(_, let why?): throw Problem(why.explained + ".")
+            default: throw Problem(state.row("", checked: nil).words + ".")
+            }
+        }
+        isOrdered = true
+        return "Updating to version \(state.release?.version ?? ""). I’ll be back in a minute."
+    }
+
     func dismiss() { isSeen = true }
 
     var pill: Pill? {
@@ -52,15 +74,20 @@ final class Updates {
         return Pill(.problem, why.explained, button: why == .notHers ? .dismiss : why.mayPass ? .retry : .download)
     }
 
-    private func check() {
-        guard work == nil, state != .looking, let repository = Self.repository else { return }
-        state = .looking
-        Task {
+    private func check() { Task { await find() } }
+
+    private func find() async {
+        guard work == nil, let repository = Self.repository else { return }
+        let search = search ?? Task {
+            state = .looking
             state = await Self.look(repository)
+            self.search = nil
             guard state != .unreachable else { return }
             checked = .now
             UserDefaults.standard.set(checked, forKey: "checkedForUpdates")
         }
+        self.search = search
+        await search.value
     }
 
     private static func look(_ repository: String) async -> State {
@@ -93,8 +120,8 @@ final class Updates {
             }
             guard let refusal = await refusal else { return SamanthaApp.quit() }
             await comeBack()
+            (work, isOrdered) = (nil, false)
             state = refusal == .cancelled ? .newer(release, byHand: nil) : .failed(release, refusal)
-            work = nil
         }
     }
 
