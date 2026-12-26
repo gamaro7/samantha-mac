@@ -75,7 +75,7 @@ extension Computer {
 
     func write(_ aim: Aim, in request: UUID) async throws -> String? {
         guard case .write(let name, let text, let send) = aim.action, let field = aim.element else { return nil }
-        let front = await Desktop.front, isTerminal = aim.context.terminalProgram != nil
+        let isTerminal = aim.context.terminalProgram != nil
         guard await Desktop.bringForward(aim.app) else { throw Problem("\(aim.app.name) didn't come to the front.") }
         if !isTerminal { try await focus(field, aim) }
         let before = isTerminal ? field.visibleText : field.text
@@ -84,10 +84,7 @@ extension Computer {
         unseen = isTerminal ? nil : Typing(request: request, box: field, text: text, before: before ?? "")
         try await paste(text, within: Self.arrival, or: Self.notSeen) { isTerminal ? Self.arrived(text, inTerminal: field, since: before ?? "") : Self.arrived(text, in: field, since: before ?? "") }
         unseen = nil
-        guard send else {
-            await goBack(to: front)
-            return nil
-        }
+        guard send else { return nil }
 
         try Task.checkCancellation()
         guard await Desktop.front == aim.app, isTerminal ? window(of: aim.app) == field.window : hasFocus(field, in: aim.app) else {
@@ -111,12 +108,7 @@ extension Computer {
             }
         }
         self.watch = watch
-        await goBack(to: front)
         return isSeenToGo ? ActionOutcome.messageWent : nil
-    }
-
-    private func goBack(to app: App?) async {
-        if gate.rules.goesBack, let app, await Desktop.front != app { _ = await Desktop.bringForward(app) }
     }
 
     private static func arrived(_ text: String, inTerminal field: AXElement, since old: String) -> Bool {

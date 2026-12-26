@@ -20,6 +20,7 @@ enum TabBench {
                     if ["", "reading"].contains(only) { try await checkReading(browser, site.address, options) }
                     if only == "asked" { try await checkAsked(browser, site.address, options.int("count", 3)) }
                     if ["", "apps"].contains(only) { try await checkApps() }
+                    if ["", "back"].contains(only) { try await checkBack(browser, site.address) }
                     if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
                     if ["", "message"].contains(only) { try await checkMessage(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
@@ -145,18 +146,63 @@ enum TabBench {
         tell("a page asked for again", browser.page == link("finch") && shows(again, ["lark"]) && (isTwice ? news?.contains("is called \"Page /finch\" too") == true : news == nil && browser.tabs == first + 2), again)
     }
 
+    private static let small = ["Calculator": "com.apple.calculator", "Chess": "com.apple.Chess", "Digital Color Meter": "com.apple.DigitalColorMeter"]
+
+    private static func withSmallApps(_ work: () async throws -> Void) async throws {
+        func running() -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { small.values.contains($0.bundleIdentifier ?? "") } }
+        let old = running()
+        defer { for app in running() where !old.contains(app) { app.terminate() } }
+        try await work()
+    }
+
     private static func checkApps() async throws {
-        let ids = ["Calculator": "com.apple.calculator", "Chess": "com.apple.Chess", "Digital Color Meter": "com.apple.DigitalColorMeter"], names = ids.keys.sorted()
-        let old = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)), computer = Computer(), request = UserRequest("Open \(names.joined(separator: ", "))")
-        defer { for app in NSWorkspace.shared.runningApplications where ids.values.contains(app.bundleIdentifier ?? "") && !old.contains(app.bundleIdentifier ?? "") { app.terminate() } }
-        var seen: [String] = []
-        for name in names {
-            let outcome = await computer.perform([.open(name)], for: request)
-            _ = await computer.settle()
-            seen.append("\(name): \(EndToEnd.describe(outcome)), \(try await computer.look().app) in front")
+        let names = small.keys.sorted(), computer = Computer(), request = UserRequest("Open \(names.joined(separator: ", "))")
+        try await withSmallApps {
+            var seen: [String] = []
+            for name in names {
+                let outcome = await computer.perform([.open(name)], for: request)
+                _ = await computer.settle()
+                seen.append("\(name): \(EndToEnd.describe(outcome)), \(try await computer.look().app) in front")
+            }
+            let isRight = zip(names, seen).allSatisfy { $1 == "\($0): done, \($0) in front" } && NSWorkspace.shared.runningApplications.count { small.values.contains($0.bundleIdentifier ?? "") } == names.count
+            report("three apps at once", isRight, seen.joined(separator: "; "))
         }
-        let isRight = zip(names, seen).allSatisfy { $1 == "\($0): done, \($0) in front" } && NSWorkspace.shared.runningApplications.count { ids.values.contains($0.bundleIdentifier ?? "") } == names.count
-        report("three apps at once", isRight, seen.joined(separator: "; "))
+    }
+
+    private static func checkBack(_ browser: TestBrowser, _ site: String) async throws {
+        try await withSmallApps {
+            for (name, goesBack, isAnswered, movesOn, end) in [
+                ("a job done", true, false, false, "Calculator"), ("a job done after an answer", true, true, false, "Calculator"),
+                ("the user went to another app", true, false, true, "Chess"), ("the switch off", false, false, false, browser.name),
+            ] {
+                var rules = ControlRules()
+                rules.goesBack = goesBack
+                let computer = Computer(), link = "\(site)/chat/Amy"
+                await computer.use(rules)
+                var request = UserRequest("Go to \(link) in \(browser.name) and write to Amy")
+                func open(_ app: String) async throws {
+                    let hands = Computer()
+                    guard case .done = await hands.perform([.open(app)], for: UserRequest("Open \(app)")) else { throw BenchError("\(app) didn't open") }
+                    _ = await hands.settle()
+                }
+                func front() -> String { NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing" }
+                try await open("Calculator")
+                let opening = await computer.perform([.open(link)], for: request)
+                _ = await computer.settle()
+                if isAnswered {
+                    let task = request.task
+                    request = UserRequest("Say on my way")
+                    request.isPart(of: task)
+                }
+                let seen = try await computer.look()
+                guard let box = seen.controls.first(where: { $0.label.hasPrefix("Type a message to") }) else { throw BenchError("the chat page shows no box: \(EndToEnd.describe(opening)), \(seen.text.prefix(500))") }
+                let typing = await computer.perform([.type(control: try await EndToEnd.given(box, by: computer, for: request), text: "on my way")], for: request), work = front()
+                if movesOn { try await open("Chess") }
+                await computer.goBack(after: request)
+                try await Task.sleep(for: .milliseconds(500))
+                report("\(browser.name), \(name)", work == browser.name && front() == end, "\(EndToEnd.describe(typing)) in \(work), then \(front()) in front")
+            }
+        }
     }
 
     private static func checkZoom(_ browser: TestBrowser, _ site: String) async throws {

@@ -154,8 +154,8 @@ enum EndToEnd {
         exit(0)
     }
 
-    static func given(_ control: Snapshot.Control, by hands: Computer) async throws -> Int {
-        guard case .text(let list) = await hands.perform([.find(control.label)], for: UserRequest("")),
+    static func given(_ control: Snapshot.Control, by hands: Computer, for request: UserRequest = UserRequest("")) async throws -> Int {
+        guard case .text(let list) = await hands.perform([.find(control.label)], for: request),
             list.split(separator: "\n").contains(where: { $0.hasPrefix("#\(control.number) ") }) else { throw BenchError("find doesn't give “\(control.label)”") }
         return control.number
     }

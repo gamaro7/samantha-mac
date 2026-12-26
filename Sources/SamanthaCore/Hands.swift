@@ -9,6 +9,7 @@ public protocol Hands: Sendable {
     func photograph(longEdge: Int) async throws -> Photograph
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome
     func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome
+    func goBack(after request: UserRequest) async
 }
 
 extension Hands {
@@ -26,12 +27,22 @@ public struct UserRequest: Sendable, Equatable {
     public enum Place: Sendable { case mac, phone }
 
     public let id: UUID
+    public private(set) var task: UUID
+    public private(set) var turn = UUID()
     public private(set) var place: Place
     public private(set) var said: String
     public private(set) var order: String
-    public init(_ said: String, from place: Place = .mac) { (id, self.place, self.said, order) = (UUID(), place, said, said) }
+    public init(_ said: String, from place: Place = .mac) {
+        id = UUID()
+        (task, self.place, self.said, order) = (id, place, said, said)
+    }
 
-    public mutating func isAlso(from other: Place) { if other == .phone { place = .phone } }
+    public mutating func isPart(of task: UUID) { self.task = task }
+
+    public mutating func isAlso(from other: Place) {
+        turn = UUID()
+        if other == .phone { place = .phone }
+    }
 
     public mutating func add(_ words: String, isExtra: Bool = false) {
         said += "\n" + words

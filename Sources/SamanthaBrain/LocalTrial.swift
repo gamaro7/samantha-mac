@@ -157,7 +157,7 @@ public enum LocalTrial {
         let typed = heard.compactMap { if case .action(.type(_, let text)) = $0 { text } else { nil } }
         let said = heard.compactMap {
             switch $0 {
-            case .sentence(let words), .action(.done(let words)), .action(.say(let words)): words
+            case .sentence(let words), .action(.done(let words, _)), .action(.say(let words)): words
             default: nil
             }
         }

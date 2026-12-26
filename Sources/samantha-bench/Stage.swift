@@ -34,6 +34,7 @@ struct Stage {
         func photograph(longEdge: Int) async throws -> Photograph { throw Problem("There is no screen here.") }
         func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome { .done }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { .done }
+        func goBack(after request: UserRequest) async {}
     }
 
     static func store() throws -> ProfileStore {

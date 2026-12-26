@@ -115,7 +115,9 @@ public enum CommandParser {
             return .success(.write(app: app, text: body, send: rest.count == 3))
         case "say": return give(one(rest, filled).map(Action.say), "use: say \"spoken reply\"")
         case "ask": return give(one(rest, filled).map(Action.ask), "use: ask \"question\"")
-        case "done": return give(one(rest, text).map(Action.done), "use: done \"summary\"")
+        case "done":
+            let isBack = rest.count == 2 && rest[1] == .word("back")
+            return give(one(isBack ? Array(rest.dropLast()) : rest, text).map { .done($0, isBack: isBack) }, "use: done \"summary\", then back if the user's own app comes back")
         case "run": return give(one(rest, filled).map(Action.run), "use: run \"command\"")
         case "history":
             let usage = "use: history 2026-03-02 2026-03-02T18:00, then \"words\" if needed"

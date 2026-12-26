@@ -187,7 +187,7 @@ public struct Scenario: Sendable {
     private static func spoken(_ actions: [Action]) -> String {
         actions.compactMap {
             switch $0 {
-            case .say(let text), .done(let text): text
+            case .say(let text), .done(let text, _): text
             default: nil
             }
         }.joined(separator: " ")

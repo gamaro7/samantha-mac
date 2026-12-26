@@ -130,7 +130,7 @@ extension PhoneSetting {
         Self(.control, "Write messages in", note: "With one app chosen, you don’t have to name it", .choice, value: app ?? namedApp, options: [namedApp] + apps)
     }
 
-    static func returnToApp(_ isOn: Bool, _ she: String) -> Self { Self(.control, "Return to your app", note: "After \(she) wrote in another one", .toggle, value: onOff(isOn)) }
+    static func returnToApp(_ isOn: Bool, _ she: String) -> Self { Self(.control, "Return to your app", note: "Once \(she) has done what you asked in another one, unless you asked to see it", .toggle, value: onOff(isOn)) }
 
     static func terminal(_ isOn: Bool, _ she: String) -> Self {
         Self(.control, "Terminal commands", note: "\(she.capitalized) shows the command and always asks first", .toggle, value: onOff(isOn))

@@ -594,6 +594,16 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | The same, all 97 requests, with the screen told before what each step brought, 2026-12-27 | Every task | 97 of 97 | Pass |
 | `tasks --case lists --times 3`, when a choice from a list she hasn't seen gives her the list first | Every task | 9 of 9 | Pass |
 
+### Back to the user's app
+
+2026-12-27, a debug build. When she is done, her AI says whether the user only wanted it done, or wants to be in the app she worked in. In the first case the app they were in when the task began comes back to the front, also after a question she asked on the way. If they went to another app meanwhile, she leaves them there.
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `tasks --case back --times 3`, with DeepSeek: 10 requests that only want something done, such as a message, a list or a setting, and 10 that want to see something. The wording was settled on these | Every task | 60 of 60. Going back only after the step that writes and sends in one go could have reached 3 of 29 at most, as she rarely uses it | Pass |
+| `tasks --case "back in other words" --times 3`, with DeepSeek: 16 more, written after the wording was settled, with mail and requests in German, French, Portuguese and Spanish | Every task | 48 of 48 | Pass |
+| `tabs --only back`, in Chrome, Safari and Firefox, with Calculator in front: a message typed, the same after an answer to her question, the user going to Chess meanwhile, and the setting off | Calculator comes back in the first two, and nothing moves in the others | 12 of 12 | Pass |
+
 ### Updating herself
 
 2026-12-24, a debug build with its own name and data, updating through its real menu from a server on the same Mac, on macOS 26.5.2:
@@ -1000,7 +1010,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `gliding [--app "Safari,TextEdit"]`: every way of scrolling at a pace, in 11 apps by default | Accessibility, Screen Recording, those apps, with Firefox closed |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
-| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link`, `tabs --only form`, `tabs --only zoom`, `tabs --only message`, `tabs --only several`, `tabs --only reading`, `tabs --only asked` or `tabs --only apps` | Accessibility, Screen Recording and those browsers, closed before the test, Safari excepted. The pages come from a small site in the test app |
+| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link`, `tabs --only form`, `tabs --only zoom`, `tabs --only message`, `tabs --only several`, `tabs --only reading`, `tabs --only asked`, `tabs --only apps` or `tabs --only back` | Accessibility, Screen Recording and those browsers, closed before the test, Safari excepted. The pages come from a small site in the test app |
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |

@@ -151,6 +151,8 @@ public actor SimulatedMac: Hands {
 
         public init() {}
 
+        init(in app: String) { front = app }
+
         init(reading page: LongPage, isNewTabStuck: Bool = false) { (front, tab, self.isNewTabStuck) = ("Safari", Tab(page), isNewTabStuck) }
 
         var isNewTabStuck = false
@@ -200,6 +202,7 @@ public actor SimulatedMac: Hands {
     private let camera: Camera?, reader: Reader?
     public init(_ world: World = World(), camera: Camera? = nil, reader: Reader? = nil) { (self.world, self.camera, self.reader) = (world, camera, reader) }
     private let gate = SafetyGate()
+    private var way = WayBack<String>()
     private var copied: UUID?, seenList = SeenList()
     private var given: (app: String, parts: [Int: Part]) = ("", [:])
     private var loaded: (address: String, text: LoadedText)?
@@ -259,7 +262,14 @@ public actor SimulatedMac: Hands {
 
     private var pageInFront: LongPage? { world.front == "Safari" ? world.tab.long : nil }
 
-    public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { await perform(action, for: request, by: .ai) }
+    public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
+        way.begin(request, at: world.front)
+        return await perform(action, for: request, by: .ai)
+    }
+
+    public func goBack(after request: UserRequest) {
+        if world.own.values["Return to your app"] == "On", let app = way.home(after: request, from: world.front) { world.front = app }
+    }
 
     private func perform(_ action: Action, for request: UserRequest, by origin: ActionContext.Origin) async -> ActionOutcome {
         let (snapshot, parts) = screen()
@@ -379,6 +389,7 @@ public actor SimulatedMac: Hands {
     }
 
     private func apply(_ action: Action) -> ActionOutcome {
+        defer { way.led(to: world.front) }
         let (snapshot, parts) = screen()
         func part(_ number: Int?) -> Part? { number.flatMap { parts.indices.contains($0 - 1) ? parts[$0 - 1] : nil } ?? world.focus }
         world.done.append(action)

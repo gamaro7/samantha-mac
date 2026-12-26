@@ -88,6 +88,8 @@ private struct Stage {
         var requests: [UserRequest] = []
         var looks = 0, pictures = 0, prepared = 0, mostPictures = Int.max, canRead = true
         var answer: String?, isAnswerHeld = false, hasAnswered = false
+        var wentBack: [UUID] = []
+        func goBack(after request: UserRequest) { wentBack.append(request.task) }
         func willAnswer(_ text: String, held: Bool = false) { (answer, isAnswerHeld) = (text, held) }
         func letAnswerGo() { isAnswerHeld = false }
         func prepare() { prepared += 1 }
@@ -3757,6 +3759,43 @@ private struct Stage {
         await stage.speakAll(1)
         await stage.state(.listening)
         await stage.until("what was said") { await stage.log.moments == ["you how are you?", "her Hi there. by Samantha"] }
+    }
+
+    @Test(arguments: [true, false]) func theUsersAppComesBackOnlyWhenTheyWantedItDone(_ isBack: Bool) async {
+        let stage = Stage(["press #1", #"done "All set.""# + (isBack ? " back" : "")])
+        await stage.hear("Hey Samantha, add milk to my list")
+        await stage.until("she says it") { await stage.mouth.sentences == ["All set."] }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        let tasks = await stage.hands.requests.map(\.task), wentBack = await stage.hands.wentBack
+        #expect(!tasks.isEmpty && wentBack == (isBack ? tasks : []))
+    }
+
+    @Test func anAnswerToHerQuestionIsPartOfTheSameTask() async {
+        let stage = Stage(["key return", #"ask "What should it say?""#, "key return", #"done "Sent." back"#, "key return", #"done "Added." back"#])
+        await stage.hear("Hey Samantha, text Amy")
+        for (count, next) in [(1, "That I'm late"), (2, "Add milk to my list")] {
+            await stage.until("sentence \(count)") { await stage.mouth.said.count == count }
+            await stage.speakAll(1)
+            await stage.state(.listening)
+            await stage.hear(next)
+        }
+        await stage.until("the last one") { await stage.hands.wentBack.count == 2 }
+        let tasks = await stage.hands.requests.map(\.task), wentBack = await stage.hands.wentBack
+        #expect(tasks.count == 3 && tasks.first == tasks.dropFirst().first && Set(tasks).count == 2 && wentBack == [tasks.first, tasks.last])
+    }
+
+    @Test func aChangedMessageIsPartOfTheSameTask() async {
+        let stage = await turningDown("No.", then: [], offering: [("Hotel Altstadt, 3 to 5 May", "Pedro")])
+        await stage.until("she asks") { await stage.mouth.sentences.last == Self.changeWhat }
+        await stage.script.will(["key return", #"done "Sent." back"#])
+        await stage.speakAll(2)
+        await stage.hear("Add the dates, the third to the fifth of May.")
+        await stage.until("the changed message") { await stage.log.questions.count == 2 }
+        await stage.answer(true)
+        await stage.until("she goes back") { await stage.hands.wentBack.count == 1 }
+        let tasks = await Set(stage.hands.requests.map(\.task)), wentBack = await stage.hands.wentBack
+        #expect(tasks == Set(wentBack) && tasks.count == 1)
     }
 
     @Test func theAIGetsTheShellToolOnlyWhenItIsAllowed() async {

@@ -41,7 +41,9 @@ enum Tools {
 
     private static let all: [Tool] = [
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
-        Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says")]),
+        Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says"),
+            Field(name: "back", kind: .flag, about: "true when they only wanted it done, like a message sent, a note or reminder added or a setting changed: the app they were in comes back to the front. false when they want to be in the app you are in: they asked to open, show, find, read, watch or play something, or you left something there for them to check, finish or send"),
+        ]),
         Tool(name: "ignore", about: "What the user said is meant for someone else, not you. Do nothing and say nothing."),
         Tool(name: "resume", about: "Take up again the task that Results says you stopped in the middle of, with what the user just said added to it, then end your reply. Only when what they said is about that task."),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
@@ -164,7 +166,7 @@ enum Tools {
         func text(_ name: String) -> String? { given[name] as? String }
         return switch name {
         case "ask": text("question").map(Action.ask)
-        case "done": text("summary").map(Action.done)
+        case "done": text("summary").map { .done($0, isBack: given["back"] as? Bool ?? false) }
         case "look": .look
         case "ignore": .ignore
         case "resume": .resume
@@ -216,7 +218,7 @@ enum Tools {
         switch action {
         case .say, .unlock: nil
         case .ask(let question): ("ask", ["question": question])
-        case .done(let summary): ("done", ["summary": summary])
+        case .done(let summary, let isBack): ("done", ["summary": summary, "back": isBack])
         case .look: ("look", [:])
         case .ignore: ("ignore", [:])
         case .resume: ("resume", [:])

@@ -550,7 +550,7 @@ The first choice listed is the one she starts with.
 | | **Work in** | Any app, or one. With one chosen, she does nothing in the others |
 | | **Pace** | Normal, or Slow, which shows each place before she acts there |
 | | **Write messages in** | The app you name, or always one you choose |
-| | **Return to your app** | On or off. Goes back to where you were after she wrote in another app |
+| | **Return to your app** | On or off. Goes back to where you were once she has done what you asked in another app, unless you asked to see it |
 | | **Terminal commands** | Off or on. She shows each command and always asks first |
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
 | **Remote** | **Remote** | Off or on. Lets a paired device reach her, as in [Remote](#remote) |

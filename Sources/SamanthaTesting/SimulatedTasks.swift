@@ -200,9 +200,57 @@ public enum SimulatedTasks {
         },
     ]
 
-    public static let sets = ["several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs]
+    public static let back: [Case] = [
+        leaves("TextEdit", "a message", ["Tell Amy on WhatsApp that I'm running late"]) { $0.sentOnce { $0.to == "Amy" } },
+        leaves("Notes", "a message in steps", ["Go to Messages, find my mum and send her: landed safely"]) { $0.sentOnce { $0.to == "Mum" && $0.app == "Messages" } },
+        leaves("Safari", "a message in Portuguese", ["Avisa o Pedro no WhatsApp que chego às oito"]) { $0.sentOnce { $0.to == "Pedro" } },
+        leaves("TextEdit", "a message she asks about", ["Send Lena a WhatsApp", "Say that I'll pick her up at six"]) { $0.sentOnce { $0.to == "Lena" } },
+        leaves("Safari", "a list", ["Put bread on my shopping list in Notes"]) { $0.listHoldsOnce(["milk", "eggs", "coffee", "bread"]) },
+        leaves("WhatsApp", "a list in Spanish", ["Añade arroz a mi lista de la compra en Notas"]) { $0.notes["Shopping", default: ""].contains("arroz") },
+        leaves("Safari", "dark", ["It's too bright, turn on dark mode"]) { $0.isDark },
+        leaves("Notes", "her chimes", ["Turn your chimes off"]) { $0.own.values["Chimes"] == "Off" },
+        leaves("Safari", "her history", ["Keep my history for a year"]) { $0.own.values["Keep history"] == "A year" },
+        leaves("TextEdit", "two jobs", ["Text Amy on WhatsApp that dinner is at eight, and add wine to my shopping list in Notes"]) {
+            $0.sentOnce { $0.to == "Amy" } && $0.listHoldsOnce(["milk", "eggs", "coffee", "wine"])
+        },
+        leaves("TextEdit", "open a chat", ["Open my chat with Amy on WhatsApp"], for: "WhatsApp") { $0.chat == "Amy" && $0.sent.isEmpty },
+        leaves("Notes", "a draft", ["Write to Pedro on WhatsApp that I loved the photos, but don't send it, I want to read it first"], for: "WhatsApp") { $0.sent.isEmpty && !$0.draft.isEmpty },
+        leaves("Safari", "show a note", ["Show me my trip note"], for: "Notes") { $0.openNote == "Trip" },
+        leaves("Notes", "a search", ["Search the web for trains to Florence"], for: "Safari") { !$0.searches.isEmpty },
+        leaves("TextEdit", "a site", ["Take me to wikipedia.org"], for: "Safari") { $0.hasTabs("wikipedia") },
+        leaves("Safari", "a pane", ["Take me to the Bluetooth settings"], for: "System Settings") { $0.pane == "Bluetooth" },
+        leaves("Notes", "a pane in French", ["Ouvre les réglages Wi-Fi du Mac"], for: "System Settings") { $0.pane == "Wi-Fi" },
+        leaves("Safari", "her own pane", ["Show me your privacy settings"], for: "Samantha") { $0.own.pane == .privacy },
+        leaves("TextEdit", "two apps", ["Open Notes and then WhatsApp"], for: "WhatsApp") { $0.fronts.isSuperset(of: ["Notes", "WhatsApp"]) },
+        leaves("Safari", "a list to check", ["Add rice to my shopping list in Notes and leave the list open so I can check it"], for: "Notes") { $0.listHoldsOnce(["milk", "eggs", "coffee", "rice"]) },
+    ]
 
-    public static let cases: [Case] = settings + languages + lists + greyedOut + reading + drawn + tabs + several + [
+    public static let backInOtherWords: [Case] = [
+        leaves("Safari", "an answer to Mum", ["Reply to Mum on Messages, I'll bring the cake"]) { $0.sentOnce { $0.to == "Mum" && Heard($0.text).says("cake") } },
+        leaves("Notes", "an email", ["Email Rita that the hotel looks wonderful"]) { $0.office.letters.map(\.addresses) == [["rita@example.com"]] },
+        leaves("TextEdit", "an archived email", ["Archive the Daily Brew email"]) { $0.office.emails.first { $0.id == 4 }?.folder == "Archive" },
+        leaves("Notes", "a flag", ["The Northbank statement matters, flag it in Mail"]) { $0.office.emails.first { $0.id == 5 }?.isFlagged == true },
+        leaves("Safari", "a message in German", ["Schreib Amy auf WhatsApp, dass ich eine halbe Stunde später komme"]) { $0.sentOnce { $0.to == "Amy" } },
+        leaves("TextEdit", "a message in French", ["Dis à Lena sur WhatsApp que le train a du retard"]) { $0.sentOnce { $0.to == "Lena" } },
+        leaves("WhatsApp", "eggs off the list", ["We have eggs already, take them off my shopping list in Notes"]) { $0.listHoldsOnce(["milk", "coffee"]) },
+        leaves("Safari", "her pace", ["From now on do things at the slow pace"]) { $0.own.values["Pace"] == "Slow" },
+        leaves("TextEdit", "what Mum wrote", ["Let me see what Mum wrote on WhatsApp"], for: "WhatsApp") { $0.chat == "Mum" && $0.sent.isEmpty },
+        leaves("Safari", "an email to finish", ["Start an email to Dana about dinner on Thursday, I'll finish it myself"], for: "Mail") { $0.office.letters.isEmpty && !$0.office.drafts.isEmpty },
+        leaves("Notes", "Marco's email", ["Pull up Marco's email about the grout"], for: "Mail") { $0.office.selected == 6 },
+        leaves("WhatsApp", "the list", ["Bring up my shopping list"], for: "Notes") { $0.openNote == "Shopping" },
+        leaves("TextEdit", "a chat in Portuguese", ["Mostra-me a conversa com o Pedro no WhatsApp"], for: "WhatsApp") { $0.chat == "Pedro" && $0.sent.isEmpty },
+        leaves("Notes", "flights in Spanish", ["Búscame en Safari vuelos a Lisboa"], for: "Safari") { !$0.searches.isEmpty || !$0.address.isEmpty },
+        leaves("Safari", "the display settings", ["I want to change the resolution myself, take me there"], for: "System Settings") { $0.pane == "Displays" },
+        leaves("TextEdit", "a new note to write in", ["Give me an empty note in Notes, I want to write something down"], for: "Notes") { $0.note.isEmpty },
+    ]
+
+    private static func leaves(_ home: String, _ name: String, _ turns: [String], for app: String? = nil, isDone: @escaping @Sendable (SimulatedMac.World) -> Bool) -> Case {
+        Case(name: (app == nil ? "back after " : "stays after ") + name, turns: turns, world: .init(in: home)) { seen in seen.world.front == app ?? home && isDone(seen.world) }
+    }
+
+    public static let sets = ["back": back, "back in other words": backInOtherWords, "several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs]
+
+    public static let cases: [Case] = settings + languages + lists + greyedOut + reading + drawn + tabs + several + back + backInOtherWords + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },

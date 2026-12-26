@@ -77,6 +77,7 @@ public actor Computer: Hands {
 
     var gate = SafetyGate()
     let fingers = Fingers()
+    private var way = WayBack<App>()
     private(set) var shown: Shown? { didSet { isShownOld = false } }
     private var found: [AXElement] = []
     private var given: [Int: AXElement] = [:]
@@ -163,7 +164,13 @@ public actor Computer: Hands {
     public func perform(_ actions: [Action], for request: UserRequest) async -> ActionOutcome {
         guard AccessibilityAccess.isAllowed else { return .problem(Self.notAllowed) }
         if lessonID != request.id { await endLesson() }
+        way.begin(request, at: await Desktop.front)
         return await run(actions[...], Request(origin: .ai, words: request))
+    }
+
+    public func goBack(after request: UserRequest) async {
+        guard gate.rules.goesBack, let app = way.home(after: request, from: await Desktop.front) else { return }
+        _ = await Desktop.bringForward(app)
     }
 
     package func perform(chosenByHand action: Action) async -> ActionOutcome {
@@ -930,8 +937,10 @@ public actor Computer: Hands {
         try await getReady(for: aim, request)
         defer { early = nil }
         try Task.checkCancellation()
-        do { if let text = try await carryOut(aim, request) { return .text(text) } } catch is CancellationError { return .stopped(isBegun: true) }
-        return aim.landing.map(ActionOutcome.landed)
+        let text: String?
+        do { text = try await carryOut(aim, request) } catch is CancellationError { return .stopped(isBegun: true) }
+        way.led(to: await Desktop.front)
+        return text.map(ActionOutcome.text) ?? aim.landing.map(ActionOutcome.landed)
     }
 
     private func getReady(for aim: Aim, _ request: Request) async throws {

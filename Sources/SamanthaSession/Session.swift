@@ -116,6 +116,7 @@ public actor Session {
         var said = "", meaning: HeardAnswer.Meaning?
     }
     private var turnedDown: TurnedDown?
+    private var openTask: UUID?
 
     private struct Work: Sendable {
         var request: UserRequest
@@ -932,7 +933,7 @@ public actor Session {
         sessionLog.notice("Asleep: \(reason.rawValue, privacy: .public), was \(String(describing: self.status.state), privacy: .public)")
         sleepTimer?.cancel()
         dropAction()
-        turnedDown = nil
+        (turnedDown, openTask) = (nil, nil)
         letGo()
         await endReply()
         status.heard = LiveText()
@@ -1036,6 +1037,7 @@ public actor Session {
         }
         held = nil
         await endReply()
+        if let openTask { next.request.isPart(of: openTask) }
         await start(next, before: before)
     }
 
@@ -1098,6 +1100,7 @@ public actor Session {
             case .resumed: return await resume()
             case .declined(let words):
                 if !status.steps.isEmpty { status.steps.removeLast() }
+                work?.isAsking = words.hasSuffix(Self.whatToChange)
                 await enter(.thinking)
                 await say(words, id)
                 return await finish(id)
@@ -1321,7 +1324,7 @@ public actor Session {
     private func unsaid(_ event: CommandStream.Event) -> String? {
         switch event {
         case .sentence(let words), .action(.ask(let words)): words
-        case .action(.done(let words)): reply?.sentences.count == saidBeforeRound ? words : nil
+        case .action(.done(let words, _)): reply?.sentences.count == saidBeforeRound ? words : nil
         default: nil
         }
     }
@@ -1356,8 +1359,9 @@ public actor Session {
                 work?.isAsking = true
                 await say(question, id)
                 return .finished
-            case .done(let summary):
+            case .done(let summary, let isBack):
                 if reply?.sentences.count == saidBeforeRound { await say(closing(summary), id) }
+                if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
             case .resume:
                 guard reply?.before?.stopped == nil else { return .resumed }
@@ -1640,6 +1644,7 @@ public actor Session {
         lastSpoken = reply?.spoken ?? ""
         remember()
         let parting = work?.steps.isEmpty == true && !hasAsked ? work?.parting : nil
+        leaveOpen()
         (reply, work, status.isWorking) = (nil, nil, false)
         if isHeld { await hold(false) }
         await follow(parting)
@@ -1653,12 +1658,15 @@ public actor Session {
         lastSpoken = reply?.spoken ?? ""
         if isOver { remember() }
         if isTalking { quietSince = clock.now() }
+        leaveOpen()
         (reply, work, ready, isHeld, isVoiceDone, questionsAloud, readingQuestion) = (nil, nil, nil, false, true, [], nil)
         status.isWorking = false
         answer(.other)
         await brain.interrupt()
         await voice.stop()
     }
+
+    private func leaveOpen() { openTask = work?.isAsking == true ? work?.request.task : nil }
 
     private func remember() {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
