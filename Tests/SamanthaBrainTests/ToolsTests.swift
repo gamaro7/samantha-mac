@@ -143,10 +143,10 @@ import Testing
         let first = try #require(assistant(turns[1]))
         #expect(first.spoken == "On it." && first.uses.map(\.name) == ["open"] && Tools.json(first.uses[0].input) == #"{"target":"WhatsApp"}"#)
         let second = try #require(user(turns[2]))
-        #expect(second.answers == [.init(id: first.uses[0].id, result: "done")])
-        #expect(second.text == "Screen\nApp: \"WhatsApp\"\n\nUser said\n\"tell Amy\"")
+        #expect(second.answers == [.init(id: first.uses[0].id, result: "Screen\nApp: \"WhatsApp\"\n\nResults\ndone")])
+        #expect(second.text == "User said\n\"tell Amy\"")
         let last = try #require(user(turns[4]))
-        #expect(last.answers.map(\.result) == ["failed. It's off"] && last.text == "Screen\nx\n\nUser said\n\"tell Amy\"")
+        #expect(last.answers.map(\.result) == ["Screen\nx\n\nResults\nfailed. It's off"] && last.text == "User said\n\"tell Amy\"")
         #expect(first.uses[0].id != (try #require(assistant(turns[3]))).uses[0].id)
     }
 
@@ -160,8 +160,19 @@ import Testing
         let results = [Snapshot.result(of: #"history 2026-03-04 2026-03-04 "Amy""#, "\n" + found), paused]
         let text = Snapshot.turn("what did I tell Amy", on: "x", results: results)
         let last = try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2]))
-        #expect(last.answers.map(\.result) == [found])
-        #expect(last.text == Snapshot.turn("what did I tell Amy", on: "x", results: [paused]))
+        #expect(last.answers.map(\.result) == ["Screen\nx\n\nResults\n" + found])
+        #expect(last.text == "Results\n\(paused)\n\nSpeak English, whatever the language below\n\nUser said\n\"what did I tell Amy\"")
+    }
+
+    @Test(arguments: [1, 2]) func theScreenComesBeforeWhatWasReadFromItAndNoEmptyResultsAreLeft(_ count: Int) throws {
+        let lines = Array(["read", #"find "berth""#].prefix(count)), results = lines.map { Snapshot.result(of: $0, "Line 53\n\nBerth 9") }
+        let history: [TurnInput.Message] = [.init(.user, Snapshot.turn("which berth", on: "x")), .init(.assistant, lines.joined(separator: "\n"))]
+        for (heard, greeting) in [("", ""), ("which birth", "The user just greeted you.")] {
+            let text = Snapshot.turn("which berth", on: "x", results: results, heard: heard, greeting: greeting)
+            let last = try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2]))
+            #expect(last.answers.map(\.result) == Array(["Screen\nx\n\nResults\nLine 53\n\nBerth 9", "Line 53\n\nBerth 9"].prefix(count)), "A screen told after a text reads as a new one, so the text would be read again")
+            #expect("Screen\nx\n\n" + last.text == Snapshot.turn("which berth", on: "x", heard: heard, greeting: greeting), "An empty Results reads as if the step had brought nothing")
+        }
     }
 
     @Test func aLongCallIsFoundByItsShortenedLine() throws {
@@ -169,7 +180,7 @@ import Testing
         let history: [TurnInput.Message] = [.init(.user, "Screen\nx\n\nUser said\n\"go\""), .init(.assistant, line)]
         #expect(line.count == 120)
         let text = Snapshot.turn("go", on: "x", results: [Snapshot.result(of: line, "done")])
-        #expect(try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2])).answers.map(\.result) == ["done"])
+        #expect(try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2])).answers.map(\.result) == ["Screen\nx\n\nResults\ndone"])
     }
 
     @Test func resultsNotFromACallStayInTheText() throws {
@@ -185,7 +196,7 @@ import Testing
         let turns = Tools.turns(history + [.init(.user, text)], offering: .mac)
         let call = try #require(assistant(turns[1]))
         #expect(call.uses.map(\.name) == ["press"] && call.uses[0].input.isEmpty)
-        #expect(try #require(user(turns[2])).answers.map(\.result) == ["not understood, press needs control"])
+        #expect(try #require(user(turns[2])).answers.map(\.result) == ["Screen\nx\n\nResults\nnot understood, press needs control"])
     }
 
     @Test func aToolNoLongerOfferedLeavesItsCallOut() throws {

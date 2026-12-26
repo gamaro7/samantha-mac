@@ -306,11 +306,9 @@ enum Tools {
 
     private static func answered(_ calls: [(id: String, line: String)], in text: String) -> (String, [Answer]) {
         guard !calls.isEmpty else { return (text, []) }
-        var open = calls, found: [String: [String]] = [:], kept: [String] = [], rest = text, current: String?
-        if let said = text.range(of: "\n\nUser said\n", options: .backwards),
-            let header = text[..<said.lowerBound].range(of: "\n\nResults\n", options: .backwards)
-        {
-            for result in text[header.upperBound..<said.lowerBound].split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
+        var open = calls, found: [String: [String]] = [:], kept: [String] = [], sections = text.components(separatedBy: "\n\n"), current: String?
+        if let place = sections.lastIndex(where: { $0.hasPrefix("Results\n") }) {
+            for result in sections[place].split(separator: "\n", omittingEmptySubsequences: false).dropFirst().map(String.init) {
                 if let index = open.firstIndex(where: { result.hasPrefix(Snapshot.called($0.line) + ":") }) {
                     let call = open.remove(at: index)
                     current = call.id
@@ -322,12 +320,15 @@ enum Tools {
                     kept.append(result)
                 }
             }
-            rest = String(text[..<header.lowerBound]) + (kept.isEmpty ? "" : "\n\nResults\n" + kept.joined(separator: "\n")) + String(text[said.lowerBound...])
+            if kept.isEmpty { sections.remove(at: place) } else { sections[place] = "Results\n" + kept.joined(separator: "\n") }
         }
+        var screen = found.isEmpty ? nil : sections.lastIndex { $0.hasPrefix("Screen\n") }.map { sections.remove(at: $0) }
         let answers = calls.map { call in
-            Answer(id: call.id, result: found[call.id].map { $0.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) } ?? "done")
+            guard let lines = found[call.id] else { return Answer(id: call.id, result: "done") }
+            defer { screen = nil }
+            return Answer(id: call.id, result: (screen.map { $0 + "\n\nResults\n" } ?? "") + lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        return (rest, answers)
+        return (sections.joined(separator: "\n\n"), answers)
     }
 
     struct Reply {

@@ -145,9 +145,9 @@ private let done = "data: [DONE]\n\n"
         #expect(messages.map { $0["role"] as? String } == ["system", "user", "assistant", "tool", "user"])
         let call = try #require((messages[2]["tool_calls"] as? [[String: Any]])?.first)
         #expect(messages[2]["content"] as? String == "Hi." && (call["function"] as? [String: Any])?["arguments"] as? String == #"{"control":3}"#)
-        #expect(messages[3]["tool_call_id"] as? String == call["id"] as? String && messages[3]["content"] as? String == "done")
+        #expect(messages[3]["tool_call_id"] as? String == call["id"] as? String && messages[3]["content"] as? String == "Screen\ny\n\nResults\ndone")
         let last = try #require(messages[4]["content"] as? [[String: Any]])
-        #expect(last.map { $0["type"] as? String } == ["text", "image_url"] && last[0]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
+        #expect(last.map { $0["type"] as? String } == ["text", "image_url"] && last[0]["text"] as? String == "User said\n\"go\"")
     }
 
     @Test func eachAIKeepsItsOwnKey() {

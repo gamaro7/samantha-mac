@@ -111,6 +111,6 @@ private func incomplete(_ reason: String) -> String {
         #expect(items.map { $0["role"] as? String ?? $0["type"] as? String } == ["developer", "user", "assistant", "function_call", "function_call_output", "user"])
         #expect(items[2]["content"] as? String == "Hi.")
         #expect(items[3]["name"] as? String == "press" && items[3]["arguments"] as? String == #"{"control":3}"#)
-        #expect(items[4]["call_id"] as? String == items[3]["call_id"] as? String && items[4]["output"] as? String == "done")
+        #expect(items[4]["call_id"] as? String == items[3]["call_id"] as? String && items[4]["output"] as? String == "Screen\ny\n\nResults\ndone")
     }
 }

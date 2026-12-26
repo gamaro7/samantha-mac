@@ -114,7 +114,7 @@ private let end = event(#"{"type":"message_stop"}"#)
         #expect(reply.map { $0["type"] as? String } == ["text", "tool_use"] && reply[1]["name"] as? String == "press")
         let last = try #require(messages[2]["content"] as? [[String: Any]])
         #expect(last.map { $0["type"] as? String } == ["tool_result", "text", "image"])
-        #expect(last[0]["tool_use_id"] as? String == reply[1]["id"] as? String && last[0]["content"] as? String == "done")
-        #expect(last[1]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
+        #expect(last[0]["tool_use_id"] as? String == reply[1]["id"] as? String && last[0]["content"] as? String == "Screen\ny\n\nResults\ndone")
+        #expect(last[1]["text"] as? String == "User said\n\"go\"")
     }
 }

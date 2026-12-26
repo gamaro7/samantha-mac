@@ -548,6 +548,15 @@ Nothing crashed. The time grows in step with the elements, about 100 µs each in
 | The whole text at once, 5 questions, 3 runs | 15 of 15, 1.5 to 3.1 s | 2 or 3 | 0 |
 | The same page as a picture only, 4 questions, 3 runs | 12 of 12, 9.7 to 15.1 s | 2 to 5 | 0 to 2 of her own |
 
+What the AI gets after each step, on one real moment in Chrome: she has just read the last part of a page and can answer. 2 pages, 4 tries each, DeepSeek, 2026-12-27:
+
+| Order | Answered at once |
+|---|---|
+| What was read, then the screen | 0 of 8, it read the page again |
+| The screen, then what was read | 8 of 8, and 8 of 8 with another page in front |
+
+She uses the second for every step.
+
 How the picture is given to macOS's text recognition, on lines whose words are known:
 
 | Way | Small text in 6 fonts, light and dark | Pictures not used to choose |
@@ -569,6 +578,7 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | `tasks --case tabs --times 3`: 8 requests about keeping, adding and going back to tabs, with DeepSeek | Every task | 24 of 24 | Pass |
 | `tasks --case "a tab behind another" --times 12`: told that a page was closed which is still open behind another | Both pages open, each once | Without a word about a second tab of the same name 10 of 12. With it 12 of 12 | Pass |
 | `tasks --as samantha`, all 93 requests, one run, with DeepSeek | Every task | 92 of 93, 3.2 s typical, 10.4 s slow. In the miss both pages were open, once each, at an address the check didn't know. With the check corrected, that request passed 12 of 12 | Fail, 1 miss |
+| The same, all 97 requests, with the screen told before what each step brought, 2026-12-27 | Every task | 97 of 97 | Pass |
 | `tasks --case lists --times 3`, when a choice from a list she hasn't seen gives her the list first | Every task | 9 of 9 | Pass |
 
 ### Updating herself
