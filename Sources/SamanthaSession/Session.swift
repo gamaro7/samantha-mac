@@ -1197,6 +1197,7 @@ public actor Session {
         let isSame = !read.isEmpty && read == now.screen
         if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
         now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
+        if case .find? = now.doneNow.last, now.doneOnScreen.count(where: { if case .find = $0 { true } else { false } }) >= Self.mostSearches { now.results.append(Self.searchedEnough) }
         (now.screen, now.doneNow) = (read, [])
         now.leave(for: place)
         if picture == nil { now.left = nil }
@@ -1263,6 +1264,8 @@ public actor Session {
     }
 
     static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
+    static let mostSearches = 6
+    static let searchedEnough = "You have searched this screen \(mostSearches) times or more and it hasn't changed, so what you look for likely isn't here. Don't search it again. Go another way, or tell the user what you found and what you couldn't find."
     static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. " + missed
     static let clickedBefore = "not done again. You clicked there already and the screen hasn't changed since. If that did what was asked, go on with the next step, or call done if there is none. " + missed
     private static let missed = "If it was meant to open or play something and didn't, it missed: find the thing by its words, then press its number."

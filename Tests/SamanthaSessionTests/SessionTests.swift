@@ -1006,6 +1006,15 @@ private struct Stage {
         #expect(asked.count == 3 && !asked[0].contains("still loading") && asked[1].contains("It is still loading."), "Asked before the first step there is nothing to wait for")
     }
 
+    @Test func afterSixSearchesOfAnUnchangedScreenSheIsToldToGoAnotherWay() async {
+        let words = ["model", "key", "local", "download", "server", "choose", "engine"]
+        let stage = Stage(words.map { "find \"\($0)\"" } + [#"done "I couldn't find it.""#])
+        await stage.session.typed("Which model do you use on this page?")
+        await stage.until("the answer") { await stage.mouth.sentences == ["I couldn't find it."] }
+        let isTold = await stage.script.asked.map { $0.text.contains(Session.searchedEnough) }
+        #expect(isTold == [false, false, false, false, false, false, true, true])
+    }
+
     @Test func aNearbyClickOrALookOrAWaitInBetweenIsStillARepeat() async {
         let stage = Stage(["click 100 100", "click 103 98", "click 140 100", #"done "Clicked it.""#])
         await stage.session.typed("There is a blue circle on this page, click on it")
