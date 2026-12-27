@@ -301,7 +301,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, history, memories, what was learned, the characters you made, your passkeys and the Mac’s password.\nThis can’t be undone.\nExport a character first if you want to keep it.")
+            Text("Models, keys, sign-ins, settings, history, memories, what was learned, the characters you made, your passkeys and the Mac’s password.\nThis can’t be undone.\nExport a character first if you want to keep it.")
         }
     }
 }

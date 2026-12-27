@@ -38,6 +38,8 @@ final class SoftOpenAI: Sendable {
         var refreshes = 0, exchanges: [[String: String]] = [], revoked: [String] = [], asked: [[String: String]] = []
         var nonce = "", scope = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct", subject = "user-1"
         var refusal: FakeServer.Reply?, whileRefreshing: (@Sendable () -> Void)?
+        var models = [OpenAIBrain.quick, OpenAIBrain.thinking], refusals = 0, wayRefusal = SoftOpenAI.refused("invalid_request_error")
+        var tried: [String] = []
     }
 
     let given = Mutex(Given()), signer = SoftSigner(), account = KeptAccount()
@@ -57,9 +59,18 @@ final class SoftOpenAI: Sendable {
         case ChatGPTPlan.signingKeys: return .init(chunks: [String(decoding: signer.published, as: UTF8.self)])
         case ChatGPTPlan.configuration: return .init(chunks: [#"{"revocation_endpoint":"https://auth.openai.com/revoke"}"#])
         case URL(string: "https://auth.openai.com/revoke"):
-            given.withLock { $0.revoked.append(Self.fields(request)["token"] ?? "") }
+            given.withLock { $0.revoked.append(Self.fields(String(decoding: Self.body(request), as: UTF8.self))["token"] ?? "") }
             return .init()
-        case ChatGPTPlan.exchange: return exchange(Self.fields(request))
+        case ChatGPTPlan.exchange: return exchange(Self.fields(String(decoding: Self.body(request), as: UTF8.self)))
+        case OpenAIBrain.base.appending(path: "models"):
+            let listed = given.withLock { $0.models }.map { ["slug": $0, "visibility": "list"] } + [["slug": "hidden", "visibility": "none"]]
+            return .init(chunks: [String(decoding: try! JSONSerialization.data(withJSONObject: ["models": listed]), as: UTF8.self)])
+        case OpenAIBrain.base.appending(path: "responses"):
+            return given.withLock { given in
+                let body = try? JSONSerialization.jsonObject(with: Self.body(request)) as? [String: Any]
+                given.tried.append(body?["model"] as? String ?? "")
+                return given.tried.count <= given.refusals ? given.wayRefusal : .init(chunks: ["data: {\"type\":\"response.completed\",\"response\":{}}\n\n"])
+            }
         default: return .init(status: 404)
         }
     }
@@ -90,13 +101,13 @@ final class SoftOpenAI: Sendable {
         return .init(chunks: [String(decoding: try! JSONSerialization.data(withJSONObject: all), as: UTF8.self)])
     }
 
-    private static func fields(_ request: URLRequest) -> [String: String] {
-        guard let stream = request.httpBodyStream else { return [:] }
+    private static func body(_ request: URLRequest) -> Data {
+        guard let stream = request.httpBodyStream else { return Data() }
         stream.open()
         defer { stream.close() }
         var body = Data(), piece = [UInt8](repeating: 0, count: 4_096)
         while case let count = stream.read(&piece, maxLength: piece.count), count > 0 { body.append(contentsOf: piece.prefix(count)) }
-        return fields(String(decoding: body, as: UTF8.self))
+        return body
     }
 
     static func fields(_ query: String) -> [String: String] {

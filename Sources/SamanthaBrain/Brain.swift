@@ -88,12 +88,18 @@ public enum BrainEvent: Equatable, Sendable {
     case usage(Usage)
 }
 
+public enum Plan: String, Codable, Sendable {
+    case chatGPT = "ChatGPT"
+}
+
 public enum BrainError: Error, Equatable, Sendable {
     case offline
     case notConnected
     case keyRejected
     case limitReached(retryAfter: TimeInterval?)
     case noCredit
+    case planLimit(Plan)
+    case signedOut(Plan)
     case declined
     case cutOff
     case interrupted
@@ -132,9 +138,9 @@ extension Brain {
     public var pictureEdge: Int { ScreenMap.longEdge }
     public var firstWordWait: Duration? { nil }
 
-    public func check() async throws {
+    public func check(tools: Toolset? = nil) async throws {
         do {
-            for try await _ in turn(TurnInput(instructions: "Reply with one word.", text: "Ready?")) {}
+            for try await _ in turn(TurnInput(instructions: "Reply with one word.", text: "Ready?", tools: tools)) {}
         } catch BrainError.cutOff, BrainError.declined {}
         try Task.checkCancellation()
     }

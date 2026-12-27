@@ -1,11 +1,16 @@
 import Foundation
 
-package struct PlanRequest: Sendable {
-    package enum ToolPlace: String, CaseIterable, Sendable { case added, addedGroup = "added-group", group }
+package struct PlanRequest: Codable, Equatable, Sendable {
+    package enum ToolPlace: String, CaseIterable, Codable, Sendable { case added, group, addedGroup = "added-group" }
 
-    let model: String, effort: String, tools: ToolPlace
+    package static let efforts = ["none", "low"]
+    let quick: String, thinking: String, effort: String, tools: ToolPlace
 
-    package init(model: String, effort: String, tools: ToolPlace) { (self.model, self.effort, self.tools) = (model, effort, tools) }
+    package init(quick: String, thinking: String, effort: String, tools: ToolPlace) { (self.quick, self.thinking, self.effort, self.tools) = (quick, thinking, effort, tools) }
+
+    package static func ways(quick: String, thinking: String) -> [PlanRequest] {
+        efforts.flatMap { effort in ToolPlace.allCases.map { PlanRequest(quick: quick, thinking: thinking, effort: effort, tools: $0) } }
+    }
 }
 
 struct OpenAIBrain: Brain {
@@ -26,7 +31,7 @@ struct OpenAIBrain: Brain {
         }
 
         private static func asked(_ ask: () async throws -> String) async throws -> String {
-            do { return try await ask() } catch ChatGPTPlan.Problem.signedOut { throw BrainError.keyRejected }
+            do { return try await ask() } catch ChatGPTPlan.Problem.signedOut { throw BrainError.signedOut(.chatGPT) }
         }
     }
 
@@ -87,6 +92,18 @@ struct OpenAIBrain: Brain {
     }
 
     private func send(_ request: URLRequest, handle: ([String: Any]) throws -> Bool) async throws {
+        do {
+            try await sendSigned(request, handle: handle)
+        } catch let error as BrainError where self.request != nil {
+            throw switch error {
+            case .limitReached: BrainError.planLimit(.chatGPT)
+            case .keyRejected: BrainError.signedOut(.chatGPT)
+            default: error
+            }
+        }
+    }
+
+    private func sendSigned(_ request: URLRequest, handle: ([String: Any]) throws -> Bool) async throws {
         func signed(_ bearer: String) -> URLRequest {
             var signed = request
             signed.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
@@ -124,7 +141,7 @@ struct OpenAIBrain: Brain {
             }
         }
         var body: [String: Any] = [
-            "model": request?.model ?? (level == nil ? Self.quick : Self.thinking), "input": input, "stream": true, "store": false,
+            "model": level == nil ? request?.quick ?? Self.quick : request?.thinking ?? Self.thinking, "input": input, "stream": true, "store": false,
             "reasoning": ["effort": level ?? request?.effort ?? "none"],
         ]
         if request == nil { body["max_output_tokens"] = longest(asked) }

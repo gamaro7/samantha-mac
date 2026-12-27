@@ -25,7 +25,11 @@ public struct LocalModel: Codable, Equatable, Sendable {
 
 public struct Connection: Codable, Equatable, Sendable {
     public enum Provider: String, Codable, CaseIterable, Sendable {
-        case local, claude, deepSeek, openAI
+        case local, claude, deepSeek, openAI, chatGPT = "chatGPTPlan"
+
+        public static let rows: [[Provider]] = [[.local], [.claude], [.deepSeek], [.openAI, .chatGPT]]
+
+        public var plan: Plan? { self == .chatGPT ? .chatGPT : nil }
     }
 
     public let provider: Provider
@@ -51,7 +55,7 @@ public struct Connection: Codable, Equatable, Sendable {
         switch provider {
         case .claude: ClaudeBrain.levels
         case .deepSeek: CompatibleBrain.Server.deepSeek.levels
-        case .openAI: OpenAIBrain.levels
+        case .openAI, .chatGPT: OpenAIBrain.levels
         case .local: local?.levels ?? []
         }
     }
@@ -63,6 +67,7 @@ public struct Connection: Codable, Equatable, Sendable {
         case .claude: "claude-api-key"
         case .deepSeek: "deepseek-api-key"
         case .openAI: "openai-api-key"
+        case .chatGPT: "chatgpt-plan"
         case .local: "local-api-key"
         }
     }
@@ -71,16 +76,17 @@ public struct Connection: Codable, Equatable, Sendable {
         switch provider {
         case .claude: ClaudeBrain.endpoint
         case .deepSeek: CompatibleBrain.Server.deepSeek.base
-        case .openAI: OpenAIBrain.base
+        case .openAI, .chatGPT: OpenAIBrain.base
         case .local: (local ?? LocalModel(name: "")).server
         }
     }
 
-    public func brain(key: String?, temperature: Double? = nil) -> any Brain {
+    package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, temperature: Double? = nil) -> any Brain {
         switch provider {
         case .claude: ClaudeBrain(level: level, key: key)
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
         case .openAI: OpenAIBrain(level: level, access: .key(key))
+        case .chatGPT: chatGPT?.brain(level: level) ?? NoAI()
         case .local: local.map { CompatibleBrain(.local($0), level: level, key: nil) } ?? NoAI()
         }
     }

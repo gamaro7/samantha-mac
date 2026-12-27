@@ -821,6 +821,7 @@ package final class AppModel {
 
     func deleteEverything() async throws {
         await letGo()
+        await ai.leavePlans()
         do {
             try await own.deleteAll()
         } catch {
@@ -915,11 +916,12 @@ package final class AppModel {
             spent.raiseLimit()
             Task { await session?.dismiss() }
             show(Pill(.speaking, "Today’s limit is now \(spent.todaysLimit.formatted()) tokens. Ask me again."), for: .seconds(5))
-        case .addCredit:
+        case .addCredit, .manageUsage:
             Task { await session?.dismiss() }
             if let billing = ai.connection?.provider.billingPage { NSWorkspace.shared.open(billing) } else { openSettings(.ai) }
-        case .connect, .changeKey, .aiSettings:
+        case .connect, .changeKey, .aiSettings, .signIn:
             Task { await session?.dismiss() }
+            if button == .signIn { ai.signIn() }
             if button == .changeKey, let provider = ai.connection?.provider { ai.edit(provider) }
             openSettings(.ai)
         case .dismiss: if problem != nil { problem = nil } else if status.notice == nil, updates.pill != nil { updates.dismiss() } else { Task { await session?.dismiss() } }

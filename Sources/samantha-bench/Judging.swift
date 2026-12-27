@@ -55,7 +55,7 @@ extension Session {
 extension BrainError {
     var endsTheRun: Bool {
         switch self {
-        case .notConnected, .keyRejected, .noCredit, .limitReached: true
+        case .notConnected, .keyRejected, .noCredit, .limitReached, .planLimit, .signedOut: true
         default: false
         }
     }

@@ -18,8 +18,8 @@ import Testing
         #expect(asked["redirect_uri"]?.wholeMatch(of: /http:\/\/127\.0\.0\.1:\d+\/auth\/callback/) != nil && exchange["redirect_uri"] == asked["redirect_uri"])
         #expect(Data(SHA256.hash(data: Data((exchange["code_verifier"] ?? "").utf8))).base64URL == asked["code_challenge"])
         #expect(exchange["code"] == "code-1" && exchange["client_id"] == "client-1")
-        #expect(await plan.isConnected)
-        #expect(await plan.email == "amy@example.com")
+        #expect(plan.isSignedIn)
+        #expect(plan.email == "amy@example.com")
         #expect(try await plan.bearer() == "access-0" && openAI.given.withLock { $0.refreshes } == 0)
 
         try await openAI.plan.signIn { [openAI] in _ = try await openAI.browse($0) { [["code": "code-2", "state": $0["state"] ?? ""]] } }
@@ -46,19 +46,19 @@ import Testing
             try await plan.signIn { [openAI] in _ = try await openAI.browse($0) { [["error": "access_denied", "state": $0["state"] ?? ""]] } }
         }
         await #expect(throws: ChatGPTPlan.Problem.timedOut) { try await plan.signIn(within: .milliseconds(50)) { _ in } }
-        await #expect(throws: ChatGPTPlan.Problem.wrongClient) {
+        await #expect(throws: ChatGPTPlan.Problem.notGenuine) {
             try await plan.signIn { [openAI] in _ = try await openAI.browse($0) { [["code": "code-1", "state": $0["state"] ?? ""]] } }
         }
-        #expect(await !plan.isConnected && openAI.given.withLock { $0.exchanges.isEmpty })
+        #expect(!plan.isSignedIn && openAI.given.withLock { $0.exchanges.isEmpty })
         await #expect(throws: ChatGPTPlan.Problem.signedOut) { try await plan.bearer() }
     }
 
     @Test func anAccountThatDoesNotShareItsPlanIsNotConnectedAndIsAskedAgain() async throws {
         openAI.given.withLock { $0.scope = "openid profile email" }
         await #expect(throws: ChatGPTPlan.Problem.noPlanUse) { try await openAI.signedIn() }
-        #expect(await !openAI.plan.isConnected)
+        #expect(!openAI.plan.isSignedIn)
         openAI.given.withLock { $0.scope = "openid chatgpt.tokens.use.direct" }
-        #expect(try await openAI.signedIn().isConnected)
+        #expect(try await openAI.signedIn().isSignedIn)
         #expect(openAI.given.withLock { $0.asked.map { $0["prompt"] } } == [nil, "consent"])
     }
 
@@ -66,8 +66,8 @@ import Testing
         _ = try await openAI.signedIn()
         openAI.given.withLock { $0.subject = "user-2" }
         await #expect(throws: ChatGPTPlan.Problem.otherAccount) { try await openAI.signedIn() }
-        #expect(await !openAI.plan.isConnected)
-        #expect(try await openAI.signedIn().isConnected)
+        #expect(!openAI.plan.isSignedIn)
+        #expect(try await openAI.signedIn().isSignedIn)
         #expect(openAI.given.withLock { $0.asked.map { $0["client_id"] } } == ["dynamic_agent_client", "client-1", "dynamic_agent_client"])
     }
 
@@ -99,7 +99,7 @@ import Testing
         openAI.pass(3_600)
         openAI.given.withLock { $0.refusal = SoftOpenAI.refused(code, status: 401) }
         await #expect(throws: ChatGPTPlan.Problem.signedOut) { try await plan.bearer() }
-        #expect(await !openAI.plan.isConnected)
+        #expect(!openAI.plan.isSignedIn)
     }
 
     @Test func troubleOnTheWayNeverSignsOut() async throws {
@@ -108,7 +108,7 @@ import Testing
         for (status, error) in [(503, BrainError.unavailable), (429, .limitReached(retryAfter: nil)), (401, .keyRejected)] {
             openAI.given.withLock { $0.refusal = SoftOpenAI.refused("other", status: status) }
             await #expect(throws: error) { try await plan.bearer() }
-            #expect(await plan.isConnected, "\(status)")
+            #expect(plan.isSignedIn, "\(status)")
         }
         openAI.given.withLock { $0.refusal = nil }
         #expect(try await plan.bearer() == "access-4")
@@ -126,18 +126,58 @@ import Testing
             }
         }
         #expect(try await plan.bearer() == "newer")
-        #expect(await plan.isConnected)
+        #expect(plan.isSignedIn)
     }
 
     @Test func signingOutRevokesTheSessionAndKeepsTheRegistration() async throws {
         let plan = try await openAI.signedIn()
         #expect(try await plan.signOut())
         #expect(openAI.given.withLock { $0.revoked } == ["refresh-0"])
-        #expect(await !plan.isConnected)
-        let kept = await plan.account
+        #expect(!plan.isSignedIn)
+        let kept = plan.account
         #expect(kept.client == "client-1" && kept.host == openAI.given.withLock { $0.asked.first?["ext_agent_host_id"] })
         #expect(try await plan.signOut(), "Nothing left to end")
         #expect(openAI.given.withLock { $0.revoked.count } == 1)
+    }
+
+    private func connect(_ plan: ChatGPTPlan) async throws { try await plan.connect { [openAI] in _ = try await openAI.browse($0) { [SoftOpenAI.agreed($0)] } } }
+
+    @Test(arguments: [0, 1, 5]) func theFirstWayThePlanTakesIsKept(_ refusals: Int) async throws {
+        let plan = openAI.plan
+        #expect(!plan.isConnected && plan.brain() is NoAI)
+        openAI.given.withLock { $0.refusals = refusals }
+        try await connect(plan)
+        let ways = PlanRequest.ways(quick: OpenAIBrain.quick, thinking: OpenAIBrain.thinking)
+        #expect(ways.count == 6 && plan.account.request == ways[refusals])
+        #expect(plan.isConnected && openAI.plan.isConnected && plan.brain(level: "high") is OpenAIBrain)
+        #expect(openAI.given.withLock { $0.tried } == Array(repeating: OpenAIBrain.quick, count: refusals + 1))
+    }
+
+    @Test func aModelThePlanDoesNotListIsReplacedByItsFirst() async throws {
+        openAI.given.withLock { $0.models = ["plan-best", OpenAIBrain.thinking] }
+        try await connect(openAI.plan)
+        #expect(openAI.plan.account.request == PlanRequest(quick: "plan-best", thinking: OpenAIBrain.thinking, effort: "none", tools: .added))
+    }
+
+    @Test func aPlanThatCannotAnswerIsSignedOutAgain() async throws {
+        for (reply, refusals, error) in [
+            (SoftOpenAI.refused("bad", status: 400), 6, "failed(status: 400"),
+            (SoftOpenAI.refused("user_not_eligible", status: 403), 1, "noPlanUse"),
+            (SoftOpenAI.refused("subscription_sharing_usage_limit_exceeded", status: 429), 1, "planLimit("),
+        ] {
+            let openAI = SoftOpenAI(), plan = openAI.plan
+            openAI.given.withLock { ($0.refusals, $0.wayRefusal) = (.max, reply) }
+            do {
+                try await plan.connect { address in _ = try await openAI.browse(address) { [SoftOpenAI.agreed($0)] } }
+                Issue.record("It connected")
+            } catch let thrown {
+                #expect("\(thrown)".hasPrefix(error), "\(thrown)")
+            }
+            #expect(!plan.isSignedIn && openAI.given.withLock { $0.revoked } == ["refresh-0"])
+            #expect(openAI.given.withLock { $0.tried.count } == refusals)
+        }
+        openAI.given.withLock { $0.models = [] }
+        await #expect(throws: ChatGPTPlan.Problem.noPlanUse) { try await connect(openAI.plan) }
     }
 
     @Test func aStoreSealedOnAnotherMacOpensAsANewHost() async throws {
@@ -148,10 +188,10 @@ import Testing
         let account = ChatGPTPlan.Account(client: "client-1", session: .init(access: "a-secret", refresh: "b-secret", expires: .now + 3_600))
         try store("this").save(OwnFile.encoder.encode(account))
         #expect(try !String(decoding: Data(contentsOf: file), as: UTF8.self).contains("secret"))
-        #expect(await ChatGPTPlan(store: store("this")).account.host == account.host)
+        #expect(ChatGPTPlan(store: store("this")).account.host == account.host)
         let moved = ChatGPTPlan(store: store("other"))
-        #expect(await !moved.isConnected)
-        #expect(await moved.account.host != account.host)
+        #expect(!moved.isSignedIn)
+        #expect(moved.account.host != account.host)
     }
 }
 

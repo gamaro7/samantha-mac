@@ -12,18 +12,21 @@ final class AISettings {
     var draft: Connection?
     private(set) var problem: String?
     private(set) var isChecking = false
+    private(set) var planAccount: String?
+    var isNewToPlan = false
 
     @ObservationIgnored let brain: CurrentBrain
     @ObservationIgnored var changed: () -> Void = {}
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let keys: SavedKeys
     @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
 
-    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?, localModels: [String] = []) {
+    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?, localModels: [String] = [], planAccount: String? = nil) {
         settings = UserDefaults()
         keys = SavedKeys(settings: settings, folder: .temporaryDirectory)
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
-        self.localModels = localModels
+        (self.localModels, self.planAccount) = (localModels, planAccount)
     }
 
     init(settings: UserDefaults = .standard, folder: URL) {
@@ -37,10 +40,19 @@ final class AISettings {
 
     var quickBrain: (any Brain)? { connection.map { keys.brain(for: Connection($0.provider, local: $0.local)) } }
 
-    private static let localKey = "local-model"
+    private static let localKey = "local-model", knowsPlanKey = "knows-plan"
 
     func refresh() {
-        connected = Set(Connection.Provider.allCases.filter { $0 == .local ? local?.context != nil : keys.key(for: with($0)) != nil })
+        connected = Set(Connection.Provider.allCases.filter(has))
+        planAccount = connected.contains(.chatGPT) ? keys.chatGPT.email : nil
+    }
+
+    private func has(_ provider: Connection.Provider) -> Bool {
+        switch provider {
+        case .local: local?.context != nil
+        case .chatGPT: leaving == nil && keys.chatGPT.isConnected
+        case .claude, .deepSeek, .openAI: keys.key(for: with(provider)) != nil
+        }
     }
 
     private func with(_ provider: Connection.Provider) -> Connection {
@@ -88,6 +100,34 @@ final class AISettings {
         }
     }
 
+    func signIn(open: @escaping @Sendable (URL) async throws -> Void = { address in await MainActor.run { _ = NSWorkspace.shared.open(address) } }) {
+        edit(.chatGPT)
+        start { [self] in
+            await leaving?.value
+            try await keys.chatGPT.connect(open: open)
+            try Task.checkCancellation()
+            take(with(.chatGPT))
+            isNewToPlan = settings.data(forKey: Self.knowsPlanKey) == nil
+            settings.set(Data([1]), forKey: Self.knowsPlanKey)
+            NSApp?.activate()
+        }
+    }
+
+    func leavePlans() async {
+        leavePlan()
+        await leaving?.value
+    }
+
+    private func leavePlan() {
+        let plan = keys.chatGPT
+        guard leaving == nil, plan.isSignedIn else { return }
+        leaving = Task {
+            _ = try? await plan.signOut()
+            leaving = nil
+            refresh()
+        }
+    }
+
     func findModels(at typed: String) async {
         guard let server = Self.address(typed) else { return (localModels, problem) = ([], LocalTrial.Problem.noServer.text) }
         do {
@@ -128,14 +168,15 @@ final class AISettings {
 
     func disconnect(_ provider: Connection.Provider) {
         cancel()
-        if provider == .local {
+        switch provider {
+        case .local:
             settings.removeObject(forKey: Self.localKey)
             local = nil
-        } else {
-            keys.forget(with(provider))
+        case .chatGPT: leavePlan()
+        case .claude, .deepSeek, .openAI: keys.forget(with(provider))
         }
         connected.remove(provider)
-        if connection?.provider == provider, let other = Connection.Provider.allCases.first(where: connected.contains) {
+        if connection?.provider == provider, let other = next(after: provider) {
             take(with(other))
         } else if connection?.provider == provider {
             connection = nil
@@ -144,6 +185,10 @@ final class AISettings {
             changed()
         }
         refresh()
+    }
+
+    func next(after provider: Connection.Provider) -> Connection.Provider? {
+        provider.plan == nil ? Connection.Provider.allCases.first { $0 != provider && connected.contains($0) } : nil
     }
 
     private func start(_ what: @escaping @MainActor () async throws -> Void) {
@@ -177,12 +222,27 @@ final class AISettings {
         case BrainError.keyRejected: "This key wasn’t accepted."
         case BrainError.noCredit: "The key is right, but the account has no credit."
         case BrainError.limitReached: "The key is right, but its limit is reached for now."
+        case BrainError.planLimit(let plan): "The sign-in worked, but your \(plan.rawValue) plan’s limit is reached for now."
         case let problem as LocalTrial.Problem: problem.text
+        case let problem as ChatGPTPlan.Problem: problem.text
         case BrainError.failed(let status, let message):
             message.isEmpty ? "It answered with error \(status)." : "It answered: \(message.prefix(160))"
         case is BrainError: "It isn’t answering right now. Try again in a moment."
         case Sealer.Problem.noChip: "This Mac has no security chip to seal the key with."
         default: "The key couldn’t be saved."
+        }
+    }
+}
+
+extension ChatGPTPlan.Problem {
+    var text: String {
+        switch self {
+        case .signedOut: "Sign in to ChatGPT again."
+        case .turnedDown: "ChatGPT wasn’t connected."
+        case .noPlanUse: "This account has no plan Samantha can use. Try another account, or add a key."
+        case .otherAccount: "That’s another ChatGPT account. Continue with ChatGPT again to connect it."
+        case .notGenuine: "The answer couldn’t be checked, so nothing was connected. Try again."
+        case .timedOut: "The sign-in took too long. Try again."
         }
     }
 }
@@ -234,6 +294,7 @@ extension Connection.Provider {
         case .claude: "Claude"
         case .deepSeek: "DeepSeek"
         case .openAI: "OpenAI"
+        case .chatGPT: "ChatGPT plan"
         case .local: "On this Mac"
         }
     }
@@ -242,7 +303,7 @@ extension Connection.Provider {
         switch self {
         case .claude: "Anthropic"
         case .deepSeek: "DeepSeek"
-        case .openAI: "OpenAI"
+        case .openAI, .chatGPT: "OpenAI"
         case .local: "the model on this Mac"
         }
     }
@@ -251,7 +312,7 @@ extension Connection.Provider {
         switch self {
         case .claude: URL(string: "https://platform.claude.com/settings/keys")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")!
-        case .openAI: URL(string: "https://platform.openai.com/api-keys")!
+        case .openAI, .chatGPT: URL(string: "https://platform.openai.com/api-keys")!
         case .local: URL(string: "https://ollama.com/download")!
         }
     }
@@ -261,6 +322,7 @@ extension Connection.Provider {
         case .claude: URL(string: "https://platform.claude.com/settings/billing")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/top_up")!
         case .openAI: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
+        case .chatGPT: URL(string: "https://chatgpt.com/settings/usage")!
         case .local: nil
         }
     }

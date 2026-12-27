@@ -184,7 +184,8 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
     }
 
     @Test func aModelOnThisMacIsListedFirst() throws {
-        #expect(Connection.Provider.allCases == [.local, .claude, .deepSeek, .openAI])
+        #expect(Connection.Provider.allCases.first == .local && Connection.Provider.rows.first == [.local])
+        #expect(Set(Connection.Provider.rows.joined()) == Set(Connection.Provider.allCases) && Connection.Provider.rows.joined().count == Connection.Provider.allCases.count)
         #expect(try JSONDecoder().decode(Connection.self, from: Data(#"{"provider":"claude"}"#.utf8)) == Connection(.claude))
     }
 

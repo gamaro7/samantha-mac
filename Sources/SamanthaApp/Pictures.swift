@@ -25,6 +25,8 @@ package enum Pictures {
             Pill(.paused, "Paused. Say “continue”"),
             Pill(Session.limitReached),
             Pill(Session.Notice("Your AI didn’t accept the key.", .changeKey)),
+            Pill(Session.notice(for: BrainError.planLimit(.chatGPT))),
+            Pill(Session.notice(for: BrainError.signedOut(.chatGPT))),
             Pill(asking: Question(
                 "Send this in Grok Build?", detail: (1...14).map { "\($0). Fix the failing test in part \($0) and explain what was wrong with it." }.joined(separator: "\n"),
                 yes: "Send", no: "Don’t send")),
@@ -60,6 +62,8 @@ package enum Pictures {
             return ("settings-\(pane.rawValue.lowercased())", draw(SettingsView(model: model, place: place), scheme))
         }
         pictures.append(("settings-ai-busy", draw(AIPane(ai: busy, spent: Spent()).frame(width: 540, height: 620), scheme)))
+        let planned = AISettings(picture: Connection(.chatGPT), connected: [.openAI, .chatGPT], draft: nil, problem: nil, planAccount: "amy@example.com")
+        pictures.append(("settings-ai-plan", draw(AIPane(ai: planned, spent: Spent()).frame(width: 540, height: 620), scheme)))
         let local = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.local), problem: nil, localModels: ["qwen3.5:9b", "gemma4:e4b"])
         pictures.append(("settings-ai-local", draw(AIPane(ai: local, spent: Spent()).frame(width: 540, height: 720), scheme)))
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))

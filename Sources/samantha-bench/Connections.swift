@@ -29,13 +29,13 @@ enum Connections {
         return (chosen == "chatgpt" ? .openAI : providers[chosen]).map { Connection($0).server }
     }
 
-    private static func planBrain(_ options: Options, level: String?) async throws -> (any Brain, name: String) {
-        guard await plan.isConnected else { throw BenchError("Sign in first, with samantha-bench plan") }
+    private static func planBrain(_ options: Options, level: String?) throws -> (any Brain, name: String) {
+        guard plan.isSignedIn else { throw BenchError("Sign in first, with samantha-bench plan") }
         let model = options.string("model", ""), effort = options.string("effort", "none"), place = options.string("tools", PlanRequest.ToolPlace.added.rawValue)
         guard !model.isEmpty, let tools = PlanRequest.ToolPlace(rawValue: place) else {
             throw BenchError("Use --connection chatgpt --model NAME [--effort none|low] [--tools \(PlanRequest.ToolPlace.allCases.map(\.rawValue).joined(separator: "|"))]")
         }
-        return (plan.brain(PlanRequest(model: model, effort: effort, tools: tools), level: level), "ChatGPT plan, \(model), effort \(level ?? effort), tools \(place)")
+        return (plan.brain(PlanRequest(quick: model, thinking: model, effort: effort, tools: tools), level: level), "ChatGPT plan, \(model), effort \(level ?? effort), tools \(place)")
     }
 
     static func brain(_ options: Options) async throws -> (any Brain, name: String) {
@@ -44,7 +44,7 @@ enum Connections {
             let delay = options.int("delay", 600)
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
         }
-        if chosen == "chatgpt" { return try await planBrain(options, level: level) }
+        if chosen == "chatgpt" { return try planBrain(options, level: level) }
         var local = chosen == "local" ? try localModel(options) : nil
         if let model = local { local?.levels = await LocalTrial.levels(of: model) }
         guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, deepseek, openai, chatgpt, local or fake") }

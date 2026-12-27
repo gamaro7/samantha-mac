@@ -1638,7 +1638,8 @@ private struct Stage {
     @Test func problemsAreShown() async {
         let cases: [(BrainError, String, Session.Notice.Remedy)] = [
             (.offline, "No internet", .dismiss), (.notConnected, "No AI is connected", .connect), (.keyRejected, "didn’t accept", .changeKey),
-            (.limitReached(retryAfter: 600), "10 min", .aiSettings), (.noCredit, "no credit", .addCredit), (.unavailable, "isn’t answering", .dismiss),
+            (.limitReached(retryAfter: 600), "10 min", .aiSettings), (.noCredit, "no credit", .addCredit),
+            (.planLimit(.chatGPT), "Your ChatGPT plan’s limit is reached", .manageUsage), (.signedOut(.chatGPT), "sign in again", .signIn), (.unavailable, "isn’t answering", .dismiss),
         ]
         for (error, words, remedy) in cases {
             let stage = Stage(error: error)

@@ -9,7 +9,7 @@ public actor Session {
     public enum State: Equatable, Sendable { case asleep, listening, thinking, acting, speaking, needsYou, paused }
 
     public struct Notice: Equatable, Sendable, ExpressibleByStringLiteral {
-        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, changeKey, addCredit, aiSettings }
+        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, changeKey, addCredit, manageUsage, signIn, aiSettings }
         public let text: String
         public let remedy: Remedy
 
@@ -1598,6 +1598,8 @@ public actor Session {
         case .notConnected: Notice("No AI is connected yet. Instant commands still work.", .connect)
         case .keyRejected: Notice("Your AI didn’t accept the key.", .changeKey)
         case .noCredit: Notice("Your AI account has no credit left.", .addCredit)
+        case .planLimit(let plan): Notice("Your \(plan.rawValue) plan’s limit is reached. Instant commands still work.", .manageUsage)
+        case .signedOut(let plan): Notice("\(plan.rawValue) needs you to sign in again. Instant commands still work.", .signIn)
         case .limitReached(let seconds): Notice("Your AI account’s limit is reached.\(seconds.map { " " + Self.again(in: $0, now) } ?? "")", .aiSettings)
         case .declined: "The AI declined to answer that."
         case .cutOff: "The answer was cut off."

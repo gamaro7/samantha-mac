@@ -238,6 +238,18 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(ai.connection?.level == nil, "A level the last AI didn't have isn't brought back")
 }
 
+@MainActor @Test func leavingAPlanNeverTurnsToAPaidKey() {
+    let ai = AISettings(picture: Connection(.chatGPT), connected: [.claude, .openAI, .chatGPT], draft: nil, problem: nil)
+    #expect(ai.next(after: .chatGPT) == nil && ai.next(after: .openAI) == .claude && ai.next(after: .claude) == .openAI)
+    ai.disconnect(.chatGPT)
+    #expect(ai.connection == nil)
+}
+
+@Test func anOlderVersionReadsAPlanAsNoAI() throws {
+    let saved = String(decoding: try JSONEncoder().encode(Connection(.chatGPT)), as: UTF8.self)
+    #expect(saved == #"{"provider":"chatGPTPlan"}"#, "Not a name an older version knows, or it would use the paid key")
+}
+
 @MainActor @Test func aModelSavedByAnOlderVersionIsAskedOnceHowItCanThink() async throws {
     let store = MemorySettings(), saved = #"{"server":"http://localhost:11434/v1","name":"seeing:9b","context":32768}"#
     store.set(Data(#"{"provider":"local","isSmart":true,"local":\#(saved)}"#.utf8), forKey: "connection")
@@ -1019,7 +1031,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
         let waiting: [Pill?] = [
             Pill(asking: message), Pill(asking: erase, number: 1, answerBy: .now + 20), .typing,
-        ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .download, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
+        ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .manageUsage, .signIn, .aiSettings, .otherShortcut, .raiseLimit, .download, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
         let passing: [Pill?] = [
             Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking"),
             Pill(.acting, "Opening Safari"), Pill(.paused, "Paused. Say “continue”"),

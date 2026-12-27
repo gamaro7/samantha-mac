@@ -10,9 +10,9 @@ struct AIPane: View {
     var body: some View {
         Form {
             Section {
-                ForEach(Connection.Provider.allCases, id: \.self) { ProviderRow(provider: $0, ai: ai) }
+                ForEach(Connection.Provider.rows, id: \.self) { ProviderRow(providers: $0, ai: ai) }
             } footer: {
-                Note("Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text, and the screen when a request needs it.")
+                Note("Keys and sign-ins stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text, and the screen when a request needs it.")
             }
             Section {
                 let thinking = PhoneSetting.thinking(ai.connection)
@@ -20,6 +20,14 @@ struct AIPane: View {
                     ForEach(PhoneSetting.levels(of: ai.connection), id: \.0) { Text($0.1).tag($0.0) }
                 } label: { rowTitle(thinking) }
                 .disabled(thinking.isDisabled)
+                if let provider = ai.connection?.provider, let plan = provider.plan, let usage = provider.billingPage {
+                    LabeledContent {
+                        Button("Manage usage") { NSWorkspace.shared.open(usage) }
+                    } label: {
+                        Text("Using \(plan.rawValue) plan")
+                        Text("Shared with your other apps")
+                    }
+                }
                 let used = PhoneSetting.usedToday(spent.tokens)
                 LabeledContent(used.label) { Text(used.value) }
                 Picker(selection: Binding { spent.limit ?? 0 } set: { spent.limit = $0 == 0 ? nil : $0 }) {
@@ -33,54 +41,69 @@ struct AIPane: View {
 }
 
 struct ProviderRow: View {
-    let provider: Connection.Provider
+    let providers: [Connection.Provider]
     let ai: AISettings
     @State private var key = ""
     @State private var server = LocalModel.ollama.absoluteString
     @State private var model = ""
     @State private var billions: Double?
-    @State private var confirmsRemoval = false
+    @State private var leaving: Connection.Provider?
 
-    private var isInUse: Bool { ai.connection?.provider == provider }
-    private var isConnected: Bool { ai.connected.contains(provider) }
-    private var isOpen: Bool { ai.draft?.provider == provider }
-    private var isLocal: Bool { provider == .local }
+    private var keyed: Connection.Provider { providers[0] }
+    private var planned: Connection.Provider? { providers.first { $0.plan != nil } }
+    private var connected: [Connection.Provider] { providers.filter(ai.connected.contains) }
+    private var shown: Connection.Provider? { connected.first { $0 == ai.connection?.provider } ?? connected.last }
+    private var isInUse: Bool { shown != nil && shown == ai.connection?.provider }
+    private var isOpen: Bool { ai.draft.map { providers.contains($0.provider) } ?? false }
+    private var isLocal: Bool { keyed == .local }
+    private var isSigningIn: Bool { ai.isChecking && ai.draft?.provider == planned }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             LabeledContent {
                 HStack {
-                    if isInUse, isConnected { Text("In use").foregroundStyle(.secondary) }
+                    if isSigningIn { ProgressView().controlSize(.small) }
+                    if isInUse, !isSigningIn { Text("In use").foregroundStyle(.secondary) }
                     if isOpen { Button("Cancel") { key = ""; ai.cancel() } } else { buttons }
                 }
             } label: {
-                Text(provider.name)
-                Text(about)
+                Text(keyed.name)
+                Text(isSigningIn ? "Finish signing in, in your browser" : about)
             }
-            if isOpen { fields }
+            if isOpen, !isSigningIn { fields }
         }
         .onChange(of: isOpen) {
             key = ""
             server = (ai.local?.server ?? LocalModel.ollama).absoluteString
         }
-        .confirmationDialog(isLocal ? "Remove \(ai.local?.name ?? "the model")?" : "Remove your \(provider.name) key?", isPresented: $confirmsRemoval) {
-            Button(isLocal ? "Remove" : "Remove Key", role: .destructive) { ai.disconnect(provider) }
+        .confirmationDialog(leavingTitle, isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, presenting: leaving) { provider in
+            Button(isLocal ? "Remove" : provider.plan == nil ? "Remove Key" : "Sign Out", role: .destructive) { ai.disconnect(provider) }
+        } message: { provider in
+            Text(afterLeaving(provider))
+        }
+        .alert("You’re using your \(planned?.name ?? "plan")", isPresented: Binding { ai.isNewToPlan && planned == ai.connection?.provider } set: { ai.isNewToPlan = $0 }) {
+            Button("Got it") {}
+            Button("Manage usage", action: manageUsage)
         } message: {
-            Text(afterRemoval)
+            Text("What you ask uses your \(planned?.name ?? "plan"), shared with your other apps.\nSee or limit it in \(planned?.plan?.rawValue ?? "its")’s settings.")
         }
     }
 
-    private var afterRemoval: String {
-        let gone = isLocal ? "Samantha stops using it, and it stays on its server" : "It is deleted from this Mac"
-        guard isInUse else { return gone + "." }
-        if let other = Connection.Provider.allCases.first(where: { $0 != provider && ai.connected.contains($0) }) {
-            return "\(gone), and Samantha switches to \(other == .local ? other.company : other.name)."
-        }
-        return "\(gone).\nUntil you add \(isLocal ? "an AI" : "a key"), only instant commands work."
+    private var leavingTitle: String {
+        if isLocal { return "Remove \(ai.local?.name ?? "the model")?" }
+        return leaving?.plan.map { "Sign out of \($0.rawValue)?" } ?? "Remove your \(keyed.name) key?"
+    }
+
+    private func afterLeaving(_ provider: Connection.Provider) -> String {
+        let gone = isLocal ? "Samantha stops using it, and it stays on its server" : provider.plan == nil ? "It is deleted from this Mac" : "Samantha can’t use your plan any more"
+        guard ai.connection?.provider == provider else { return gone + "." }
+        if let other = ai.next(after: provider) { return "\(gone), and Samantha switches to \(other == .local ? other.company : other.name)." }
+        return "\(gone).\nUntil you \(isLocal || provider.plan != nil ? "choose an AI" : "add a key"), only instant commands work."
     }
 
     private var about: String {
-        guard isConnected else { return isLocal ? "Ollama, LM Studio or llama.cpp" : "Not connected" }
+        guard let shown else { return isLocal ? "Ollama, LM Studio or llama.cpp" : planned == nil ? "Not connected" : "Your plan or an API key" }
+        if shown.plan != nil { return [shown.name, ai.planAccount].compactMap(\.self).joined(separator: ", ") }
         guard isLocal else { return "Key saved on this Mac" }
         guard let local = ai.local else { return "" }
         let place = local.staysOnThisMac ? nil : local.isCloud ? "in Ollama’s cloud" : "at \(local.host)"
@@ -88,28 +111,55 @@ struct ProviderRow: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        if isConnected {
-            if !isInUse { Button("Use") { ai.use(provider) } }
-            Menu {
-                Button(isLocal ? "Change model…" : "Change key…") { ai.edit(provider) }
-                if let billing = provider.billingPage { Button("Billing") { NSWorkspace.shared.open(billing) } }
-                Button(isLocal ? "Remove…" : "Remove key…") { confirmsRemoval = true }
-            } label: { Image(systemName: "ellipsis").accessibilityLabel("More for \(provider.name)") }
+        if let shown {
+            if !isInUse { Button("Use") { ai.use(shown) } }
+            Menu { choices } label: { Image(systemName: "ellipsis").accessibilityLabel("More for \(keyed.name)") }
                 .menuIndicator(.hidden)
                 .fixedSize()
         } else {
-            Button(isLocal ? "Set up" : "Add key") { ai.edit(provider) }
+            Button(isLocal ? "Set up" : planned == nil ? "Add key" : "Connect") { ai.edit(keyed) }
         }
+    }
+
+    @ViewBuilder private var choices: some View {
+        if connected.count > 1 {
+            ForEach(connected.reversed(), id: \.self) { choice in
+                Toggle(choice.plan == nil ? "API key" : choice.name, isOn: Binding { choice == ai.connection?.provider } set: { _ in ai.use(choice) })
+            }
+            Divider()
+        }
+        if let planned, let plan = planned.plan {
+            if connected.contains(planned) { Button("Manage usage", action: manageUsage) } else { Button("Connect your \(plan.rawValue) plan…") { ai.edit(planned) } }
+        }
+        if connected.contains(keyed) {
+            Button(isLocal ? "Change model…" : "Change key…") { ai.edit(keyed) }
+            if let billing = keyed.billingPage { Button("Billing") { NSWorkspace.shared.open(billing) } }
+        } else {
+            Button("Add an API key…") { ai.edit(keyed) }
+        }
+        Divider()
+        if let planned, connected.contains(planned) { Button("Sign out…") { leaving = planned } }
+        if connected.contains(keyed) { Button(isLocal ? "Remove…" : "Remove key…") { leaving = keyed } }
+    }
+
+    private func manageUsage() {
+        if let usage = planned?.billingPage { NSWorkspace.shared.open(usage) }
     }
 
     @ViewBuilder private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if isLocal { localFields } else { keyField }
-            HStack {
-                Link(isLocal ? "Get Ollama" : "Get a key", destination: provider.keyPage)
-                Spacer()
-                if ai.isChecking { ProgressView().controlSize(.small) }
-                Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking || isLocal && model.isEmpty)
+            if let planned, let plan = planned.plan, connected.isEmpty || ai.draft?.provider == planned {
+                planField(plan)
+                if connected.isEmpty { Divider() }
+            }
+            if connected.isEmpty || ai.draft?.provider == keyed {
+                if isLocal { localFields } else { keyField }
+                HStack {
+                    Link(isLocal ? "Get Ollama" : "Get a key", destination: keyed.keyPage)
+                    Spacer()
+                    if ai.isChecking { ProgressView().controlSize(.small) }
+                    Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking || (isLocal ? model.isEmpty : key.isEmpty))
+                }
             }
             if let problem = ai.problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -117,9 +167,18 @@ struct ProviderRow: View {
         }
     }
 
+    private func planField(_ plan: Plan) -> some View {
+        LabeledContent {
+            Button("Continue with ChatGPT") { ai.signIn() }.buttonStyle(.borderedProminent).tint(.black).disabled(ai.isChecking)
+        } label: {
+            Text("Your \(plan.rawValue) plan")
+            Text("No key needed")
+        }
+    }
+
     private var keyField: some View {
-        LabeledContent("API key") {
-            SecureField("API key", text: $key, prompt: Text("Paste your \(provider.name) key"))
+        LabeledContent(planned == nil ? "API key" : "Or an API key") {
+            SecureField("API key", text: $key, prompt: Text("Paste your \(keyed.name) key"))
                 .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
         }
     }

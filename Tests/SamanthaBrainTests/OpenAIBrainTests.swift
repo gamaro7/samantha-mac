@@ -126,7 +126,7 @@ private func incomplete(_ reason: String) -> String {
     @Test(arguments: PlanRequest.ToolPlace.allCases) func aPlanGetsHerToolsInItsOwnPlace(_ place: PlanRequest.ToolPlace) throws {
         let plan = ChatGPTPlan(store: KeptAccount().store), own = Tools.openAI(.mac).map { $0["name"] as? String }
         func names(_ tools: Any?) -> [String?]? { (tools as? [[String: Any]])?.map { $0["name"] as? String } }
-        let brain = OpenAIBrain(access: .plan(plan, PlanRequest(model: "gpt-plan", effort: "low", tools: place)))
+        let brain = OpenAIBrain(access: .plan(plan, PlanRequest(quick: "gpt-plan", thinking: "gpt-deep", effort: "low", tools: place)))
         let body = brain.body(actingInput), items = try #require(body["input"] as? [[String: Any]])
         #expect(body["model"] as? String == "gpt-plan" && (body["reasoning"] as? [String: String]) == ["effort": "low"])
         #expect(body["max_output_tokens"] == nil && body["store"] as? Bool == false && body["stream"] as? Bool == true)
@@ -136,6 +136,8 @@ private func incomplete(_ reason: String) -> String {
         guard place != .added else { return #expect(names(sent) == own) }
         #expect(names(sent) == ["functions"] && names((sent as? [[String: Any]])?.first?["tools"]) == own)
         #expect(names(brain.body(TurnInput(instructions: "fixed", text: "now"))["tools"]) == nil)
+        let deep = OpenAIBrain(level: "high", access: .plan(plan, PlanRequest(quick: "gpt-plan", thinking: "gpt-deep", effort: "low", tools: place))).body(actingInput)
+        #expect(deep["model"] as? String == "gpt-deep" && (deep["reasoning"] as? [String: String]) == ["effort": "high"])
     }
 
     @Test func aBearerThatIsTurnedAwayIsRefreshedOnce() async throws {
@@ -146,26 +148,29 @@ private func incomplete(_ reason: String) -> String {
                 seen.withLock { $0.append(bearer) }
                 return bearer == "Bearer \(good)" ? .init(chunks: [word("Hi"), completed]) : SoftOpenAI.refused("subscription_sharing_invalid_user", status: 401)
             }
-            return await collect(OpenAIBrain(events: EventStream(session: session), access: .plan(plan, PlanRequest(model: "m", effort: "none", tools: .added))))
+            return await collect(OpenAIBrain(events: EventStream(session: session), access: .plan(plan, PlanRequest(quick: "m", thinking: "m", effort: "none", tools: .added))))
         }
         let answered = await ask(accepting: "access-1")
         #expect(answered.error == nil && answered.events == [.text("Hi"), usage])
         #expect(seen.withLock { $0 } == ["Bearer access-0", "Bearer access-1"])
-        #expect(await ask(accepting: "none").error == .keyRejected)
+        #expect(await ask(accepting: "none").error == .signedOut(.chatGPT))
         #expect(seen.withLock { $0.count } == 4)
         _ = try await plan.signOut()
-        #expect(await ask(accepting: "none").error == .keyRejected)
+        #expect(await ask(accepting: "none").error == .signedOut(.chatGPT))
         #expect(seen.withLock { $0.count } == 4, "Signed out, nothing is sent")
     }
 
     @Test func aPlansReplyIsCutWhenItRunsOn() async throws {
         let plan = try await SoftOpenAI().signedIn(), long = String(repeating: "word ", count: 500)
         let session = FakeServer.session(.init(chunks: Array(repeating: word(long), count: 6) + [completed]))
-        let result = await collect(OpenAIBrain(events: EventStream(session: session), access: .plan(plan, PlanRequest(model: "m", effort: "none", tools: .added))))
+        let result = await collect(OpenAIBrain(events: EventStream(session: session), access: .plan(plan, PlanRequest(quick: "m", thinking: "m", effort: "none", tools: .added))))
         #expect(result.error == .cutOff && result.events.count == 3)
     }
 
-    @Test func aPlansLimitIsNamed() async {
+    @Test func aPlansLimitIsNamed() async throws {
+        let plan = try await SoftOpenAI().signedIn(), full = FakeServer.session(SoftOpenAI.refused("subscription_sharing_usage_limit_exceeded", status: 429))
+        let limited = await collect(OpenAIBrain(events: EventStream(session: full), access: .plan(plan, PlanRequest(quick: "m", thinking: "m", effort: "none", tools: .added))))
+        #expect(limited.error == .planLimit(.chatGPT))
         let code = "subscription_sharing_usage_limit_exceeded"
         #expect(await collect(brain(#"{"error":{"code":"\#(code)","message":"full"}}"#, status: 429)).error == .limitReached(retryAfter: 12))
         let failed = event("response.failed", #""response":{"status":"failed","error":{"code":"\#(code)","message":"full"},"usage":null}"#)

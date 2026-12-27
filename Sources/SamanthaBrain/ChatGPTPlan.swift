@@ -2,13 +2,13 @@ import Foundation
 import SamanthaCore
 
 package actor ChatGPTPlan {
-    package enum Problem: Error, Equatable, Sendable { case signedOut, turnedDown, noPlanUse, otherAccount, wrongClient, timedOut }
+    package enum Problem: Error, Equatable, Sendable { case signedOut, turnedDown, noPlanUse, otherAccount, notGenuine, timedOut }
 
     struct Account: Codable, Equatable, Sendable {
         struct Session: Codable, Equatable, Sendable { let access: String, refresh: String, expires: Date }
 
         var host = "urn:uuid:\(UUID().uuidString.lowercased())"
-        var client: String?, subject: String?, email: String?, session: Session?
+        var client: String?, subject: String?, email: String?, session: Session?, request: PlanRequest?
         var mustAskAgain = false
     }
 
@@ -37,12 +37,17 @@ package actor ChatGPTPlan {
 
     init(store: Store, events: EventStream, now: @escaping @Sendable () -> Date = { .now }) { (self.store, self.events, self.now) = (store, events, now) }
 
-    var account: Account { store.load().flatMap { try? OwnFile.decoder.decode(Account.self, from: $0) } ?? Account() }
+    nonisolated var account: Account { store.load().flatMap { try? OwnFile.decoder.decode(Account.self, from: $0) } ?? Account() }
 
     private func save(_ account: Account) throws { try store.save(OwnFile.encoder.encode(account)) }
 
-    package var isConnected: Bool { account.session != nil }
-    package var email: String? { account.email }
+    package nonisolated var isSignedIn: Bool { account.session != nil }
+    package nonisolated var isConnected: Bool { isSignedIn && account.request != nil }
+    package nonisolated var email: String? { account.email }
+
+    package nonisolated func brain(level: String? = nil) -> any Brain { account.request.map { brain($0, level: level) } ?? NoAI() }
+
+    package nonisolated func brain(_ request: PlanRequest, level: String? = nil) -> any Brain { OpenAIBrain(level: level, access: .plan(self, request)) }
 
     package func bearer(replacing rejected: String? = nil) async throws -> String {
         guard let session = account.session else { throw Problem.signedOut }
@@ -79,13 +84,43 @@ package actor ChatGPTPlan {
         throw Problem.signedOut
     }
 
+    package func connect(within limit: Duration = .seconds(600), open: @Sendable (URL) async throws -> Void) async throws {
+        try await signIn(within: limit, open: open)
+        do {
+            try await settle()
+        } catch {
+            try await signOut()
+            throw error
+        }
+    }
+
+    private func settle() async throws {
+        let listed = try await models().map(\.slug)
+        guard let first = listed.first else { throw Problem.noPlanUse }
+        func best(_ wanted: String) -> String { listed.contains(wanted) ? wanted : first }
+        var refused = BrainError.unavailable
+        for request in PlanRequest.ways(quick: best(OpenAIBrain.quick), thinking: best(OpenAIBrain.thinking)) {
+            do {
+                try await OpenAIBrain(events: events, access: .plan(self, request)).check(tools: .mac)
+                var kept = account
+                kept.request = request
+                return try save(kept)
+            } catch BrainError.failed(status: 403, _) {
+                throw Problem.noPlanUse
+            } catch BrainError.failed(let status, let message) where (400..<500).contains(status) {
+                refused = .failed(status: status, message: message)
+            }
+        }
+        throw refused
+    }
+
     package func signIn(within limit: Duration = .seconds(600), open: @Sendable (URL) async throws -> Void) async throws {
         var kept = account
         try save(kept)
         let attempt = try ChatGPTSignIn(host: kept.host, client: kept.client, mustAskAgain: kept.mustAskAgain)
         let answer = try await attempt.answer(within: limit, open: open)
         guard answer["error"] == nil, let code = answer["code"] else { throw Problem.turnedDown }
-        guard let client = answer["client_id"] ?? kept.client, kept.client == nil || kept.client == client else { throw Problem.wrongClient }
+        guard let client = answer["client_id"] ?? kept.client, kept.client == nil || kept.client == client else { throw Problem.notGenuine }
         kept.client = client
         try save(kept)
 
@@ -93,7 +128,7 @@ package actor ChatGPTPlan {
             "grant_type": "authorization_code", "client_id": client, "code": code, "code_verifier": attempt.verifier, "redirect_uri": attempt.returning, "resource": Self.resource,
         ])
         let keys = try await events.check(EventStream.request(Self.signingKeys, key: nil), failure: Granted.refusal)
-        let token = try IDToken(given.idToken ?? "", keys: keys, expecting: .init(issuer: Self.issuer, client: client, nonce: attempt.nonce, now: now()))
+        guard let token = try? IDToken(given.idToken ?? "", keys: keys, expecting: .init(issuer: Self.issuer, client: client, nonce: attempt.nonce, now: now())) else { throw Problem.notGenuine }
         guard kept.subject == nil || kept.subject == token.subject else {
             (kept.client, kept.subject, kept.email, kept.session) = (nil, nil, nil, nil)
             try save(kept)
@@ -134,8 +169,6 @@ package actor ChatGPTPlan {
             return Model(slug: slug, name: model["display_name"] as? String ?? slug)
         }
     }
-
-    package nonisolated func brain(_ request: PlanRequest, level: String? = nil) -> any Brain { OpenAIBrain(level: level, access: .plan(self, request)) }
 
     private func ask(_ fields: [String: String]) async throws -> Granted {
         let data = try await events.check(EventStream.form(Self.exchange, fields), failure: Granted.refusal)

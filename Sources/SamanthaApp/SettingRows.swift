@@ -94,7 +94,7 @@ extension PhoneSetting {
     }
 
     static func aiInUse(_ connection: Connection?) -> Self {
-        Self(.ai, "AI in use", note: "Keys are added at the Mac, and stay there", .info, value: connection?.provider.name ?? "None", isAtMacOnly: true)
+        Self(.ai, "AI in use", note: "Connected at the Mac, where keys and sign-ins stay", .info, value: connection?.provider.name ?? "None", isAtMacOnly: true)
     }
 
     static func levels(of connection: Connection?) -> [(String?, String)] {
@@ -181,7 +181,7 @@ extension PhoneSetting {
     }
 
     static func deleteMyData(problem: String? = nil) -> Self {
-        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own characters, your passkeys and the Mac’s password", .info, value: "", isAtMacOnly: true)
+        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, sign-ins, settings, history, memories, what was learned, your own characters, your passkeys and the Mac’s password", .info, value: "", isAtMacOnly: true)
     }
 }
 
