@@ -26,7 +26,7 @@ enum Connections {
 
     static func server(_ options: Options) -> URL? {
         let chosen = options.string("connection", "")
-        return (chosen == "chatgpt" ? .openAI : providers[chosen]).map { Connection($0).server }
+        return (chosen == "chatgpt" ? .openAI : chosen == "claude-plan" ? .claude : providers[chosen]).map { Connection($0).server }
     }
 
     private static func planBrain(_ options: Options, level: String?) throws -> (any Brain, name: String) {
@@ -45,9 +45,13 @@ enum Connections {
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
         }
         if chosen == "chatgpt" { return try planBrain(options, level: level) }
+        if chosen == "claude-plan" {
+            guard let program = ClaudeCode.find(), await ClaudeCode.state(of: program) == .usesPlan else { throw BenchError("Install Claude Code and sign in to it with a plan") }
+            return (Connection(.claudePlan, level: level).brain(key: nil, claudeCode: program), "Claude plan, thinking \(level ?? "off")")
+        }
         var local = chosen == "local" ? try localModel(options) : nil
         if let model = local { local?.levels = await LocalTrial.levels(of: model) }
-        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, deepseek, openai, chatgpt, local or fake") }
+        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, claude-plan, deepseek, openai, chatgpt, local or fake") }
         let connection = Connection(provider, level: level, local: local)
         guard connection.level == level else { throw BenchError("Use --thinking with \((["off"] + connection.levels).joined(separator: ", "))") }
         let temperature = Double(options.string("temperature", ""))

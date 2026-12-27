@@ -921,7 +921,7 @@ package final class AppModel {
             if let billing = ai.connection?.provider.billingPage { NSWorkspace.shared.open(billing) } else { openSettings(.ai) }
         case .connect, .changeKey, .aiSettings, .signIn:
             Task { await session?.dismiss() }
-            if button == .signIn { ai.signIn() }
+            if button == .signIn { ai.connectAgain() }
             if button == .changeKey, let provider = ai.connection?.provider { ai.edit(provider) }
             openSettings(.ai)
         case .dismiss: if problem != nil { problem = nil } else if status.notice == nil, updates.pill != nil { updates.dismiss() } else { Task { await session?.dismiss() } }

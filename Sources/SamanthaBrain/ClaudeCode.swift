@@ -1,0 +1,190 @@
+import Foundation
+import Synchronization
+
+package enum ClaudeCode {
+    package enum State: Equatable, Sendable { case missing, signedOut, usesKey, usesPlan }
+
+    package static func find(in home: URL = .homeDirectory) -> URL? {
+        let versions = home.appending(path: ".nvm/versions/node", directoryHint: .isDirectory)
+        let nodes = ((try? FileManager.default.contentsOfDirectory(at: versions, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path > $1.path }
+        let folders = [".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".volta/bin"].map { home.appending(path: $0) }
+            + ["/opt/homebrew/bin", "/usr/local/bin"].map { URL(filePath: $0) } + nodes.map { $0.appending(path: "bin") }
+        return folders.map { $0.appending(path: "claude") }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+
+    package static func state(of program: URL? = find(), within limit: Duration = .seconds(15)) async -> State {
+        guard let program, let child = try? Child(program, ["auth", "status"]) else { return .missing }
+        let timer = Task {
+            try await Task.sleep(for: limit)
+            child.stop()
+        }
+        defer { timer.cancel() }
+        var printed = Data()
+        for await chunk in child.chunks { printed += chunk }
+        let status = (try? JSONSerialization.jsonObject(with: printed) as? [String: Any]) ?? [:]
+        guard status["loggedIn"] as? Bool == true else { return .signedOut }
+        return status["authMethod"] as? String == "claude.ai" ? .usesPlan : .usesKey
+    }
+}
+
+final class ClaudeRun: Sendable {
+    struct Setup: Equatable, Sendable {
+        let choice: ClaudeBrain.Choice, instructions: String, tools: Toolset?
+    }
+
+    static let prefix = "mcp__\(server)__"
+    private static let server = "mac"
+
+    let setup: Setup, events: AsyncStream<Data>
+    private let child: Child
+
+    init(_ setup: Setup, program: URL) throws {
+        let choice = setup.choice
+        var variables = [
+            "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "\(choice.longest)", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        ]
+        if !choice.thinks { variables["CLAUDE_CODE_DISABLE_THINKING"] = "1" }
+        let child = try Child(program, [
+            "-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--tools", "", "--strict-mcp-config",
+            "--safe-mode", "--no-session-persistence", "--permission-mode", "dontAsk", "--max-turns", "1", "--model", choice.model, "--effort", choice.effort,
+        ], adding: variables)
+        let (events, feed) = AsyncStream.makeStream(of: Data.self)
+        (self.setup, self.child, self.events) = (setup, child, events)
+        Task { [chunks = child.chunks, weak child] in
+            var rest = Data()
+            for await chunk in chunks {
+                rest += chunk
+                var lines = rest.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+                rest = Data(lines.removeLast())
+                for line in lines {
+                    guard let event = Self.fields(line) else { continue }
+                    if let reply = Self.reply(to: event, offering: setup.tools) { try? child?.write(Self.line(reply)) } else { feed.yield(Data(line)) }
+                }
+            }
+            feed.finish()
+        }
+        let start: [String: Any] = ["subtype": "initialize", "sdkMcpServers": setup.tools == nil ? [] : [Self.server], "systemPrompt": setup.instructions]
+        try child.write(Self.line(["type": "control_request", "request_id": "start", "request": start]))
+    }
+
+    func say(_ messages: [[String: Any]]) throws {
+        for (index, message) in messages.enumerated() {
+            let isHistory = index < messages.count - 1 && message["role"] as? String == "user"
+            try child.write(Self.line(["type": message["role"] ?? "user", "message": message].merging(isHistory ? ["shouldQuery": false] : [:]) { $1 }))
+        }
+    }
+
+    func stop() { child.stop() }
+
+    static func fields(_ line: Data) -> [String: Any]? { try? JSONSerialization.jsonObject(with: line) as? [String: Any] }
+
+    private static func line(_ fields: [String: Any]) -> Data { Data((Tools.json(fields) + "\n").utf8) }
+
+    private static func reply(to event: [String: Any], offering tools: Toolset?) -> [String: Any]? {
+        guard event["type"] as? String == "control_request", let id = event["request_id"] else { return nil }
+        let request = event["request"] as? [String: Any] ?? [:], message = request["message"] as? [String: Any] ?? [:]
+        guard request["subtype"] as? String == "mcp_message" else {
+            return ["type": "control_response", "response": ["subtype": "error", "request_id": id, "error": "Not offered"]]
+        }
+        let result: [String: Any] = switch message["method"] as? String {
+        case "initialize":
+            ["protocolVersion": (message["params"] as? [String: Any])?["protocolVersion"] ?? "2025-11-25", "capabilities": ["tools": [String: Any]()], "serverInfo": ["name": server, "version": "1"]]
+        case "tools/list": ["tools": tools.map(Tools.mcp) ?? []]
+        case "tools/call": ["isError": true, "content": [["type": "text", "text": "Samantha does this herself"]]]
+        default: [:]
+        }
+        let answer: [String: Any] = ["jsonrpc": "2.0", "id": message["id"] ?? 0, "result": result]
+        return ["type": "control_response", "response": ["subtype": "success", "request_id": id, "response": ["mcp_response": answer]]]
+    }
+}
+
+final class ClaudeCodeBrain: Brain {
+    let pictureEdge = ClaudeBrain.longestEdge
+
+    private struct Waiting { let run: ClaudeRun, leaving: Task<Void, any Error> }
+
+    private let level: String?, program: URL?, patience: Duration
+    private let runner = TurnRunner(), waiting = Mutex<Waiting?>(nil)
+
+    init(level: String? = nil, program: URL?, patience: Duration = .seconds(300)) { (self.level, self.program, self.patience) = (level, program, patience) }
+
+    deinit { rest() }
+
+    private func setup(_ input: TurnInput) -> ClaudeRun.Setup {
+        ClaudeRun.Setup(choice: ClaudeBrain.Choice(input, chosen: level), instructions: input.instructions, tools: input.tools)
+    }
+
+    func prepare(instructions: String, tools: Toolset?) async throws { try wait(for: setup(TurnInput(instructions: instructions, text: "", tools: tools))) }
+
+    private func wait(for setup: ClaudeRun.Setup) throws {
+        let run = try taken(setup), patience = patience
+        let leaving = Task { [weak self] in
+            try await Task.sleep(for: patience)
+            self?.rest()
+        }
+        let old = waiting.withLock { waiting in
+            defer { waiting = Waiting(run: run, leaving: leaving) }
+            return waiting
+        }
+        old?.leaving.cancel()
+        old?.run.stop()
+    }
+
+    private func rest() {
+        let old = waiting.withLock { $0.take() }
+        old?.leaving.cancel()
+        old?.run.stop()
+    }
+
+    private func taken(_ setup: ClaudeRun.Setup) throws -> ClaudeRun {
+        let ready = waiting.withLock { waiting in waiting?.run.setup == setup ? waiting.take() : nil }
+        ready?.leaving.cancel()
+        if let ready { return ready.run }
+        guard let program, FileManager.default.isExecutableFile(atPath: program.path) else { throw BrainError.signedOut(.claude) }
+        return try ClaudeRun(setup, program: program)
+    }
+
+    func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
+        runner.stream(isAside: input.isAside) { [self] continuation in
+            var input = input
+            if input.mustAnswer { input.text += "\n\nAnswer now, in words, without calling a tool." }
+            var reply = ClaudeBrain.Reply(usesTools: input.tools != nil, prefix: ClaudeRun.prefix)
+            defer { continuation.yield(reply.pause()) }
+            let setup = setup(input), run = try taken(setup)
+            defer {
+                run.stop()
+                if !input.isAside { try? wait(for: setup) }
+            }
+            try await withTaskCancellationHandler {
+                do { try run.say(ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)) } catch { throw BrainError.interrupted }
+                for await line in run.events {
+                    guard let event = ClaudeRun.fields(line) else { continue }
+                    switch event["type"] as? String {
+                    case "stream_event":
+                        if try reply.read(event["event"] as? [String: Any] ?? [:], continuation) { return }
+                    case "system":
+                        if let source = event["apiKeySource"] as? String, !["none", "oauth"].contains(source) { throw BrainError.signedOut(.claude) }
+                    case "result":
+                        if event["is_error"] as? Bool == true { throw Self.failure(event) }
+                    default: break
+                    }
+                }
+                try Task.checkCancellation()
+                throw BrainError.interrupted
+            } onCancel: { run.stop() }
+        }
+    }
+
+    func interrupt() async { await runner.cancel() }
+
+    static func failure(_ result: [String: Any]) -> BrainError {
+        let message = result["result"] as? String ?? ""
+        switch (result["api_error_status"] as? Int, result["api_error"] as? String) {
+        case (401, _), (403, _), (_, "no_credential"): return .signedOut(.claude)
+        case (429, _): return message.contains("not your usage limit") ? .unavailable : .planLimit(.claude)
+        case (_, "connection_failed"): return .offline
+        case (let status?, _) where status < 500: return .failed(status: status, message: message)
+        default: return .unavailable
+        }
+    }
+}

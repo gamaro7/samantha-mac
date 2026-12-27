@@ -239,8 +239,8 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @MainActor @Test func leavingAPlanNeverTurnsToAPaidKey() {
-    let ai = AISettings(picture: Connection(.chatGPT), connected: [.claude, .openAI, .chatGPT], draft: nil, problem: nil)
-    #expect(ai.next(after: .chatGPT) == nil && ai.next(after: .openAI) == .claude && ai.next(after: .claude) == .openAI)
+    let ai = AISettings(picture: Connection(.chatGPT), connected: [.claude, .claudePlan, .openAI, .chatGPT], draft: nil, problem: nil)
+    #expect(ai.next(after: .chatGPT) == nil && ai.next(after: .claudePlan) == nil && ai.next(after: .openAI) == .claude && ai.next(after: .claude) == .openAI)
     ai.disconnect(.chatGPT)
     #expect(ai.connection == nil)
 }
@@ -248,6 +248,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 @Test func anOlderVersionReadsAPlanAsNoAI() throws {
     let saved = String(decoding: try JSONEncoder().encode(Connection(.chatGPT)), as: UTF8.self)
     #expect(saved == #"{"provider":"chatGPTPlan"}"#, "Not a name an older version knows, or it would use the paid key")
+    #expect(String(decoding: try JSONEncoder().encode(Connection(.claudePlan)), as: UTF8.self) == #"{"provider":"claudePlan"}"#)
 }
 
 @MainActor @Test func aModelSavedByAnOlderVersionIsAskedOnceHowItCanThink() async throws {

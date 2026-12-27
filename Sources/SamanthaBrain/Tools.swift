@@ -144,6 +144,10 @@ enum Tools {
         offered(tools).map { ["name": $0.name, "description": $0.about, "input_schema": schema($0), "eager_input_streaming": true] }
     }
 
+    static func mcp(_ tools: Toolset) -> [[String: Any]] {
+        offered(tools).map { ["name": $0.name, "description": $0.about, "inputSchema": schema($0), "_meta": ["anthropic/alwaysLoad": true]] }
+    }
+
     static func json(_ value: [String: Any]) -> String {
         (try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }

@@ -25,11 +25,17 @@ public struct LocalModel: Codable, Equatable, Sendable {
 
 public struct Connection: Codable, Equatable, Sendable {
     public enum Provider: String, Codable, CaseIterable, Sendable {
-        case local, claude, deepSeek, openAI, chatGPT = "chatGPTPlan"
+        case local, claude, claudePlan, deepSeek, openAI, chatGPT = "chatGPTPlan"
 
-        public static let rows: [[Provider]] = [[.local], [.claude], [.deepSeek], [.openAI, .chatGPT]]
+        public static let rows: [[Provider]] = [[.local], [.claude, .claudePlan], [.deepSeek], [.openAI, .chatGPT]]
 
-        public var plan: Plan? { self == .chatGPT ? .chatGPT : nil }
+        public var plan: Plan? {
+            switch self {
+            case .claudePlan: .claude
+            case .chatGPT: .chatGPT
+            case .local, .claude, .deepSeek, .openAI: nil
+            }
+        }
     }
 
     public let provider: Provider
@@ -53,7 +59,7 @@ public struct Connection: Codable, Equatable, Sendable {
 
     public var levels: [String] {
         switch provider {
-        case .claude: ClaudeBrain.levels
+        case .claude, .claudePlan: ClaudeBrain.levels
         case .deepSeek: CompatibleBrain.Server.deepSeek.levels
         case .openAI, .chatGPT: OpenAIBrain.levels
         case .local: local?.levels ?? []
@@ -65,6 +71,7 @@ public struct Connection: Codable, Equatable, Sendable {
     public var keyAccount: String {
         switch provider {
         case .claude: "claude-api-key"
+        case .claudePlan: "claude-plan"
         case .deepSeek: "deepseek-api-key"
         case .openAI: "openai-api-key"
         case .chatGPT: "chatgpt-plan"
@@ -74,16 +81,17 @@ public struct Connection: Codable, Equatable, Sendable {
 
     public var server: URL {
         switch provider {
-        case .claude: ClaudeBrain.endpoint
+        case .claude, .claudePlan: ClaudeBrain.endpoint
         case .deepSeek: CompatibleBrain.Server.deepSeek.base
         case .openAI, .chatGPT: OpenAIBrain.base
         case .local: (local ?? LocalModel(name: "")).server
         }
     }
 
-    package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, temperature: Double? = nil) -> any Brain {
+    package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil, temperature: Double? = nil) -> any Brain {
         switch provider {
         case .claude: ClaudeBrain(level: level, key: key)
+        case .claudePlan: ClaudeCodeBrain(level: level, program: claudeCode)
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
         case .openAI: OpenAIBrain(level: level, access: .key(key))
         case .chatGPT: chatGPT?.brain(level: level) ?? NoAI()

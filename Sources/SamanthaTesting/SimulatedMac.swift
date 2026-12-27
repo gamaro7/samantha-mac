@@ -626,7 +626,7 @@ public actor SimulatedMac: Hands {
         case "Samantha":
             window = world.own.pane.rawValue
             for (pane, _) in Own.panes { items.append(("row", pane.rawValue, pane == world.own.pane ? "selected" : nil, .ownPane(pane), true)) }
-            for (name, button) in world.own.pane == .ai ? [("On this Mac", "Set up"), ("Claude", "Add key"), ("DeepSeek", "More for DeepSeek"), ("OpenAI", "Connect")] : [] {
+            for (name, button) in world.own.pane == .ai ? [("On this Mac", "Set up"), ("Claude", "Connect"), ("DeepSeek", "More for DeepSeek"), ("OpenAI", "Connect")] : [] {
                 items += [("text", name, nil, .ownPane(.ai), true), ("button", button, nil, .ownButton(name), true)]
             }
             for (control, isEnabled) in world.own.shown(in: world.own.pane) {

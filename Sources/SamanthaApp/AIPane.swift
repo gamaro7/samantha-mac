@@ -68,7 +68,7 @@ struct ProviderRow: View {
                 }
             } label: {
                 Text(keyed.name)
-                Text(isSigningIn ? "Finish signing in, in your browser" : about)
+                Text(isSigningIn ? planned == .chatGPT ? "Finish signing in, in your browser" : "Trying your plan" : about)
             }
             if isOpen, !isSigningIn { fields }
         }
@@ -77,7 +77,7 @@ struct ProviderRow: View {
             server = (ai.local?.server ?? LocalModel.ollama).absoluteString
         }
         .confirmationDialog(leavingTitle, isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, presenting: leaving) { provider in
-            Button(isLocal ? "Remove" : provider.plan == nil ? "Remove Key" : "Sign Out", role: .destructive) { ai.disconnect(provider) }
+            Button(isLocal ? "Remove" : provider.plan == nil ? "Remove Key" : provider == .chatGPT ? "Sign Out" : "Stop Using It", role: .destructive) { ai.disconnect(provider) }
         } message: { provider in
             Text(afterLeaving(provider))
         }
@@ -91,7 +91,7 @@ struct ProviderRow: View {
 
     private var leavingTitle: String {
         if isLocal { return "Remove \(ai.local?.name ?? "the model")?" }
-        return leaving?.plan.map { "Sign out of \($0.rawValue)?" } ?? "Remove your \(keyed.name) key?"
+        return leaving?.plan.map { $0 == .chatGPT ? "Sign out of ChatGPT?" : "Stop using your \($0.rawValue) plan?" } ?? "Remove your \(keyed.name) key?"
     }
 
     private func afterLeaving(_ provider: Connection.Provider) -> String {
@@ -103,6 +103,7 @@ struct ProviderRow: View {
 
     private var about: String {
         guard let shown else { return isLocal ? "Ollama, LM Studio or llama.cpp" : planned == nil ? "Not connected" : "Your plan or an API key" }
+        if shown == .claudePlan { return "\(shown.name), through Claude Code" }
         if shown.plan != nil { return [shown.name, ai.planAccount].compactMap(\.self).joined(separator: ", ") }
         guard isLocal else { return "Key saved on this Mac" }
         guard let local = ai.local else { return "" }
@@ -138,7 +139,7 @@ struct ProviderRow: View {
             Button("Add an API key…") { ai.edit(keyed) }
         }
         Divider()
-        if let planned, connected.contains(planned) { Button("Sign out…") { leaving = planned } }
+        if let planned, connected.contains(planned) { Button(planned == .chatGPT ? "Sign out…" : "Stop using the plan…") { leaving = planned } }
         if connected.contains(keyed) { Button(isLocal ? "Remove…" : "Remove key…") { leaving = keyed } }
     }
 
@@ -169,10 +170,28 @@ struct ProviderRow: View {
 
     private func planField(_ plan: Plan) -> some View {
         LabeledContent {
-            Button("Continue with ChatGPT") { ai.signIn() }.buttonStyle(.borderedProminent).tint(.black).disabled(ai.isChecking)
+            switch (plan, ai.claudeCode) {
+            case (.chatGPT, _): Button("Continue with ChatGPT") { ai.signIn() }.buttonStyle(.borderedProminent).tint(.black).disabled(ai.isChecking)
+            case (.claude, .usesPlan): Button("Use this plan") { ai.useClaudePlan() }.buttonStyle(.borderedProminent).disabled(ai.isChecking)
+            case (.claude, .signedOut): Button("Open Terminal") { NSWorkspace.shared.open(URL(filePath: "/System/Applications/Utilities/Terminal.app")) }
+            case (.claude, .missing): Link("How to install", destination: URL(string: "https://code.claude.com/docs/en/setup#install-claude-code")!)
+            case (.claude, .usesKey): EmptyView()
+            }
         } label: {
             Text("Your \(plan.rawValue) plan")
-            Text("No key needed")
+            Text(aboutPlan(plan)).fixedSize(horizontal: false, vertical: true)
+        }
+        .task { await ai.findClaudeCode() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await ai.findClaudeCode() } }
+    }
+
+    private func aboutPlan(_ plan: Plan) -> String {
+        guard plan == .claude else { return "No key needed" }
+        return switch ai.claudeCode {
+        case .usesPlan: "Through Claude Code, signed in on this Mac"
+        case .signedOut: "Sign in to Claude Code first: run claude in Terminal, then come back"
+        case .usesKey: "Claude Code uses an API key on this Mac, so this would be billed. Sign in to it with your plan first"
+        case .missing: "To use it, install Claude Code for Mac"
         }
     }
 

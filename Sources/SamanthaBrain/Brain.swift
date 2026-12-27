@@ -89,7 +89,7 @@ public enum BrainEvent: Equatable, Sendable {
 }
 
 public enum Plan: String, Codable, Sendable {
-    case chatGPT = "ChatGPT"
+    case claude = "Claude", chatGPT = "ChatGPT"
 }
 
 public enum BrainError: Error, Equatable, Sendable {

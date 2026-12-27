@@ -6,7 +6,8 @@ struct ClaudeBrain: Brain {
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
     private static let fallbackBeta = "server-side-fallback-2026-07-01"
-    let pictureEdge = 1_920
+    static let longestEdge = 1_920
+    let pictureEdge = longestEdge
 
     private let level: String?
     private let events: EventStream
@@ -24,91 +25,46 @@ struct ClaudeBrain: Brain {
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream(isAside: input.isAside) { continuation in
-            var usage = Usage(), reply = Tools.Reply(usesTools: input.tools != nil), calls: [Int: Tools.Call] = [:]
+            var reply = Reply(usesTools: input.tools != nil)
             defer { continuation.yield(reply.pause()) }
-            try await events.run(request(body(input)), failure: Self.failure) { event in
-                let index = event["index"] as? Int ?? 0
-                switch event["type"] as? String {
-                case "message_start":
-                    let start = (event["message"] as? [String: Any])?["usage"] as? [String: Any] ?? [:]
-                    usage.cachedInput = start["cache_read_input_tokens"] as? Int ?? 0
-                    usage.input = (start["input_tokens"] as? Int ?? 0) + usage.cachedInput
-                        + (start["cache_creation_input_tokens"] as? Int ?? 0)
-                case "content_block_start":
-                    let block = event["content_block"] as? [String: Any] ?? [:]
-                    switch block["type"] as? String {
-                    case "thinking": continuation.yield(.thinking)
-                    case "tool_use": calls[index] = Tools.Call(name: block["name"] as? String ?? "")
-                    default: break
-                    }
-                case "content_block_delta":
-                    let delta = event["delta"] as? [String: Any] ?? [:]
-                    switch delta["type"] as? String {
-                    case "text_delta":
-                        guard let text = delta["text"] as? String, !text.isEmpty else { break }
-                        continuation.yield(reply.speak(text))
-                    case "input_json_delta":
-                        calls[index]?.arguments += delta["partial_json"] as? String ?? ""
-                    default: break
-                    }
-                case "content_block_stop":
-                    continuation.yield(calls.removeValue(forKey: index).map { reply.act($0) } ?? reply.pause())
-                case "message_delta":
-                    usage.output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int ?? usage.output
-                    switch (event["delta"] as? [String: Any])?["stop_reason"] as? String {
-                    case "refusal": continuation.yield(.usage(usage)); throw BrainError.declined
-                    case "max_tokens": continuation.yield(.usage(usage)); throw BrainError.cutOff
-                    default: break
-                    }
-                case "message_stop":
-                    continuation.yield(reply.pause())
-                    continuation.yield(.usage(usage))
-                    return true
-                case "error":
-                    throw Self.streamError(event["error"] as? [String: Any] ?? [:])
-                default: break
-                }
-                return false
-            }
+            try await events.run(request(body(input)), failure: Self.failure) { try reply.read($0, continuation) }
         }
     }
 
     func interrupt() async { await runner.cancel() }
 
-    func body(_ input: TurnInput) -> [String: Any] {
-        var messages: [[String: Any]] = []
-        for turn in Tools.turns(input) {
+    static func messages(_ input: TurnInput, prefix: String = "", checksSize: Bool = true) -> [[String: Any]] {
+        Tools.turns(input).map { turn in
             switch turn {
             case .assistant(let spoken, let uses):
                 let said: [[String: Any]] = spoken.isEmpty ? [] : [["type": "text", "text": spoken]]
-                messages.append(["role": "assistant", "content": said + uses.map { ["type": "tool_use", "id": $0.id, "name": $0.name, "input": $0.input] }])
+                return ["role": "assistant", "content": said + uses.map { ["type": "tool_use", "id": $0.id, "name": prefix + $0.name, "input": $0.input] }]
             case .user(let text, let answers, let screenshot):
                 var content: [[String: Any]] = answers.map { ["type": "tool_result", "tool_use_id": $0.id, "content": $0.result] }
                 content.append(["type": "text", "text": text])
                 if let screenshot {
-                    content.append([
-                        "type": "image",
-                        "transformations": ["oversized_image": "error"],
-                        "source": ["type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString()],
-                    ])
+                    let picture: [String: Any] = ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString()]]
+                    content.append(picture.merging(checksSize ? ["transformations": ["oversized_image": "error"]] : [:]) { $1 })
                 }
-                messages.append(["role": "user", "content": content])
+                return ["role": "user", "content": content]
             }
         }
+    }
 
-        let level = input.level(chosen: level, of: Self.levels), isMovedUp = self.level != nil && input.needsThinking
+    func body(_ input: TurnInput) -> [String: Any] {
+        let choice = Choice(input, chosen: level)
         var body: [String: Any] = [
-            "model": level == nil ? Self.haiku : isMovedUp ? Self.opus : Self.sonnet,
-            "max_tokens": level == nil ? TurnInput.longestReply : TurnInput.longestThinking,
-            "thinking": ["type": level == nil ? "disabled" : "adaptive"],
-            "output_config": ["effort": level ?? "low"],
+            "model": choice.model,
+            "max_tokens": choice.longest,
+            "thinking": ["type": choice.thinks ? "adaptive" : "disabled"],
+            "output_config": ["effort": choice.effort],
             "stream": true,
             "system": [["type": "text", "text": input.instructions, "cache_control": ["type": "ephemeral"]] as [String: Any]],
-            "messages": messages,
+            "messages": Self.messages(input),
         ]
         if let tools = input.tools { body["tools"] = Tools.anthropic(tools) }
         if input.mustAnswer { body["tool_choice"] = ["type": "none"] }
-        if level != nil { body["fallbacks"] = "default" }
+        if choice.thinks { body["fallbacks"] = "default" }
         return body
     }
 
@@ -136,6 +92,74 @@ struct ClaudeBrain: Brain {
         case "rate_limit_error": .limitReached(retryAfter: nil)
         case "overloaded_error", "api_error", "timeout_error": .unavailable
         default: .failed(status: 200, message: error["message"] as? String ?? "")
+        }
+    }
+}
+
+extension ClaudeBrain {
+    struct Choice: Equatable, Sendable {
+        let model: String, effort: String, thinks: Bool, longest: Int
+
+        init(_ input: TurnInput, chosen: String?) {
+            let level = input.level(chosen: chosen, of: levels), isMovedUp = chosen != nil && input.needsThinking
+            (model, effort, thinks) = (level == nil ? haiku : isMovedUp ? opus : sonnet, level ?? "low", level != nil)
+            longest = level == nil ? TurnInput.longestReply : TurnInput.longestThinking
+        }
+    }
+
+    struct Reply {
+        private let prefix: String
+        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:]
+
+        init(usesTools: Bool, prefix: String = "") { (reply, self.prefix) = (Tools.Reply(usesTools: usesTools), prefix) }
+
+        mutating func pause() -> [BrainEvent] { reply.pause() }
+
+        mutating func read(_ event: [String: Any], _ continuation: AsyncThrowingStream<BrainEvent, Error>.Continuation) throws -> Bool {
+            let index = event["index"] as? Int ?? 0
+            switch event["type"] as? String {
+            case "message_start":
+                let start = (event["message"] as? [String: Any])?["usage"] as? [String: Any] ?? [:]
+                usage.cachedInput = start["cache_read_input_tokens"] as? Int ?? 0
+                usage.input = (start["input_tokens"] as? Int ?? 0) + usage.cachedInput
+                    + (start["cache_creation_input_tokens"] as? Int ?? 0)
+            case "content_block_start":
+                let block = event["content_block"] as? [String: Any] ?? [:]
+                switch block["type"] as? String {
+                case "thinking": continuation.yield(.thinking)
+                case "tool_use":
+                    let name = block["name"] as? String ?? ""
+                    calls[index] = Tools.Call(name: name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : name)
+                default: break
+                }
+            case "content_block_delta":
+                let delta = event["delta"] as? [String: Any] ?? [:]
+                switch delta["type"] as? String {
+                case "text_delta":
+                    guard let text = delta["text"] as? String, !text.isEmpty else { break }
+                    continuation.yield(reply.speak(text))
+                case "input_json_delta":
+                    calls[index]?.arguments += delta["partial_json"] as? String ?? ""
+                default: break
+                }
+            case "content_block_stop":
+                continuation.yield(calls.removeValue(forKey: index).map { reply.act($0) } ?? reply.pause())
+            case "message_delta":
+                usage.output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int ?? usage.output
+                switch (event["delta"] as? [String: Any])?["stop_reason"] as? String {
+                case "refusal": continuation.yield(.usage(usage)); throw BrainError.declined
+                case "max_tokens": continuation.yield(.usage(usage)); throw BrainError.cutOff
+                default: break
+                }
+            case "message_stop":
+                continuation.yield(reply.pause())
+                continuation.yield(.usage(usage))
+                return true
+            case "error":
+                throw ClaudeBrain.streamError(event["error"] as? [String: Any] ?? [:])
+            default: break
+            }
+            return false
         }
     }
 }

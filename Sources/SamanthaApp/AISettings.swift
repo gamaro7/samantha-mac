@@ -13,6 +13,7 @@ final class AISettings {
     private(set) var problem: String?
     private(set) var isChecking = false
     private(set) var planAccount: String?
+    private(set) var claudeCode = ClaudeCode.State.missing
     var isNewToPlan = false
 
     @ObservationIgnored let brain: CurrentBrain
@@ -22,11 +23,11 @@ final class AISettings {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
 
-    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?, localModels: [String] = [], planAccount: String? = nil) {
+    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?, localModels: [String] = [], planAccount: String? = nil, claudeCode: ClaudeCode.State = .missing) {
         settings = UserDefaults()
         keys = SavedKeys(settings: settings, folder: .temporaryDirectory)
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
-        (self.localModels, self.planAccount) = (localModels, planAccount)
+        (self.localModels, self.planAccount, self.claudeCode) = (localModels, planAccount, claudeCode)
     }
 
     init(settings: UserDefaults = .standard, folder: URL) {
@@ -47,10 +48,13 @@ final class AISettings {
         planAccount = connected.contains(.chatGPT) ? keys.chatGPT.email : nil
     }
 
+    func findClaudeCode() async { claudeCode = await ClaudeCode.state() }
+
     private func has(_ provider: Connection.Provider) -> Bool {
         switch provider {
         case .local: local?.context != nil
         case .chatGPT: leaving == nil && keys.chatGPT.isConnected
+        case .claudePlan: settings.data(forKey: with(.claudePlan).keyAccount) != nil
         case .claude, .deepSeek, .openAI: keys.key(for: with(provider)) != nil
         }
     }
@@ -113,6 +117,21 @@ final class AISettings {
         }
     }
 
+    func useClaudePlan() {
+        edit(.claudePlan)
+        start { [self] in
+            await findClaudeCode()
+            guard claudeCode == .usesPlan else { return }
+            let plan = with(.claudePlan)
+            try await keys.brain(for: plan).check(tools: .mac)
+            try Task.checkCancellation()
+            settings.set(Data([1]), forKey: plan.keyAccount)
+            take(plan)
+        }
+    }
+
+    func connectAgain() { connection?.provider == .chatGPT ? signIn() : edit(connection?.provider ?? .claudePlan) }
+
     func leavePlans() async {
         leavePlan()
         await leaving?.value
@@ -173,7 +192,7 @@ final class AISettings {
             settings.removeObject(forKey: Self.localKey)
             local = nil
         case .chatGPT: leavePlan()
-        case .claude, .deepSeek, .openAI: keys.forget(with(provider))
+        case .claude, .claudePlan, .deepSeek, .openAI: keys.forget(with(provider))
         }
         connected.remove(provider)
         if connection?.provider == provider, let other = next(after: provider) {
@@ -198,7 +217,7 @@ final class AISettings {
             do {
                 try await what()
                 guard !Task.isCancelled else { return }
-                (draft, isChecking) = (nil, false)
+                (draft, isChecking) = (draft.flatMap { has($0.provider) ? nil : $0 }, false)
             } catch {
                 guard !Task.isCancelled else { return }
                 (problem, isChecking) = (Self.describe(error), false)
@@ -223,6 +242,7 @@ final class AISettings {
         case BrainError.noCredit: "The key is right, but the account has no credit."
         case BrainError.limitReached: "The key is right, but its limit is reached for now."
         case BrainError.planLimit(let plan): "The sign-in worked, but your \(plan.rawValue) plan’s limit is reached for now."
+        case BrainError.signedOut(let plan): "Sign in to \(plan.rawValue) again."
         case let problem as LocalTrial.Problem: problem.text
         case let problem as ChatGPTPlan.Problem: problem.text
         case BrainError.failed(let status, let message):
@@ -292,6 +312,7 @@ extension Connection.Provider {
     package var name: String {
         switch self {
         case .claude: "Claude"
+        case .claudePlan: "Claude plan"
         case .deepSeek: "DeepSeek"
         case .openAI: "OpenAI"
         case .chatGPT: "ChatGPT plan"
@@ -301,7 +322,7 @@ extension Connection.Provider {
 
     var company: String {
         switch self {
-        case .claude: "Anthropic"
+        case .claude, .claudePlan: "Anthropic"
         case .deepSeek: "DeepSeek"
         case .openAI, .chatGPT: "OpenAI"
         case .local: "the model on this Mac"
@@ -310,7 +331,7 @@ extension Connection.Provider {
 
     var keyPage: URL {
         switch self {
-        case .claude: URL(string: "https://platform.claude.com/settings/keys")!
+        case .claude, .claudePlan: URL(string: "https://platform.claude.com/settings/keys")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")!
         case .openAI, .chatGPT: URL(string: "https://platform.openai.com/api-keys")!
         case .local: URL(string: "https://ollama.com/download")!
@@ -320,6 +341,7 @@ extension Connection.Provider {
     var billingPage: URL? {
         switch self {
         case .claude: URL(string: "https://platform.claude.com/settings/billing")!
+        case .claudePlan: URL(string: "https://claude.ai/settings/usage")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/top_up")!
         case .openAI: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
         case .chatGPT: URL(string: "https://chatgpt.com/settings/usage")!

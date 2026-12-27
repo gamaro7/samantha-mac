@@ -16,7 +16,9 @@ public struct SavedKeys {
         settings.data(forKey: connection.keyAccount).flatMap { sealer.open($0, for: connection.keyAccount) }.flatMap { String(data: $0, encoding: .utf8) }
     }
 
-    public func brain(for connection: Connection) -> any Brain { connection.brain(key: key(for: connection), chatGPT: chatGPT) }
+    public func brain(for connection: Connection) -> any Brain {
+        connection.brain(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
+    }
 
     public func save(_ key: String, for connection: Connection) throws {
         settings.set(try sealer.seal(Data(key.utf8), for: connection.keyAccount), forKey: connection.keyAccount)

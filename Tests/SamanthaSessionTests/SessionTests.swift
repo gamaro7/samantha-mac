@@ -1639,7 +1639,8 @@ private struct Stage {
         let cases: [(BrainError, String, Session.Notice.Remedy)] = [
             (.offline, "No internet", .dismiss), (.notConnected, "No AI is connected", .connect), (.keyRejected, "didn’t accept", .changeKey),
             (.limitReached(retryAfter: 600), "10 min", .aiSettings), (.noCredit, "no credit", .addCredit),
-            (.planLimit(.chatGPT), "Your ChatGPT plan’s limit is reached", .manageUsage), (.signedOut(.chatGPT), "sign in again", .signIn), (.unavailable, "isn’t answering", .dismiss),
+            (.planLimit(.chatGPT), "Your ChatGPT plan’s limit is reached", .manageUsage), (.signedOut(.chatGPT), "sign in again", .signIn),
+            (.planLimit(.claude), "Your Claude plan’s limit is reached", .manageUsage), (.signedOut(.claude), "Claude needs you to sign in again", .signIn), (.unavailable, "isn’t answering", .dismiss),
         ]
         for (error, words, remedy) in cases {
             let stage = Stage(error: error)

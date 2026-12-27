@@ -1,0 +1,169 @@
+import Foundation
+import SamanthaTesting
+import Testing
+@testable import SamanthaBrain
+@testable import SamanthaCore
+
+private final class SoftClaude: Sendable {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-claude-\(UUID().uuidString)", directoryHint: .isDirectory)
+    var program: URL { folder.appending(path: "claude") }
+
+    private static let script = #"""
+        #!/bin/bash
+        cd "$(dirname "$0")"
+        if [ "$1" = auth ]; then cat status; exit; fi
+        echo "$*" >> arguments
+        env > environment
+        while IFS= read -r line; do
+          printf '%s\n' "$line" >> heard
+          case "$line" in
+            *'"subtype":"initialize"'*) echo '{"type":"control_request","request_id":"r1","request":{"subtype":"mcp_message","server_name":"mac","message":{"jsonrpc":"2.0","id":7,"method":"tools/list"}}}' ;;
+            *'"shouldQuery":false'*) echo '{"type":"result","is_error":false,"num_turns":0}' ;;
+            *'"type":"user"'*) cat answer; [ -f ends ] && exit ;;
+          esac
+        done
+        """#
+
+    init(_ answer: [String] = [], status: String = "{}", ends: Bool = false) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Self.script.write(to: folder.appending(path: "claude"), atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: "claude").path)
+        try (answer.joined(separator: "\n") + "\n").write(to: folder.appending(path: "answer"), atomically: true, encoding: .utf8)
+        try status.write(to: folder.appending(path: "status"), atomically: true, encoding: .utf8)
+        if ends { try "".write(to: folder.appending(path: "ends"), atomically: true, encoding: .utf8) }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: folder) }
+
+    func text(_ name: String) -> String { (try? String(contentsOf: folder.appending(path: name), encoding: .utf8)) ?? "" }
+    var starts: Int { text("arguments").split(separator: "\n").count }
+    var heard: [[String: Any]] { text("heard").split(separator: "\n").compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } }
+
+    func started(_ count: Int) async throws {
+        for _ in 0..<500 where starts < count { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(starts == count)
+    }
+}
+
+private func streamed(_ event: String) -> String { #"{"type":"stream_event","event":\#(event)}"# }
+private let start = streamed(#"{"type":"message_start","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":900}}}"#)
+private let words = streamed(#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"On it."}}"#)
+private let press = [
+    streamed(#"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"mcp__mac__press","input":{}}}"#),
+    streamed(#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"control\":3}"}}"#), streamed(#"{"type":"content_block_stop","index":1}"#),
+]
+private let end = [streamed(#"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}"#), streamed(#"{"type":"message_stop"}"#)]
+private let plain = [start, words] + end
+
+@Suite(.timeLimit(.minutes(2))) struct ClaudeCodeTests {
+    @Test func aTurnGoesThroughClaudeCodeAndHerToolsComeBackAsActions() async throws {
+        let claude = try SoftClaude([#"{"type":"system","subtype":"init","apiKeySource":"none"}"#, start, words] + press + end)
+        let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)
+        #expect(result.error == nil)
+        #expect(result.events == [.text("say \"On it."), .text("\"\n"), .text("press #3\n"), .usage(Usage(input: 905, cachedInput: 900, output: 7))])
+
+        let first = try #require(claude.heard.first?["request"] as? [String: Any])
+        #expect(first["systemPrompt"] as? String == "fixed" && !claude.text("arguments").contains("fixed"), "Other programs can read a program's arguments")
+        let offered = claude.heard.compactMap { ($0["response"] as? [String: Any])?["response"] as? [String: Any] }.compactMap { $0["mcp_response"] as? [String: Any] }
+        let tools = (offered.first?["result"] as? [String: Any])?["tools"] as? [[String: Any]]
+        #expect(offered.first?["id"] as? Int == 7 && tools?.map { $0["name"] as? String } == Tools.anthropic(.mac).map { $0["name"] as? String })
+
+        let said = claude.heard.filter { $0["message"] != nil }
+        #expect(said.map { $0["type"] as? String } == ["user", "assistant", "user"] && said.map { $0["shouldQuery"] as? Bool } == [false, nil, nil])
+        let calls = (said[1]["message"] as? [String: Any])?["content"] as? [[String: Any]], now = (said[2]["message"] as? [String: Any])?["content"] as? [[String: Any]]
+        #expect(calls?.map { $0["name"] as? String } == [nil, "mcp__mac__press"] && now?.map { $0["type"] as? String } == ["tool_result", "text", "image"])
+        #expect(now?.last?["transformations"] == nil)
+    }
+
+    @Test func claudeCodeCanDoNothingOnItsOwn() async throws {
+        let claude = try SoftClaude(plain)
+        _ = await collect(ClaudeCodeBrain(program: claude.program))
+        for rule in ["--tools  --strict-mcp-config --safe-mode --no-session-persistence --permission-mode dontAsk --max-turns 1", "--model \(ClaudeBrain.haiku) --effort low"] {
+            #expect(claude.text("arguments").contains(rule))
+        }
+        for line in ["CLAUDE_CODE_DISABLE_THINKING=1", "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_MAX_OUTPUT_TOKENS=2048"] { #expect(claude.text("environment").contains(line)) }
+        let thinking = try SoftClaude(plain)
+        _ = await collect(ClaudeCodeBrain(level: "high", program: thinking.program))
+        #expect(thinking.text("arguments").contains("--model \(ClaudeBrain.sonnet) --effort high") && !thinking.text("environment").contains("DISABLE_THINKING"))
+    }
+
+    @Test func aPaidKeyIsNeverUsedInPlaceOfThePlan() async throws {
+        let claude = try SoftClaude([#"{"type":"system","subtype":"init","apiKeySource":"ANTHROPIC_API_KEY"}"#] + plain)
+        let result = await collect(ClaudeCodeBrain(program: claude.program))
+        #expect(result.error == .signedOut(.claude) && result.events.isEmpty)
+    }
+
+    @Test func oneIsReadyBeforeItIsNeeded() async throws {
+        let claude = try SoftClaude(plain), brain = ClaudeCodeBrain(program: claude.program)
+        try await brain.prepare(instructions: "fixed", tools: .mac)
+        try await brain.prepare(instructions: "fixed", tools: .mac)
+        try await claude.started(1)
+        #expect(await collect(brain, TurnInput(instructions: "fixed", text: "go", tools: .mac)).error == nil)
+        try await claude.started(2)
+        var aside = TurnInput(instructions: "other", text: "go")
+        aside.isAside = true
+        #expect(await collect(brain, aside).error == nil)
+        try await claude.started(3)
+    }
+
+    @Test func oneThatWaitsTooLongLeaves() async throws {
+        let claude = try SoftClaude(plain), brain = ClaudeCodeBrain(program: claude.program, patience: .milliseconds(200))
+        try await brain.prepare(instructions: "fixed", tools: .mac)
+        try await claude.started(1)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(await collect(brain, TurnInput(instructions: "fixed", text: "go", tools: .mac)).error == nil)
+        #expect(claude.starts >= 2)
+    }
+
+    @Test func aRunThatEndsOrIsStoppedDoesNotHang() async throws {
+        let ending = try SoftClaude([start, words], ends: true)
+        #expect(await collect(ClaudeCodeBrain(program: ending.program)).error == .interrupted)
+        let silent = try SoftClaude(), brain = ClaudeCodeBrain(program: silent.program)
+        let asking = Task { await collect(brain) }
+        try await silent.started(1)
+        await brain.interrupt()
+        _ = await asking.value
+    }
+
+    @Test func failuresAreNamed() async throws {
+        let signedOut = try SoftClaude([#"{"type":"result","is_error":true,"num_turns":1,"subtype":"success","api_error_status":null,"api_error":"no_credential","result":"Not logged in"}"#])
+        #expect(await collect(ClaudeCodeBrain(program: signedOut.program)).error == .signedOut(.claude))
+        for (status, kind, message, error) in [
+            (401, nil, "", .signedOut(.claude)), (429, nil, "You’ve hit your limit", .planLimit(.claude)), (429, nil, "limiting requests (not your usage limit)", .unavailable),
+            (529, nil, "Overloaded", .unavailable), (400, nil, "Bad", .failed(status: 400, message: "Bad")), (nil, "connection_failed", "", .offline), (nil, nil, "", .unavailable),
+        ] as [(Int?, String?, String, BrainError)] {
+            var result: [String: Any] = ["result": message]
+            (result["api_error_status"], result["api_error"]) = (status, kind)
+            #expect(ClaudeCodeBrain.failure(result) == error, "\(String(describing: status)) \(message)")
+        }
+    }
+
+    @Test func claudeCodeThatIsGoneAsksToSignInAgain() async throws {
+        let claude = try SoftClaude(plain), brain = ClaudeCodeBrain(program: claude.program)
+        #expect(await collect(brain).error == nil)
+        try FileManager.default.removeItem(at: claude.program)
+        #expect(await collect(brain, TurnInput(instructions: "other", text: "go")).error == .signedOut(.claude))
+    }
+
+    @Test func onlyASignInWithAPlanCounts() async throws {
+        for (status, state) in [
+            (#"{"loggedIn":true,"authMethod":"claude.ai"}"#, .usesPlan), (#"{"loggedIn":true,"authMethod":"api_key"}"#, .usesKey),
+            (#"{"loggedIn":true,"authMethod":"oauth_token"}"#, .usesKey), (#"{"loggedIn":false,"authMethod":"none"}"#, .signedOut), ("broken", .signedOut),
+        ] as [(String, ClaudeCode.State)] {
+            let claude = try SoftClaude(status: status)
+            #expect(await ClaudeCode.state(of: claude.program) == state, "\(status)")
+        }
+        #expect(await ClaudeCode.state(of: nil) == .missing)
+    }
+
+    @Test func claudeCodeIsFoundWhereItsInstallersPutIt() throws {
+        for place in [".local/bin", ".claude/local", ".nvm/versions/node/v24.1.0/bin"] {
+            let claude = try SoftClaude(), bin = claude.folder.appending(path: place)
+            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: claude.program, to: bin.appending(path: "claude"))
+            let found = try #require(ClaudeCode.find(in: claude.folder))
+            #expect(found.path == bin.appending(path: "claude").path || !found.path.hasPrefix(claude.folder.path), "\(place)")
+        }
+    }
+}
