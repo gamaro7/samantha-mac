@@ -58,11 +58,11 @@ Keep Samantha on a Mac that stays on, like a Mac mini. Talk to her in the room, 
 With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. Or add your own key for Claude, DeepSeek or OpenAI.
 
 <p align="center">
-  <img src="docs/images/own-ai-at-home.webp" width="100%" alt="Your devices, a phone, a tablet and another computer, reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
+  <img src="docs/images/own-ai-at-home.webp" width="100%" alt="With your passkey, a phone, a tablet and another computer reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
 </p>
 
 1. Connect a [model on your Mac](#ai).
-2. Turn on [Remote](#remote) and pair your devices.
+2. Turn on [Remote](#remote) and add a passkey.
 3. In Settings, **General**, turn on **Open at login** and leave **Keep this Mac awake** on. After a restart, log in at the Mac first.
 
 ## How she sees your Mac
@@ -90,7 +90,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Stays on your Mac**
 
-- Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or a device is connected.
+- Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or Remote is connected.
 - What is in password fields, password managers and apps you exclude.
 - Your API keys, sealed by this Mac's security chip. Each goes only to its own AI.
 - Your history, notes, what she learned and settings, apart from the parts below.
@@ -101,7 +101,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - What she hears while awake, as text, also when you talk to someone else, since your AI judges who it was for.
 - The date and time, when she last spoke to you after hours apart, the app and window in front, and the instant commands she just carried out.
 - The character in use, with the name it calls you.
-- Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. The apps she never looks at, and the names of your microphone and speaker, only when she looks at those panes herself.
+- Her settings, whether she is Face to Face, and whether you are at the Mac or connected through Remote, like from “Safari on iPhone”. The apps she never looks at, and the names of your microphone and speaker, only when she looks at those panes herself.
 - During a task, or when you ask about the screen: a picture of it, the names of the app's other windows and tabs, the control with the cursor, and the controls and texts she looks up.
 - The items of a list she opens, and of a menu when the name she chose isn't in it.
 - The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
@@ -109,15 +109,15 @@ She hears, speaks and thinks on your Mac, with your own model.
 - The part of your history she looked up, when you ask about earlier.
 - With **Remember past conversations** on, each conversation when it ends, to write its note.
 
-**Goes to your device, with Remote on**
+**Goes to your browser, with Remote on**
 
-- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys and the Mac's password. They go encrypted, straight to the device.
+- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys and the Mac's password. They go encrypted, straight to that browser.
 
 **Other connections**
 
 - GitHub, once a day to check for updates, and when you update her.
 - Hugging Face, for the speech models, and for each extra voice when first used.
-- With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your device to your Mac. They see your internet address and sealed messages they can't read. When a device connects, Google and Cloudflare tell each side its own address. The device opens the page from GitHub, and asks it for the newest version.
+- With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your browser to your Mac. They see your internet address and sealed messages they can't read. When you connect, Google and Cloudflare tell each side its own address. The browser opens the page from GitHub, and asks it for the newest version.
 - Nothing else. There is no telemetry.
 
 </details>
@@ -126,7 +126,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 - **Any app.** She reads the screen, clicks, types and moves between apps.
 - **AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
-- **Remote.** Your Mac's screen, live, in another device's browser.
+- **Remote.** Your Mac's screen, live, in a browser wherever you are.
 - **Face to Face.** Leave your Mac alone and she fills the screen, still listening and working.
 - **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Characters.** Samantha, Jarvis and Alfred, or your own.
@@ -179,7 +179,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
 3. **Ears and voice.** About 920 MB, once. The first start takes a few minutes.
 4. **Your AI.** A model on your Mac, an API key, or skip: instant commands work without it.
-5. **Your device.** Optional, on macOS 26 or later. See [Remote](#remote).
+5. **Remote.** Optional, on macOS 26 or later. Add a passkey to use her from a browser. See [Remote](#remote).
 6. **How to talk to her.** A short guide, kept under **Help**.
 
 ## Any app
@@ -229,20 +229,20 @@ Your Mac in the browser of your phone, tablet or another computer, with nothing 
 - **The screen, live.** A new picture whenever something changes, up to once a second.
 - **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
 - **Your yes, from there.** Each question comes with a picture of the screen. Deleting, paying and updating her need Face ID or the screen lock.
-- **Unlock your Mac** from the device. The password never leaves the Mac, and the Mac alone can't open it.
+- **Unlock your Mac** from there. The password never leaves the Mac, and the Mac alone can't open it.
 - **Cover.** Every screen of the Mac is hidden, also after your visit, and a touch there locks it.
-- **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in. [Privacy](#privacy) names the public services that introduce them.
+- **Straight to your Mac.** The link is direct and encrypted, and only browsers with your passkey get in. [Privacy](#privacy) names the public services that introduce them.
 
-### Pair a device
+### Add a passkey
 
 Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the Mac's password. Click **Allow** when macOS asks about local networks or incoming connections.
 
-1. Scan the code with the device, or click **Copy link** and open it there. It works once, for 2 minutes. If the page is already open, click **Pair this device** and paste the link.
-2. The device makes a passkey and shows a 4-digit number. Click **Pair** at the Mac only if the numbers match.
-3. Type the Mac's password at the Mac, so that this device can unlock it.
-4. From then on, open the page, **Connect device** on the website, and sign in with Face ID or the screen lock. It signs out when another device signs in, or after 10 minutes without use. A task in progress keeps you signed in.
+1. Scan the code, or click **Copy link** and open it where you want the passkey. It works once, for 2 minutes. If the page is already open, click **Add a passkey** and paste the link.
+2. The page makes a passkey and shows a 4-digit number. Click **Add** at the Mac only if the numbers match.
+3. Type the Mac's password at the Mac, so that your passkey can unlock it.
+4. From then on, open the page, **Connect to your Mac** on the website, and sign in with Face ID or the screen lock. It signs out when another browser signs in, or after 10 minutes without use. A task in progress keeps you signed in.
 
-**You need** macOS 26 or later on the Mac, awake and with its lid open: leave **Keep this Mac awake** on. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later.
+**You need** macOS 26 or later on the Mac, awake and with its lid open: leave **Keep this Mac awake** on. To connect, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later.
 
 ### Use it
 
@@ -250,23 +250,24 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 - **Stop** ends what she is doing or saying.
 - **Screen** shows the Mac's screen, with a ring on what she presses. With it off, you still get a picture with each question. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
 - **Settings** has the same panes as at the Mac, apart from Help, and changes them at once.
-- **Cover** hides the Mac from the device's first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. It stays up after your visit, and only a touch at the Mac ends it, which stops her and locks the Mac. With **Cover** off in Settings, **Remote**, the screens stay visible, and the Mac locks when your visit ends.
+- **Cover** hides the Mac from your first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. It stays up after your visit, and only a touch at the Mac ends it, which stops her and locks the Mac. With **Cover** off in Settings, **Remote**, the screens stay visible, and the Mac locks when your visit ends.
 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
-- **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, and making, importing, exporting, resetting or deleting a character.
-- **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once no device is connected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
+- **Only at the Mac:** permissions, adding a passkey, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, and making, importing, exporting, resetting or deleting a character.
+- **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once Remote is disconnected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. After a restart, log in at the Mac first.
-- **How the password is kept.** Locked twice: by the Mac's security chip, and by a key from your device's passkey. It opens only with your device's answer, after Face ID or the screen lock, and each answer works once. Forgetting a device deletes its copy, and turning Remote off deletes them all.
-- **On a strict Wi-Fi,** the Mac opens a port for your device alone, on the same network only. It takes a key made for that one connection, and closes once your device is connected, or after 20 seconds. Some networks block that too: use mobile data there.
+- **How the password is kept.** Locked twice: by the Mac's security chip, and by a key from your passkey. It opens only with your passkey's answer, after Face ID or the screen lock, and each answer works once. Forgetting a passkey deletes its copy, and turning Remote off deletes them all.
+- **On a strict Wi-Fi,** the Mac opens a port for your browser alone, on the same network only. It takes a key made for that one connection, and closes once you're connected, or after 20 seconds. Some networks block that too: use mobile data there.
 - **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. After that, you sign in again.
-- **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no. With **Cover** off, the Mac locks a minute after the task. When you sign in again, the page shows what she said.
+- **A task goes on without you,** for example with your screen off. A question nobody answers counts as no. With **Cover** off, the Mac locks a minute after the task. When you sign in again, the page shows what she said.
 - **Not ready.** While she loads, when a permission is off or when Samantha is closed, the page says so and takes no request. If her voice can't start again, she answers in writing.
-- **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
+- **A passkey can sync.** With iCloud Keychain, your iPhone, iPad and other Macs all get it. They connect and unlock without adding another, each after Face ID or its own screen lock. Settings, **Remote** says which passkeys sync, and lists the browsers that used each one, by the names they give.
+- **Nothing kept on the page.** The key to reach this Mac comes from your passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
 - **The newest version.** The page works only with the newest Samantha. If the Mac has an older one, tap **Update**, confirm with Face ID or the screen lock, and sign in again once she's back. A covered Mac locks first.
 - **Letting her look at an app again** asks for Face ID or the screen lock.
-- **Forget** a device, or turn Remote off, in Settings, **Remote**, at the Mac or on the device.
+- **Forget** a passkey, and no browser can connect with it any more, or turn Remote off, in Settings, **Remote**, at the Mac or on the page.
 
 </details>
 
@@ -307,7 +308,7 @@ What needs a click, you answer at the Mac. Choose when she comes up, or turn it 
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
 | Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
 | Cover this Mac | “Cover the screen”. Every screen is hidden, also without [Remote](#remote), until someone touches the Mac, which locks it. When you only say that you're leaving, or it isn't clear that you mean this Mac, she asks first |
-| Lock this Mac | “Lock the Mac”, at once, also from a device. When it isn't clear that you mean this Mac, she asks first |
+| Lock this Mac | “Lock the Mac”, at once, also through Remote. When it isn't clear that you mean this Mac, she asks first |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 | Change a setting | “Turn off your chimes”, “Ask me before every action” |
 
@@ -354,7 +355,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **macOS's own questions** are yours alone. She never answers a permission or password window, and tells you it's there.
 - **Web pages, emails and apps** can never approve a risky step. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, only opened or moved. Password fields are never read or filled.
-- **The Mac's password,** kept only for [Remote](#remote), opens only when your paired device confirms it's you. The Mac alone can't open it, and neither can an app that reads the file.
+- **The Mac's password,** kept only for [Remote](#remote), opens only with your passkey, after Face ID or the screen lock. The Mac alone can't open it, and neither can an app that reads the file.
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when you ask for it.
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
 - **Answer in your own words,** like “Off it goes” or “I'll ring her instead”. Your AI gets only those words and the kind of step, never the card or the screen. A name or number you say must be the one the step is for.
@@ -374,7 +375,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **Quotes** are only the message, never an order, an app or a place.
 - **Money.** When your request mentions it, sending needs a click, as paying does.
 - **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. For any other page inside a site, she looks for another way first, then asks, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
-- **From another device,** a step that would need a click at the Mac, and any command, needs Face ID or the device's screen lock.
+- **Through Remote,** a step that would need a click at the Mac, and any command, needs Face ID or the screen lock.
 
 </details>
 
@@ -473,7 +474,7 @@ Your own words work too, such as “slow down” or “halfway”. Moving the mo
   </picture>
 </p>
 
-Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out, and card numbers are hidden. **Delete my data** there removes everything she keeps, with your keys, paired devices, the Mac's password and the speech models, then quits.
+Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out, and card numbers are hidden. **Delete my data** there removes everything she keeps, with your keys, your passkeys, the Mac's password and the speech models, then quits.
 
 ## Menu bar
 
@@ -495,7 +496,7 @@ When you're needed, a small pill drops out of the icon:
 | A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu the words and the button |
 | Every question, with its buttons and the whole message it would send | Until you answer, or your time is over |
 | The box you type in | Until you send, press Esc or click away |
-| A paired device connects | 8 seconds, or while your mouse rests on it. The icon shows a small phone meanwhile, and the menu has **Disconnect** |
+| You connect through Remote | 8 seconds, or while your mouse rests on it. The icon shows a small phone meanwhile, and the menu has **Disconnect** |
 
 ### Pill
 
@@ -553,11 +554,11 @@ The first choice listed is the one she starts with.
 | | **Return to your app** | On or off. Goes back to where you were once she has done what you asked in another app, unless you asked to see it |
 | | **Terminal commands** | Off or on. She shows each command and always asks first |
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
-| **Remote** | **Remote** | Off or on. Lets a paired device reach her, as in [Remote](#remote) |
-| | **Devices** | Each paired device, when it was last used, and **Forget**. **Pair a device…** adds one |
-| | **Cover** | On or off. Hides every screen from a device's first request until a touch at the Mac, which locks it. When off, the screens stay visible, and the Mac locks at a touch or when the visit ends |
+| **Remote** | **Remote** | Off or on. Lets any browser with your passkey reach her, as in [Remote](#remote) |
+| | **Passkeys** | Each passkey, the browsers that used it and when, and whether it syncs. **Forget…** removes one, **Add a passkey…** adds one |
+| | **Cover** | On or off. Hides every screen from your first request until a touch at the Mac, which locks it. When off, the screens stay visible, and the Mac locks at a touch or when the visit ends |
 | | **Cover shows** | Her animation or Black |
-| | **Mac's password** | Lets your paired devices unlock this Mac. Opens only when one confirms it's you. **Change…** saves a new one |
+| | **Mac's password** | Lets your passkeys unlock this Mac. Opens only after Face ID or the screen lock. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | | **What she knows** | What she learned and you taught her. **+** adds, **−** removes the chosen line, a double-click edits it, and **Reset…** clears the list |
 | | **Didn't work lately** | What failed in the last 7 days. **+** teaches her the chosen line. **−** and **Reset…** take lines off the list, not out of your history |
@@ -575,10 +576,10 @@ The first choice listed is the one she starts with.
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
-| She doesn't hear you | Her microphone is off while the Mac is covered or a device is connected. A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose another microphone in Settings, **Voice** |
+| She doesn't hear you | Her microphone is off while the Mac is covered or Remote is connected. A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose another microphone in Settings, **Voice** |
 | She can't find your microphone or speaker | The one chosen in Settings, **Voice** isn't connected. Connect it, or click **Use the Mac's**, which lasts until it's back |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. Screen Recording may need her reopened |
-| Your device can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. On a strict network, join the Mac's Wi-Fi or use mobile data |
+| You can't reach the Mac through Remote | Check that the Mac is awake, Samantha is open and Remote is on. On a strict network, join the Mac's Wi-Fi or use mobile data |
 | Only on the same network it can't | Turn on **Samantha** in System Settings, **Privacy & Security**, **Local Network**. Settings, **Remote** says when macOS blocks it. With the firewall on, also allow her in **Network**, **Firewall**, **Options…** |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |

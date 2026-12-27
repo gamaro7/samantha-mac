@@ -15,7 +15,7 @@ public struct SafetyGate: Sendable {
         if c.isMacPrompt, action.touchesTheAppInFront { return .refuse(Self.yoursToAnswer) }
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
-        if c.origin == .ai, c.isOwn, isPairing(action, c) { return .refuse("only you can copy the link or confirm the number that pairs a device") }
+        if c.origin == .ai, c.isOwn, isPairing(action, c) { return .refuse("only you can copy the link or confirm the number that adds a passkey") }
         let decision = judge(action, c)
         if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, !(risk == .send && c.sentBefore), !c.isOwn || isWanted(action, c), isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && !isWanted(action, c), c.origin == .ai, action.changes else { return decision }
@@ -48,12 +48,12 @@ public struct SafetyGate: Sendable {
     private func isOnlyAtTheMac(_ action: Action, _ c: ActionContext) -> Bool {
         let control = acted(action, c)
         if c.window == SettingsPane.permissions.rawValue { return action.changes && control.map { Self.isMoving(action, $0) } != true }
-        if Self.pairing.contains(c.window) { return control.flatMap { Words.normalized($0.label).first }.map(["pair", "copy", "change"].contains) == true }
+        if Self.pairing.contains(c.window) { return control.flatMap { Words.normalized($0.label).first }.map(["add", "copy", "change"].contains) == true }
         return false
     }
 
     private func isPairing(_ action: Action, _ c: ActionContext) -> Bool {
-        Self.pairing.contains(c.window) && acted(action, c).map { [["pair"], ["copy", "link"]].contains(Words.normalized($0.label)) } == true
+        Self.pairing.contains(c.window) && acted(action, c).map { [["add"], ["copy", "link"]].contains(Words.normalized($0.label)) } == true
     }
 
     private static let pairing: Set<String> = [SettingsPane.remote.rawValue, Samantha.setupWindow]
@@ -163,7 +163,7 @@ public struct SafetyGate: Sendable {
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
     private static let locksInstead = Decision.refuse("the user asked for the lock, not the cover, so call lock")
-    private static let onlyThePhoneUnlocks = Decision.refuse("only your paired device unlocks this Mac, after Face ID, while it is locked")
+    private static let onlyThePhoneUnlocks = Decision.refuse("only your passkey unlocks this Mac, after Face ID, while it is locked")
     private static let nothingTakesReturn = Decision.refuse("the page itself has the focus, not one of its fields or buttons: click the one you mean first")
     private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
 

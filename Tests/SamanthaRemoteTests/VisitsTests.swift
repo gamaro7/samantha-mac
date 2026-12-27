@@ -83,7 +83,7 @@ private let numbers = Atomic<Int>(0)
 
         _ = visits.invite()
         _ = visits.opened("2", room: Visits.invitationRoom)
-        #expect(visits.heard("2", text(PhoneMessage(.pair))) == [.send("2", .init(.problem, text: "This pairing code didn’t work. Make a new one at the Mac.")), .close("2")])
+        #expect(visits.heard("2", text(PhoneMessage(.pair))) == [.send("2", .init(.problem, text: "This code didn’t work. Make a new one at the Mac.")), .close("2")])
         _ = visits.closed("2")
         _ = visits.invite()
         _ = visits.opened("3", room: Visits.invitationRoom)
@@ -101,7 +101,8 @@ private let numbers = Atomic<Int>(0)
         _ = visits.opened("3", room: device.id.uuidString)
         let effects = visits.heard("3", signed(.open, phone.sign(SoftPasskey.opening(at: .now)), by: phone, name: "Chrome <b>on</b> Mac"))
         #expect(visits.signIn.devices.map(\.name) == ["Chrome b on b Mac"] && effects.last == .save)
-        #expect(visits.phones.devices?.map(\.name) == ["Chrome b on b Mac"])
+        let shown = try #require(visits.phones.devices?.first)
+        #expect(shown.name == "Chrome b on b Mac" && shown.earlier?.map(\.name) == ["Safari on iPhone"] && shown.reach == "Doesn’t sync" && shown.ifForgotten == visits.signIn.devices[0].ifForgotten)
     }
 
     @Test func untilSheIsReadyOnlySettingsChangeAndTheMacIsNotCovered() throws {
@@ -132,7 +133,7 @@ private let numbers = Atomic<Int>(0)
         _ = visits.heard("1", text(message))
         let effects = visits.pair(sealer: Sealer(file: folder.appending(path: "none/Seal"), chip: .missing))
         guard case .failed(let why) = effects.first else { Issue.record("No failure"); return }
-        #expect(why.hasPrefix("The device couldn’t be paired: ") && why.count > 35, "\(why)")
+        #expect(why.hasPrefix("The passkey couldn’t be added: ") && why.count > 35, "\(why)")
         #expect(Array(effects.dropFirst()) == [.send("1", .init(.declined)), .close("1"), .rooms] && visits.signIn.devices.isEmpty)
         #expect(visits.pair(sealer: sealer).isEmpty)
     }
@@ -211,7 +212,7 @@ private let numbers = Atomic<Int>(0)
         let start = Date.now
         _ = opened(&visits, device, &phone, as: "7", now: start)
         let taken = opened(&visits, second, &other, as: "8", now: start)
-        #expect(taken.contains(.send("7", .init(.signedOut, text: "Another device signed in."))) && taken.contains(.close("7")) && taken.contains(.left(device.id)))
+        #expect(taken.contains(.send("7", .init(.signedOut, text: "Another browser signed in."))) && taken.contains(.close("7")) && taken.contains(.left(device.id)))
         #expect(visits.visitor == second.id)
         #expect(visits.tick(now: start + 599).isEmpty)
         #expect(visits.tick(now: start + 600) == [.send("8", .init(.signedOut, text: "Signed out after 10 minutes without use.")), .close("8"), .left(second.id)])
@@ -308,7 +309,7 @@ private let numbers = Atomic<Int>(0)
         var message = PhoneMessage(.open)
         (message.passkey, message.clientData, message.authenticatorData, message.signature) = (phone.id.base64URL, signed.clientData.base64URL, signed.authenticatorData.base64URL, signed.signature.base64URL)
         message.unlockKey = SoftPasskey(site: site, origin: origin).unlockKey.base64URL
-        #expect(visits.heard("8", text(message)) == [.send("8", .init(.problem, text: "This device’s key isn’t the one it was paired with. Forget it at the Mac, then pair it again.")), .close("8")])
+        #expect(visits.heard("8", text(message)) == [.send("8", .init(.problem, text: "This passkey’s key isn’t the one it was added with. Forget it at the Mac, then add it again.")), .close("8")])
         #expect(visits.visitor == nil && !visits.signIn.isSignedIn(device.id) && visits.signIn.devices[0].unlockKey == device.unlockKey)
     }
 
@@ -400,7 +401,7 @@ private let numbers = Atomic<Int>(0)
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         _ = opened(&visits, device, &phone, as: "4")
-        #expect(visits.heard("4", text(PhoneMessage(.forget, id: device.id.uuidString))) == [.save, .rooms, .send("4", .init(.signedOut, text: "This device was forgotten.")), .close("4"), .left(device.id)])
+        #expect(visits.heard("4", text(PhoneMessage(.forget, id: device.id.uuidString))) == [.save, .rooms, .send("4", .init(.signedOut, text: "This passkey was forgotten.")), .close("4"), .left(device.id)])
         #expect(visits.signIn.devices.isEmpty && visits.rooms(sealer: sealer).isEmpty)
     }
 

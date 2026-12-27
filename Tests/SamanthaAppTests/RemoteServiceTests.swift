@@ -32,7 +32,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         try signIn.save(to: own.devices)
         let service = RemoteService(own, page: page), preferences = Preferences(PaperDefaults())
         #expect(service.devices.allSatisfy { $0.hasPassword } && service.devices.count == 2)
-        #expect(note(service) == "Locked by each paired device. Opens only when it confirms it’s you")
+        #expect(note(service) == "Locked by each passkey. Opens only after Face ID or your screen lock")
         preferences.values.isRemoteOn = true
         let model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), preferences, own: own, remote: service, cover: PaperMac().keeper), before = preferences.values
         preferences.values.isRemoteOn = false
@@ -55,7 +55,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         let service = RemoteService(own, page: page)
         #expect(!service.canSavePassword && note(service) == "Connect Safari on iPhone once, then save it here")
         service.forget(service.devices[0].id)
-        #expect(service.devices.isEmpty && note(service) == "Asked when you pair a device")
+        #expect(service.devices.isEmpty && note(service) == "Asked when you add a passkey")
     }
 
     @MainActor private final class Device {
@@ -117,12 +117,12 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         #expect(first.text == "Update Samantha now?" && first.faceID == true && first.detail == nil && orders == 0)
         device.send(.init(.answer, id: first.id, yes: true))
         let unchecked = try await device.next(.update)
-        #expect(unchecked.text == "Your device couldn’t be checked." && unchecked.on == false && orders == 0)
+        #expect(unchecked.text == "Your passkey couldn’t be checked." && unchecked.on == false && orders == 0)
 
         service.locksToUpdate = { true }
         device.send(.init(.update))
         let second = try await device.next(.question)
-        #expect(second.detail == "The Mac locks first.\nThis device can’t unlock it afterwards.")
+        #expect(second.detail == "The Mac locks first.\nYour passkey can’t unlock it afterwards.")
         problem = "GitHub couldn’t be reached."
         try device.approve(second)
         let failed = try await device.next(.update)

@@ -6,6 +6,7 @@ struct RemotePane: View {
     @Bindable var preferences: Preferences
     let remote: RemoteService
     let name: String
+    @State private var forgetting: PairedDevice?
 
     private var isOn: Bool { preferences.values.isRemoteOn }
 
@@ -20,25 +21,30 @@ struct RemotePane: View {
             }
             PairingCard(remote: remote)
             if isOn {
-                Section("Devices") {
+                Section("Passkeys") {
                     ForEach(remote.devices) { device in
                         LabeledContent {
-                            Button("Forget") { remote.forget(device.id) }
+                            Button("Forget…") { forgetting = device }
                         } label: {
-                            Label {
-                                Text(device.name)
-                                Text(remote.visitor == device.id ? "Connected now" : "Last used \(device.lastUsed.formatted(.relative(presentation: .named)))")
-                            } icon: {
-                                Image(systemName: symbol(for: device.name))
+                            ForEach(device.browsers, id: \.name) { browser in
+                                Label {
+                                    HStack {
+                                        Text(browser.name)
+                                        Text(remote.visitor == device.id && browser.name == device.name ? "Connected now" : Self.day(browser.lastUsed)).font(.callout).foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: symbol(for: browser.name))
+                                }
                             }
+                            if let reach = device.reach { Text(reach).font(.callout).foregroundStyle(.secondary) }
                         }
                     }
                     HStack {
                         Spacer()
-                        Button("Pair a device…") { Task { await remote.pairPhone() } }.disabled(remote.pairing != .idle)
+                        Button("Add a passkey…") { Task { await remote.pairPhone() } }.disabled(remote.pairing != .idle)
                     }
                 }
-                Section("While a device uses this Mac") {
+                Section("While you’re connected") {
                     Toggle(isOn: $preferences.values.hasCover) { rowTitle(.cover(preferences.values)) }
                     Picker(selection: $preferences.values.coverLook) {
                         ForEach(Cover.Look.allCases, id: \.self) { Text($0.rawValue) }
@@ -52,11 +58,17 @@ struct RemotePane: View {
                         rowTitle(.macPassword(remote.devices))
                     }
                 }
-                Section { Note("No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. If a strict network blocks the direct link, the page on the device says so.") }
+                Section { Note("Nothing can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. If a strict network blocks the direct link, the page says so.") }
             }
         }
         .formStyle(.grouped)
+        .alert("Forget this passkey?", isPresented: Binding { forgetting != nil } set: { if !$0 { forgetting = nil } }, presenting: forgetting) { device in
+            Button("Forget", role: .destructive) { remote.forget(device.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text($0.ifForgotten) }
     }
+
+    private static func day(_ date: Date) -> String { date.formatted(Date.RelativeFormatStyle(presentation: .named, capitalizationContext: .beginningOfSentence)) }
 
     private func turn(_ on: Bool) {
         guard on else { return preferences.values.isRemoteOn = false }
@@ -79,7 +91,7 @@ struct PairingCard: View {
         switch remote.pairing {
         case .password(let problem): Section { PasswordCard(problem: problem, cancel: { remote.cancelPairing() }, save: { await remote.save($0) }) }
         case .showing(let link, let until): Section { Scan(link: link, until: until, cancel: { remote.cancelPairing() }) }
-        case .confirming(let phone, let code): Section { Confirm(phone: phone, code: code, answer: { remote.confirm($0) }) }
+        case .confirming(let phone, let code, let syncs): Section { Confirm(phone: phone, code: code, syncs: syncs, answer: { remote.confirm($0) }) }
         case .idle: EmptyView()
         }
     }
@@ -95,7 +107,7 @@ private struct PasswordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your Mac’s password").font(.headline)
-            Text("Unlocks this Mac from another device.\nIt never leaves this Mac.\nOnly a paired device that confirms it’s you can open it.").foregroundStyle(.secondary)
+            Text("Unlocks this Mac through Remote.\nIt never leaves this Mac.\nOnly your passkey opens it, after Face ID or your screen lock.").foregroundStyle(.secondary)
             SecureField("Password", text: $typed).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(go)
             if let problem, !isChecking { Text(problem).foregroundStyle(.red) }
             HStack {
@@ -130,8 +142,8 @@ private struct Scan: View {
                     .padding(10).background(.white, in: .rect(cornerRadius: 10))
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Scan with your device’s camera").font(.headline)
-                Text("Or open the link on it.\nWorks once, for 2 minutes").foregroundStyle(.secondary)
+                Text("Scan this code").font(.headline)
+                Text("Or open the link where you want the passkey.\nWorks once, for 2 minutes").foregroundStyle(.secondary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     ProgressView(value: max(0, until.timeIntervalSince(context.date)), total: SignIn.invitationLife)
                 }
@@ -164,17 +176,18 @@ private struct Scan: View {
 private struct Confirm: View {
     let phone: String
     let code: String
+    let syncs: Bool
     let answer: (Bool) -> Void
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol(for: phone)).font(.title)
-            Text("“\(phone)” wants to pair").font(.headline)
-            Text("Pair only if your device shows this number").foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text("“\(phone)” made a passkey").font(.headline)
+            Text("Add it only if the page there shows this number." + (syncs ? "\nIt syncs, so it also works in your other browsers." : "")).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Text(code).font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit()).tracking(6)
             HStack {
-                Button("Don’t pair") { answer(false) }
-                Button("Pair") { answer(true) }.buttonStyle(.borderedProminent)
+                Button("Don’t add") { answer(false) }
+                Button("Add") { answer(true) }.buttonStyle(.borderedProminent)
             }
         }
         .frame(maxWidth: .infinity)

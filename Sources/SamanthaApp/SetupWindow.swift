@@ -55,7 +55,7 @@ struct SetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(["Who would you like to talk to?", "Three permissions", model.isReady ? "My ears and voice are ready" : "Downloading my ears and voice", "Connect an AI", "Talk to me from another device", "How to talk to me"][place.step])
+            Text(["Who would you like to talk to?", "Three permissions", model.isReady ? "My ears and voice are ready" : "Downloading my ears and voice", "Connect an AI", "Talk to me from anywhere", "How to talk to me"][place.step])
                 .font(.title2.weight(.semibold)).padding([.horizontal, .top], 24).accessibilityAddTraits(.isHeader)
             Group {
                 switch place.step {
@@ -198,28 +198,28 @@ struct SetupView: View {
     private var phone: some View {
         let remote = model.remote
         return VStack(alignment: .leading, spacing: 0) {
-            Note("Remote lets you write or talk to \(model.status.profile.name) from another device’s browser, also when you’re away from this Mac. It stays off until you set it up.")
+            Note("Remote lets you write or talk to \(model.status.profile.name) from a browser, also when you’re away from this Mac. It stays off until you set it up.")
                 .padding([.horizontal, .top], 24)
             Form {
                 Section {
                     LabeledContent { EmptyView() } label: {
-                        Text("Your device")
-                        Text("Its browser, with nothing to install")
+                        Text("Your browser")
+                        Text("Safari or Chrome, with nothing to install")
                     }
                     LabeledContent { EmptyView() } label: {
                         Text("Signing in")
-                        Text("Face ID, a fingerprint or your device’s passcode")
+                        Text("Your passkey, with Face ID, a fingerprint or your screen lock")
                     }
                     LabeledContent { EmptyView() } label: {
                         Text("Your Mac’s password")
-                        Text("Asked when you pair a device, so it can unlock this Mac.\nIt stays on this Mac")
+                        Text("Asked when you add a passkey, so it can unlock this Mac.\nIt stays on this Mac")
                     }
                 } footer: {
                     if let unavailable = RemoteService.unavailable { Note(unavailable) }
                 }
                 PairingCard(remote: remote)
                 if model.preferences.values.isRemoteOn, remote.pairing == .idle {
-                    Section { Text(remote.problem ?? (remote.devices.isEmpty ? "Remote is on. Pair a device any time in Settings, Remote." : "Remote is on, with \(remote.devices.map(\.name).formatted()).")) }
+                    Section { Text(remote.problem ?? (remote.devices.isEmpty ? "Remote is on. Add a passkey any time in Settings, Remote." : "Remote is on, with \(remote.devices.map(\.name).formatted()).")) }
                 }
             }
             .formStyle(.grouped)

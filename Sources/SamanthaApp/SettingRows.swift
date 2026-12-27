@@ -149,8 +149,8 @@ extension PhoneSetting {
     }
 
     static func cover(_ values: Preferences.Values) -> Self {
-        let hides = "Hides every screen from the device’s first request until a touch at the Mac, which locks it"
-        return Self(.remote, "Cover", note: values.hasCover ? hides : "Anyone near this Mac sees its screens while a device uses it. A touch locks it, and so does the end of the visit", .toggle, value: onOff(values.hasCover))
+        let hides = "Hides every screen from your first request until a touch at the Mac, which locks it"
+        return Self(.remote, "Cover", note: values.hasCover ? hides : "Anyone near this Mac sees its screens while you’re connected. A touch locks it, and so does the end of the visit", .toggle, value: onOff(values.hasCover))
     }
 
     static func coverShows(_ values: Preferences.Values) -> Self {
@@ -160,9 +160,9 @@ extension PhoneSetting {
     static func macPassword(_ devices: [PairedDevice]) -> Self {
         func named(_ devices: [PairedDevice]) -> String { devices.map(\.name).formatted() }
         let waiting = devices.filter { !$0.canHavePassword }, without = devices.filter { !$0.hasPassword }
-        let note = if devices.isEmpty { "Asked when you pair a device" } else if !waiting.isEmpty {
+        let note = if devices.isEmpty { "Asked when you add a passkey" } else if !waiting.isEmpty {
             "Connect \(named(waiting)) once, then save it here"
-        } else if !without.isEmpty { "Not saved for \(named(without)), which can’t unlock this Mac" } else { "Locked by each paired device. Opens only when it confirms it’s you" }
+        } else if !without.isEmpty { "Not saved for \(named(without)), which can’t unlock this Mac" } else { "Locked by each passkey. Opens only after Face ID or your screen lock" }
         return Self(.remote, "Mac’s password", note: note, .info, value: "", isAtMacOnly: true)
     }
 
@@ -181,7 +181,7 @@ extension PhoneSetting {
     }
 
     static func deleteMyData(problem: String? = nil) -> Self {
-        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own characters, paired devices and the Mac’s password", .info, value: "", isAtMacOnly: true)
+        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own characters, your passkeys and the Mac’s password", .info, value: "", isAtMacOnly: true)
     }
 }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Every screen of Samantha</title>
-<meta name="description" content="Every screen of Samantha, a voice assistant for the Mac: her menu bar icon in each state, Face to Face, setup, settings, pairing, the menu and History.">
+<meta name="description" content="Every screen of Samantha, a voice assistant for the Mac: her menu bar icon in each state, Face to Face, setup, settings, passkeys, the menu and History.">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="touch-icon.png">
 <link rel="stylesheet" href="site.css">
@@ -48,7 +48,7 @@
 <div style="display:grid;gap:14px">
 <p><b>The preview</b> in Settings, General follows every choice at once. It plays listening, thinking, acting and speaking in turn, and enlarges the icon, which is too small to judge on a picture of a screen.</p>
 <p><b>The words</b> are one click away, at the top of the menu, with the buttons of a question or a problem.</p>
-<p><b>The drop.</b> A small pill springs out of the icon for a problem, for typing, and for every question, with its buttons and the whole message it would send. A problem slips back in after eight seconds, unless the mouse rests on it, and its dot stays. So does Device connected, and its small phone stays. A question and the typing field stay until they are done.</p>
+<p><b>The drop.</b> A small pill springs out of the icon for a problem, for typing, and for every question, with its buttons and the whole message it would send. A problem slips back in after eight seconds, unless the mouse rests on it, and its dot stays. So does Remote connected, and its small phone stays. A question and the typing field stay until they are done.</p>
 <p><b>In full screen,</b> where macOS hides the menu bar, the drop comes from the top edge, at the place of the icon.</p>
 </div>
 </div></div></section>
@@ -113,11 +113,11 @@
     <div id="sent4"></div></div>
     <div class="foot"><div class="steps" role="img" aria-label="Step 4 of 6"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div><button class="b">Skip for now</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
-    <h3>Talk to me from another device</h3>
-    <p class="sub">Remote lets you write or talk to Samantha from another device’s browser, also when you’re away from this Mac. It stays off until you set it up.</p>
-    <div class="group"><div><span>Your device<small>Its browser, with nothing to install</small></span></div>
-    <div><span>Signing in<small>Face ID, a fingerprint or your device’s&nbsp;passcode</small></span></div>
-    <div><span>Your Mac’s password<small><span class="line">Asked when you pair a device, so it can unlock this Mac.</span><span class="line">It stays on this Mac</span></small></span></div></div></div>
+    <h3>Talk to me from anywhere</h3>
+    <p class="sub">Remote lets you write or talk to Samantha from a browser, also when you’re away from this Mac. It stays off until you set it up.</p>
+    <div class="group"><div><span>Your browser<small>Safari or Chrome, with nothing to install</small></span></div>
+    <div><span>Signing in<small>Your passkey, with Face ID, a fingerprint or your screen&nbsp;lock</small></span></div>
+    <div><span>Your Mac’s password<small><span class="line">Asked when you add a passkey, so it can unlock this Mac.</span><span class="line">It stays on this Mac</span></small></span></div></div></div>
     <div class="foot"><div class="steps" role="img" aria-label="Step 5 of 6"><i></i><i></i><i></i><i></i><i class="on"></i><i></i></div><span style="display:flex;gap:8px"><button class="b">Skip for now</button><button class="b go">Set up Remote</button></span></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>How to talk to me</h3><div id="howto" style="display:grid;gap:16px"></div></div>
@@ -141,22 +141,22 @@
 
 <section class="band" style="padding-top:0" id="updates"><div class="in">
 <h2>Updates</h2>
-<p class="lead">Each state as the icon, the menu and the last row of Settings, General show it. Nothing is fetched before Update is pressed, or before you tell her to update herself. From a device, that takes Face ID.</p>
+<p class="lead">Each state as the icon, the menu and the last row of Settings, General show it. Nothing is fetched before Update is pressed, or before you tell her to update herself. Through Remote, that takes Face ID.</p>
 <div class="four" id="updaterows"></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
-<h2>Your device</h2>
-<p class="lead">Turning Remote on asks for Touch ID or the Mac’s password. A code pairs a device, once the same number shows on both. Then the Mac asks for its password, so that this device can unlock it. These cards show in setup and in Settings, Remote.</p>
+<h2>Your passkey</h2>
+<p class="lead">Turning Remote on asks for Touch ID or the Mac’s password. A code adds a passkey, once the same number shows on both. Then the Mac asks for its password, so that the passkey can unlock it. These cards show in setup and in Settings, Remote.</p>
 <div class="two">
 <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
   <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="-1.5 -1.5 24 24" width="150" height="150" style="background:#fff;border-radius:10px;flex:none" aria-hidden="true"><rect x="0.5" y="0.5" width="6" height="6" fill="none" stroke="#000"/><rect x="2" y="2" width="3" height="3"/><rect x="14.5" y="0.5" width="6" height="6" fill="none" stroke="#000"/><rect x="16" y="2" width="3" height="3"/><rect x="0.5" y="14.5" width="6" height="6" fill="none" stroke="#000"/><rect x="2" y="16" width="3" height="3"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM12 3h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM10 5h1v1h-1zM8 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM17 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM11 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM10 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM17 10h1v1h-1zM1 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM10 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM14 13h1v1h-1zM18 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM9 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM8 15h1v1h-1zM11 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM16 16h1v1h-1zM18 16h1v1h-1zM20 16h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM10 18h1v1h-1zM14 18h1v1h-1zM18 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM19 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1z"/></svg>
-  <div style="flex:1;min-width:170px;display:grid;gap:8px;justify-items:start"><b>Scan with your device’s camera</b><span class="sub" style="margin:0"><span class="line">Or open the link on it.</span><span class="line">Works once, for 2 minutes</span></span><span class="prog" style="display:block;width:100%"><i style="width:78%"></i></span><span style="display:flex;gap:8px"><button class="b">Copy link</button><button class="b">Cancel</button></span></div></div></div></div></div></div>
+  <div style="flex:1;min-width:170px;display:grid;gap:8px;justify-items:start"><b>Scan this code</b><span class="sub" style="margin:0"><span class="line">Or open the link where you want the passkey.</span><span class="line">Works once, for 2 minutes</span></span><span class="prog" style="display:block;width:100%"><i style="width:78%"></i></span><span style="display:flex;gap:8px"><button class="b">Copy link</button><button class="b">Cancel</button></span></div></div></div></div></div></div>
 <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
-  <div style="display:grid;gap:8px;justify-items:center;text-align:center"><b>“Safari on iPhone” wants to pair</b><span class="sub" style="margin:0">Pair only if your device shows this number</span><b style="font-size:34px;letter-spacing:6px;font-variant-numeric:tabular-nums">4827</b><span style="display:flex;gap:8px"><button class="b">Don’t pair</button><button class="b go">Pair</button></span></div></div></div></div></div>
+  <div style="display:grid;gap:8px;justify-items:center;text-align:center"><b>“Safari on iPhone” made a passkey</b><span class="sub" style="margin:0"><span class="line">Add it only if the page there shows this number.</span><span class="line">It syncs, so it also works in your other browsers.</span></span><b style="font-size:34px;letter-spacing:6px;font-variant-numeric:tabular-nums">4827</b><span style="display:flex;gap:8px"><button class="b">Don’t add</button><button class="b go">Add</button></span></div></div></div></div></div>
 <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
   <b>Your Mac’s password</b>
-  <p class="sub" style="margin:0"><span class="line">Unlocks this Mac from another device.</span><span class="line">It never leaves this Mac.</span><span class="line">Only a paired device that confirms it’s you can open it.</span></p>
+  <p class="sub" style="margin:0"><span class="line">Unlocks this Mac through Remote.</span><span class="line">It never leaves this Mac.</span><span class="line">Only your passkey opens it, after Face ID or your screen lock.</span></p>
   <span class="inp" style="color:var(--soft)">Password</span>
   <div class="lr"><span></span><span style="display:flex;gap:8px"><button class="b">Cancel</button><button class="b go" disabled>Continue</button></span></div></div></div></div></div>
 </div>
@@ -164,7 +164,7 @@
 
 <section class="band" style="padding-top:0" id="cover"><div class="in">
 <h2>The cover</h2>
-<p class="lead">It hides every screen while nobody is at the Mac, and holds the keyboard, mouse and trackpad. It comes up with a device’s first request, with Activate cover in her menu, or when you ask her. Say only that you’re leaving, and she asks once. It then stays, also when the device leaves, until someone touches the Mac, which locks it.</p>
+<p class="lead">It hides every screen while nobody is at the Mac, and holds the keyboard, mouse and trackpad. It comes up with your first request through Remote, with Activate cover in her menu, or when you ask her. Say only that you’re leaving, and she asks once. It then stays, also when you disconnect, until someone touches the Mac, which locks it.</p>
 <div class="two" id="coverasks"></div>
 <div class="two" id="coverlooks" style="margin-top:28px"></div>
 </div></section>
@@ -222,7 +222,7 @@ const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
 const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds. Its question drops',click:'The same raised point, with a dot, as a spoken yes isn’t enough',
- paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',updating:'Her icon as it is, over a bar that fills with the new version. A question or a problem takes its place',updated:'The swell of speaking, for three seconds after she has opened again',notUpdated:'The same break, with a dot. It drops for eight seconds and says why',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while a device is&nbsp;connected'};
+ paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',updating:'Her icon as it is, over a bar that fills with the new version. A question or a problem takes its place',updated:'The swell of speaking, for three seconds after she has opened again',notUpdated:'The same break, with a dot. It drops for eight seconds and says why',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while Remote is&nbsp;connected'};
 function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
  $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();
  $('#mic').innerHTML=icon(layout.isBar?state:s.muted?'muted':s.awake?'awake':'asleep');$('#mic').title=layout.isBar?`${P[who].n} ${s.st}, ${mic(s)}`:`${P[who].n}, ${mic(s)}`;
@@ -236,7 +236,7 @@ const menuItems=(s,update='',isOpen)=>{const p=P[who],off=s.notReady||s.broken;
   it(s.muted?'Unmute':'Mute','⌘M')+(s.awake?it('Go to sleep'):'')+it('Activate cover','⌘K',off)+it('Activate lock','⌘L',off),
   it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+menuUpdate(update,it),it('Quit','⌘Q')].join('<hr>')};
 const UNLOCKED='This Mac didn’t lock with ⌃⌘Q after 10 tries.';
-const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a device'],['Black','','Black, the other look in Settings, Remote'],
+const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a visit'],['Black','','Black, the other look in Settings, Remote'],
  ['Her animation',UNLOCKED,'After a touch, if macOS doesn’t lock. The cover stays, with the error in place of its words, and she keeps trying'],['Black',UNLOCKED,'Black shows words only then, and keeps trying too']];
 function drawCover(){const s=S.listening,wall=(k,menu,also='')=>`<div class="wall" style="min-height:300px;gap:10px"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${menu}</div>${also}</div>`,
  byVoice=(said,asks,yes,note)=>{const question=row(asks)+more('','Not now',yes);

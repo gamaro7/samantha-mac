@@ -324,7 +324,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @Suite struct DeviceIconTests {
-    @Test(arguments: [("Safari on iPhone", "iphone"), ("Chrome on Android", "iphone"), ("Safari on iPad", "ipad"), ("Chrome on Mac", "laptopcomputer"), ("Edge on Windows", "laptopcomputer"), ("A device", "iphone")])
+    @Test(arguments: [("Safari on iPhone", "iphone"), ("Chrome on Android", "iphone"), ("Safari on iPad", "ipad"), ("Chrome on Mac", "laptopcomputer"), ("Edge on Windows", "laptopcomputer"), ("A browser", "iphone")])
     func eachDeviceHasAnIconOfItsOwnKind(name: String, icon: String) {
         #expect(symbol(for: name) == icon)
         #expect(NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil)
@@ -875,7 +875,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         let model = try alone()
         model.remote.phoneChanged("Safari on iPhone")
         let pill = try #require(model.floating)
-        #expect(pill.text.text == "Device connected" && pill.button == .disconnect && pill.detail?.hasPrefix("Safari on iPhone, since ") == true)
+        #expect(pill.text.text == "Remote connected" && pill.button == .disconnect && pill.detail?.hasPrefix("Safari on iPhone, since ") == true)
         model.putAway(pill)
         model.forgetWhatIsOver()
         #expect(model.floating == nil && model.pill == pill, "It went back in, and the menu keeps it")

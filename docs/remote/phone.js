@@ -11,9 +11,9 @@
   const HEARD_BEFORE_UPDATING = ['hello', 'resumed', 'signedOut', 'problem', 'question', 'update']
 
   const ua = navigator.userAgent
-  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'a device'
+  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'another system'
   const browser = navigator.brave ? 'Brave' : /EdgA?\/|EdgiOS/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
-  const deviceName = `${browser} on ${system}`
+  const browserName = `${browser} on ${system}`
 
   const button = (id, text, go = true) => `<button class="b${go ? ' go' : ''}" id="${id}">${html(text)}</button>`
   const listen = actions => { for (const [id, act] of Object.entries(actions)) document.getElementById(id).addEventListener('click', act) }
@@ -48,7 +48,7 @@
 
   async function asking(request) {
     const late = setTimeout(() => {
-      document.getElementById('hint').textContent = 'No answer from your device. Restart it.'
+      document.getElementById('hint').textContent = 'No answer from your passkey. Restart your phone or computer.'
     }, ASKING)
     try { return await request } finally { clearTimeout(late) }
   }
@@ -163,7 +163,7 @@
     channels.forEach(channel => channel?.close())
   }
 
-  const anew = button('new', 'Pair this device', false)
+  const anew = button('new', 'Add a passkey', false)
 
   function invitation(link) {
     try {
@@ -175,8 +175,8 @@
   }
 
   function join() {
-    show('speaking', 'Pair this device', '', {
-      main: '<form class="ask" id="paste"><input id="link" autocomplete="off" aria-label="Link from your Mac" placeholder="Link from your Mac"><button class="b go">Pair</button></form>',
+    show('speaking', 'Add a passkey', '', {
+      main: '<form class="ask" id="paste"><input id="link" autocomplete="off" aria-label="Link from your Mac" placeholder="Link from your Mac"><button class="b go">Add</button></form>',
       other: button('back', 'Back', false),
       back: () => signIn(),
     })
@@ -184,7 +184,7 @@
       event.preventDefault()
       const link = document.getElementById('link').value.trim()
       const secret = invitation(link)
-      if (!secret) return document.getElementById('hint').textContent = 'That isn’t a pairing link.'
+      if (!secret) return document.getElementById('hint').textContent = 'That isn’t a link from your Mac.'
       history.replaceState(null, '', new URL(link).hash)
       pair(secret)
     })
@@ -199,11 +199,11 @@
   }}))
   const signed = got => ({passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
 
-  function pair(secret, why = 'Make a passkey on this device, then confirm on your Mac.') {
-    show('speaking', 'Pair with your Mac', why, {main: button('make', 'Make a passkey'), make: async () => {
+  function pair(secret, why = 'Make a passkey here, then confirm on your Mac.') {
+    show('speaking', 'Add a passkey', why, {main: button('make', 'Make a passkey'), make: async () => {
       document.getElementById('make').disabled = true
       try {
-        const named = `Samantha, ${deviceName}, ${new Date().toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}`
+        const named = `Samantha, ${browserName}, ${new Date().toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}`
         const made = await asking(navigator.credentials.create({publicKey: {
           challenge: await hmac(secret, 'pair'),
           rp: {id: location.hostname, name: 'Samantha'},
@@ -214,7 +214,7 @@
           extensions: {prf: {eval: SALTS}},
         }}))
         const keys = secrets(made) ?? secrets(await verified(Link.random(32), made.rawId))
-        if (!keys) return show('problem', 'Can’t pair', 'This browser made the passkey but not the key Samantha needs. Try Safari or Chrome.')
+        if (!keys) return show('problem', 'Can’t add it', 'This browser made the passkey but not the key Samantha needs. Try Safari or Chrome.')
         await offer(secret, made, keys)
       } catch {
         pair(secret, 'That didn’t work. Try again.')
@@ -230,11 +230,11 @@
     if (!state.channel) return unreachable(() => offer(secret, made, keys), 'the code still shows there. It works once, for 2 minutes')
     state.passkey = made.rawId
     state.code = await code(secret, new Uint8Array(made.rawId))
-    send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(keys.link), unlockKey: await unlockKey(keys.unlock)})
+    send({type: 'pair', name: browserName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(keys.link), unlockKey: await unlockKey(keys.unlock)})
   }
 
   function signIn(why = '') {
-    show('speaking', 'Sign in', why || `This device checks it’s you by face, fingerprint or screen lock, then connects to ${state.mac}.`, {main: button('go', 'Continue'), other: anew, hint: `${ic('lock')}Direct and encrypted`, new: join, go: async () => {
+    show('speaking', 'Sign in', why || `Your passkey checks it’s you by face, fingerprint or screen lock, then connects to ${state.mac}.`, {main: button('go', 'Continue'), other: anew, hint: `${ic('lock')}Direct and encrypted`, new: join, go: async () => {
       document.getElementById('go').disabled = true
       state.newest = newest()
       try {
@@ -249,10 +249,10 @@
           return unreachable(() => signIn())
         }
         state.key = keys.link
-        send({type: 'open', name: deviceName, ...signed(got), unlockKey: await unlockKey(keys.unlock)})
+        send({type: 'open', name: browserName, ...signed(got), unlockKey: await unlockKey(keys.unlock)})
       } catch {
         state.passkey = null
-        signIn('That didn’t work. Try again, or pair this device.')
+        signIn('That didn’t work. Try again, or add a passkey.')
       }
     }})
   }
@@ -286,7 +286,7 @@
   const updating = text => card('thinking', 'Updating Samantha', text)
 
   function askUpdate(message) {
-    card('needs', 'Update Samantha', `From ${state.version} to ${state.newer}\n${message.detail ?? ''}`.trim(), {main: button('update', 'Update'), hint: 'Your device checks it’s you first', update: async event => {
+    card('needs', 'Update Samantha', `From ${state.version} to ${state.newer}\n${message.detail ?? ''}`.trim(), {main: button('update', 'Update'), hint: 'Your passkey checks it’s you first', update: async event => {
       const pressed = event.currentTarget
       pressed.disabled = true
       const signed = await proof(message)
@@ -311,14 +311,14 @@
     switch (message.type) {
       case 'hello': return greet(message)
       case 'update': return followUpdate(message)
-      case 'offered': return show('needs', 'Confirm on your Mac', `Click Pair on ${state.mac} if it shows this number.`, {main: `<span class="big">${html(state.code)}</span>`})
+      case 'offered': return show('needs', 'Confirm on your Mac', `Click Add on ${state.mac} if it shows this number.`, {main: `<span class="big">${html(state.code)}</span>`})
       case 'paired':
         leave()
         history.replaceState(null, '', location.pathname)
-        return signIn('Paired. Your device checks it’s you each time you open this page.')
+        return signIn('Added. Your passkey checks it’s you each time you open this page.')
       case 'declined':
         leave()
-        return show('problem', 'Not paired', `Pairing was declined on ${state.mac}.`, {main: button('new', 'Pair this device'), new: join})
+        return show('problem', 'Not added', `The passkey was declined on ${state.mac}.`, {main: button('new', 'Add a passkey'), new: join})
       case 'signedIn':
         state.visit = {key: state.key, token: message.token, seen: 0, sent: 0, outbox: []}
         state.key = null
@@ -440,10 +440,10 @@
     for (const button of layer.querySelectorAll('[data-list]')) button.addEventListener('click', () => change(button, button.dataset.list, button.dataset.item))
     layer.querySelector('#back2')?.addEventListener('click', () => settings(paneName))
     layer.querySelector('#remote-off')?.addEventListener('click', () => {
-      if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for devices.`)) send({type: 'remoteOff'})
+      if (confirm(`Turn off Remote? This visit ends, and ${state.mac} can’t be reached any more.`)) send({type: 'remoteOff'})
     })
     for (const forget of layer.querySelectorAll('[data-forget]')) forget.addEventListener('click', () => {
-      if (confirm(`Forget ${forget.dataset.name}? It can only be paired again at the Mac.`)) send({type: 'forget', id: forget.dataset.forget})
+      if (confirm(`Forget this passkey?\n${forget.dataset.loss}`)) send({type: 'forget', id: forget.dataset.forget})
     })
   }
 
@@ -502,13 +502,13 @@
     const day = seconds => {
       const used = new Date((seconds + SECONDS_FROM_1970_TO_2001) * 1000), midnight = date => new Date(date.toDateString())
       const days = Math.round((midnight(new Date()) - midnight(used)) / 864e5)
-      return days === 0 ? 'today' : days === 1 ? 'yesterday' : used.toLocaleDateString()
+      return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : used.toLocaleDateString()
     }
-    const phones = state.phones.map(phone => r(`<span class="who">${ic(shape(phone.name))}${html(phone.name)}</span>`, phone.here ? 'This device, connected now' : `Last used ${day(phone.lastUsed)}`,
-      `<button class="b" data-forget="${html(phone.id)}" data-name="${html(phone.name)}">Forget</button>`))
+    const browsers = phone => [phone, ...phone.earlier ?? []].map(browser => used(shape(browser.name), html(browser.name), browser.here ? 'Connected now' : day(browser.lastUsed)))
+    const phones = state.phones.map(phone => r(browsers(phone).join(''), html(phone.reach ?? ''), `<button class="b" data-forget="${html(phone.id)}" data-loss="${html(phone.ifForgotten)}">Forget…</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
-      + sh('While a device uses the Mac') + rows('Remote')
-      + sh('Devices') + (phones.length ? g(...phones) : '') + g(r('Pair a new device', 'Only at the Mac', ''))
+      + sh('While you’re connected') + rows('Remote')
+      + sh('Passkeys') + (phones.length ? g(...phones) : '') + g(r('Add a passkey', 'Only at the Mac', ''))
   }
 
   async function talking(on) {
@@ -755,7 +755,7 @@
     state.asking = null
     state.card = message.id
     const shown = Date.now()
-    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your device checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
+    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your passkey checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
     const answer = async yes => {
       if (Date.now() - shown < 600) return
       asked()

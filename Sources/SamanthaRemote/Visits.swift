@@ -36,7 +36,7 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
     public var last: Int?
 
     public struct Device: Codable, Equatable, Sendable {
-        public let id: String, name: String, lastUsed: Date, here: Bool
+        public let id: String, name: String, lastUsed: Date, here: Bool, earlier: [PairedDevice.Browser]?, reach: String?, ifForgotten: String
     }
 
     public init(_ type: Kind, text: String? = nil, name: String? = nil, id: String? = nil, yes: Bool? = nil, on: Bool? = nil, faceID: Bool? = nil, version: String? = nil, challenge: String? = nil) {
@@ -271,7 +271,7 @@ public struct Visits: Sendable {
 
     package mutating func pair(sealer: Sealer, now: Date = .now) -> [Effect] {
         do { _ = try signIn.pair(sealer: sealer, now: now) } catch .cantSeal(let why) {
-            return [.failed("The device couldn’t be paired: \(why)")] + decline()
+            return [.failed("The passkey couldn’t be added: \(why)")] + decline()
         } catch { return [] }
         invitation = nil
         return invited.map { .send($0, .init(.paired)) } + [.save, .rooms]
@@ -286,7 +286,7 @@ public struct Visits: Sendable {
     public mutating func forget(_ device: UUID) -> [Effect] {
         signIn.forget(device)
         missed[device] = nil
-        return [.save, .rooms] + (visitor == device ? end(saying: "This device was forgotten.") : [])
+        return [.save, .rooms] + (visitor == device ? end(saying: "This passkey was forgotten.") : [])
     }
 
     public mutating func disconnect(saying why: String) -> [Effect] {
@@ -364,7 +364,7 @@ public struct Visits: Sendable {
 
     public var phones: PhoneMessage {
         var message = PhoneMessage(.devices)
-        message.devices = signIn.devices.map { .init(id: $0.id.uuidString, name: $0.name, lastUsed: $0.lastUsed, here: $0.id == visitor) }
+        message.devices = signIn.devices.map { .init(id: $0.id.uuidString, name: $0.name, lastUsed: $0.lastUsed, here: $0.id == visitor, earlier: $0.earlier, reach: $0.reach, ifForgotten: $0.ifForgotten) }
         return message
     }
 
@@ -395,25 +395,24 @@ public struct Visits: Sendable {
         guard message.type == .pair, let clientData = message.clientData.flatMap(Data.init(base64URL:)), let attestation = message.attestation.flatMap(Data.init(base64URL:)),
             let key = message.link.flatMap(Data.init(base64URL:)), let unlockKey = message.unlockKey.flatMap(Data.init(base64URL:)),
             let pending = try? signIn.offer(clientData: clientData, attestation: attestation, link: key, unlockKey: unlockKey, name: message.name ?? "", now: now)
-        else { return [.send(link, .init(.problem, text: "This pairing code didn’t work. Make a new one at the Mac.")), .close(link)] }
+        else { return [.send(link, .init(.problem, text: "This code didn’t work. Make a new one at the Mac.")), .close(link)] }
         return [.trust(link), .send(link, .init(.offered)), .offered(pending)]
     }
 
     private mutating func open(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard let answer = message.answer,
-            (try? signIn.signIn(device, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
-        else { return [.send(link, .init(.problem, text: "Your device couldn’t be checked. Try again.")), .close(link)] }
+            (try? signIn.signIn(device, by: message.name, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
+        else { return [.send(link, .init(.problem, text: "Your passkey couldn’t be checked. Try again.")), .close(link)] }
         if let key = message.unlockKey, (try? signIn.learn(Data(base64URL: key) ?? Data(), of: device)) == nil {
             signIn.signOut(device)
-            return [.send(link, .init(.problem, text: "This device’s key isn’t the one it was paired with. Forget it at the Mac, then pair it again.")), .close(link)]
+            return [.send(link, .init(.problem, text: "This passkey’s key isn’t the one it was added with. Forget it at the Mac, then add it again.")), .close(link)]
         }
-        if let name = message.name { signIn.rename(device, name) }
         var effects: [Effect] = [.trust(link)], visit = Visit(device: device, link: link), lines = missed.removeValue(forKey: device) ?? []
         if let previous = current, previous.device == device {
             effects += away(now: now) + [.unheard]
             if let old = previous.link, old != link { effects += [.send(old, .init(.signedOut, text: "You signed in again.")), .close(old)] }
             (visit.isInCharge, visit.isShutOut, lines) = (previous.isInCharge, previous.isShutOut, previous.lines)
-        } else { effects += end(saying: "Another device signed in.") }
+        } else { effects += end(saying: "Another browser signed in.") }
         current = visit
         var signedIn = PhoneMessage(.signedIn, name: signIn.devices.first { $0.id == device }?.name)
         signedIn.token = visit.token.base64URL

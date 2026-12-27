@@ -11,9 +11,30 @@ public struct PairedDevice: Codable, Equatable, Sendable, Identifiable {
     public internal(set) var lastUsed: Date
     var unlockKey: Data?
     var sealedPassword: Data?
+    private(set) var earlier: [Browser]?
+
+    public struct Browser: Codable, Equatable, Sendable {
+        public let name: String, lastUsed: Date
+    }
+
+    private static let mostBrowsers = 6
 
     package var canHavePassword: Bool { unlockKey != nil }
     package var hasPassword: Bool { sealedPassword != nil }
+    public var browsers: [Browser] { [Browser(name: name, lastUsed: lastUsed)] + (earlier ?? []) }
+    public var reach: String? { passkey.syncs.map { $0 ? "Syncs, so it also works in your other browsers" : "Doesn’t sync" } }
+
+    public var ifForgotten: String {
+        "\(browsers.map(\.name).formatted()) can’t connect any more.\n" + (passkey.syncs == false ? "" : "Neither can any other browser it syncs to.\n") + "You can add a passkey again at the Mac."
+    }
+
+    mutating func use(by browser: String?, at now: Date) {
+        if let browser, browser != name {
+            earlier = Array(browsers.filter { $0.name != browser }.prefix(Self.mostBrowsers - 1))
+            name = browser
+        }
+        lastUsed = now
+    }
 }
 
 public struct SignIn: Sendable {
@@ -34,6 +55,8 @@ public struct SignIn: Sendable {
         public let code: String
         let passkey: Passkey
         let link: Data, unlockKey: Data
+
+        public var syncs: Bool { passkey.syncs == true }
     }
 
     public static let invitationLife: TimeInterval = 120, idle: TimeInterval = 600, challengeLife: TimeInterval = 120
@@ -93,12 +116,12 @@ public struct SignIn: Sendable {
         devices.first { $0.id == device }.flatMap { sealer.open($0.sealedLink, for: Self.linkLabel($0.id)) }
     }
 
-    public mutating func signIn(_ device: UUID, passkey id: Data, clientData: Data, authenticatorData: Data, signature: Data, now: Date = .now) throws(Problem) {
+    public mutating func signIn(_ device: UUID, by browser: String? = nil, passkey id: Data, clientData: Data, authenticatorData: Data, signature: Data, now: Date = .now) throws(Problem) {
         openings = openings.filter { now < $0.value }
         guard let challenge = Self.challenge(in: clientData), openings[challenge] == nil, let made = Self.time(of: challenge),
             abs(now.timeIntervalSince(made)) <= Self.challengeLife
         else { throw .unknownChallenge }
-        try verify(device, passkey: id, challenge: challenge, clientData: clientData, authenticatorData: authenticatorData, signature: signature, now: now)
+        try verify(device, by: browser.map(Self.plain), passkey: id, challenge: challenge, clientData: clientData, authenticatorData: authenticatorData, signature: signature, now: now)
         openings[challenge] = made + 2 * Self.challengeLife
         lastUse[device] = now
     }
@@ -154,11 +177,6 @@ public struct SignIn: Sendable {
         return DeviceSeal.open(sealed, with: opening, for: device, key: key, chip: sealer)
     }
 
-    mutating func rename(_ device: UUID, _ name: String) {
-        guard let index = devices.firstIndex(where: { $0.id == device }) else { return }
-        devices[index].name = Self.plain(name)
-    }
-
     public mutating func signOut(_ device: UUID) { lastUse[device] = nil }
 
     public mutating func forget(_ device: UUID) {
@@ -167,12 +185,12 @@ public struct SignIn: Sendable {
         steps = steps.filter { $0.value.device != device }
     }
 
-    private mutating func verify(_ device: UUID, passkey id: Data, challenge: Data, clientData: Data, authenticatorData: Data, signature: Data, now: Date) throws(Problem) {
+    private mutating func verify(_ device: UUID, by browser: String? = nil, passkey id: Data, challenge: Data, clientData: Data, authenticatorData: Data, signature: Data, now: Date) throws(Problem) {
         guard let index = devices.firstIndex(where: { $0.id == device }), devices[index].passkey.id == id else { throw .unknownDevice }
         do {
             try devices[index].passkey.signedIn(clientData: clientData, authenticatorData: authenticatorData, signature: signature, expecting: .init(challenge: challenge, origin: origin, site: site))
         } catch { throw .passkey(error) }
-        devices[index].lastUsed = now
+        devices[index].use(by: browser, at: now)
     }
 
     private static func challenge(in clientData: Data) -> Data? {
@@ -200,6 +218,6 @@ public struct SignIn: Sendable {
         let kept = spaced.split(separator: " ").reduce(into: "") { kept, word in
             if kept.count + word.count + 1 <= 40 { kept += (kept.isEmpty ? "" : " ") + word }
         }
-        return kept.isEmpty ? "A device" : kept
+        return kept.isEmpty ? "A browser" : kept
     }
 }

@@ -11,7 +11,7 @@ package struct MacPassword: Sendable {
             switch self {
             case .wrong: "That isn’t this Mac’s password."
             case .changed: "This Mac’s password has changed. Save the new one at the Mac, in Settings, Remote."
-            case .notSaved: "This Mac’s password isn’t saved for this device. Save it at the Mac, in Settings, Remote."
+            case .notSaved: "This Mac’s password isn’t saved for this passkey. Save it at the Mac, in Settings, Remote."
             case .cantSeal: "This Mac’s security chip couldn’t seal the password."
             case .cantOpen: "The saved password couldn’t be opened. Save it again at the Mac, in Settings, Remote."
             case .unchecked(let why): "This Mac couldn’t check the password: \(why)"

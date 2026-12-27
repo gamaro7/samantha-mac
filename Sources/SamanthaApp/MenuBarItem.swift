@@ -44,7 +44,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         accent = Accent(model.status.profile.accentColor)
         let hasPhone = model.remote.visitor != nil, updates = model.updates
         look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, hasPhone: hasPhone, updated: updates.state.fraction, at: .now)
-        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", device connected" : "") + (updates.state.fraction == nil ? "" : ", updating")
+        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", Remote connected" : "") + (updates.state.fraction == nil ? "" : ", updating")
         item.button?.setAccessibilityLabel(title)
         item.button?.toolTip = title
         if let line = updates.state.menuLine(name), line.act == nil { updateLine?.title = line.words }

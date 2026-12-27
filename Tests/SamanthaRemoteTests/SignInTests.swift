@@ -22,9 +22,51 @@ private let site = "example.github.io", origin = "https://example.github.io"
         return try signIn.pair(sealer: sealer, now: now)
     }
 
-    private func open(_ signIn: inout SignIn, _ device: PairedDevice, _ phone: inout SoftPasskey, at now: Date = .now) throws {
+    private func open(_ signIn: inout SignIn, _ device: PairedDevice, _ phone: inout SoftPasskey, by browser: String? = nil, at now: Date = .now) throws {
         let signed = phone.sign(SoftPasskey.opening(at: now))
-        try signIn.signIn(device.id, passkey: phone.id, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature, now: now)
+        try signIn.signIn(device.id, by: browser, passkey: phone.id, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature, now: now)
+    }
+
+    @Test func aPasskeyKeepsEachBrowserThatUsedItTheLatestFirst() throws {
+        var signIn = SignIn(origin: origin, site: site), phone = SoftPasskey(site: site, origin: origin), stranger = SoftPasskey(site: site, origin: origin)
+        let start = Date.now, device = try paired(phone, to: &signIn, now: start)
+        try open(&signIn, device, &phone, by: "Safari on iPad", at: start + 10)
+        try open(&signIn, device, &phone, at: start + 15)
+        #expect(throws: SignIn.Problem.unknownDevice) { try open(&signIn, device, &stranger, by: "Edge on Windows", at: start + 16) }
+        #expect(signIn.devices[0].browsers == [.init(name: "Safari on iPad", lastUsed: start + 15), .init(name: "Safari on iPhone", lastUsed: start)])
+        try open(&signIn, device, &phone, by: "Safari on iPhone", at: start + 20)
+        #expect(signIn.devices[0].browsers == [.init(name: "Safari on iPhone", lastUsed: start + 20), .init(name: "Safari on iPad", lastUsed: start + 15)])
+        for number in 1...8 { try open(&signIn, device, &phone, by: "Browser \(number)", at: start + 20 + Double(number)) }
+        #expect(signIn.devices[0].browsers.map(\.name) == ["Browser 8", "Browser 7", "Browser 6", "Browser 5", "Browser 4", "Browser 3"])
+        let file = folder.appending(path: "Devices.json")
+        try signIn.save(to: file)
+        #expect(SignIn(from: file, origin: origin, site: site).devices[0].browsers.map(\.name) == signIn.devices[0].browsers.map(\.name))
+    }
+
+    @Test func aPasskeySaysHowFarItReachesAndWhoLosesAccessWithIt() throws {
+        var signIn = SignIn(origin: origin, site: site), phone = SoftPasskey(site: site, origin: origin)
+        let laptop = SoftPasskey(site: site, origin: origin)
+        phone.syncs = true
+        let first = try paired(phone, to: &signIn), second = try paired(laptop, to: &signIn)
+        #expect(first.reach == "Syncs, so it also works in your other browsers" && second.reach == "Doesn’t sync")
+        try open(&signIn, first, &phone, by: "Safari on iPad")
+        #expect(signIn.devices[0].ifForgotten == "Safari on iPad and Safari on iPhone can’t connect any more.\nNeither can any other browser it syncs to.\nYou can add a passkey again at the Mac.")
+        #expect(second.ifForgotten == "Safari on iPhone can’t connect any more.\nYou can add a passkey again at the Mac.")
+    }
+
+    @Test func aPasskeyPairedBeforeSaysHowFarItReachesFromItsNextSignIn() throws {
+        var signIn = SignIn(origin: origin, site: site), phone = SoftPasskey(site: site, origin: origin)
+        phone.syncs = true
+        let device = try paired(phone, to: &signIn), file = folder.appending(path: "Devices.json")
+        try signIn.save(to: file)
+        var fields = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]]), passkey = try #require(fields[0]["passkey"] as? [String: Any])
+        #expect(passkey.removeValue(forKey: "syncs") != nil && fields[0]["earlier"] == nil)
+        fields[0]["passkey"] = passkey
+        try JSONSerialization.data(withJSONObject: fields).write(to: file)
+        var older = SignIn(from: file, origin: origin, site: site)
+        #expect(older.unread == nil && older.devices[0].browsers.map(\.name) == ["Safari on iPhone"] && older.devices[0].reach == nil)
+        try open(&older, device, &phone)
+        #expect(older.devices[0].reach == "Syncs, so it also works in your other browsers")
     }
 
     @Test func aPhoneIsPairedOnlyWithAFreshCodeAndAClickAtTheMac() throws {

@@ -6,7 +6,7 @@ public struct SoftPasskey: Sendable {
     public let id = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
     public let site: String, origin: String
     public var count: UInt32 = 0
-    public var hasFaceID = true
+    public var hasFaceID = true, syncs = false
     private let key = P256.Signing.PrivateKey(), unlocking = Curve25519.KeyAgreement.PrivateKey()
 
     public init(site: String, origin: String) { (self.site, self.origin) = (site, origin) }
@@ -43,7 +43,7 @@ public struct SoftPasskey: Sendable {
     }
 
     private func header(flags: UInt8) -> Data {
-        Data(SHA256.hash(data: Data(site.utf8))) + Data([flags | (hasFaceID ? 0x04 : 0)]) + withUnsafeBytes(of: count.bigEndian) { Data($0) }
+        Data(SHA256.hash(data: Data(site.utf8))) + Data([flags | (hasFaceID ? 0x04 : 0) | (syncs ? 0x18 : 0)]) + withUnsafeBytes(of: count.bigEndian) { Data($0) }
     }
 
     private static func text(_ text: String) -> Data { Data([0x60 | UInt8(text.utf8.count)]) + Data(text.utf8) }

@@ -27,9 +27,9 @@
 
 <header class="hero">
   <div class="menubar"><b aria-hidden="true">Finder</b><span class="hide" aria-hidden="true">File</span><span class="hide" aria-hidden="true">Edit</span><span class="hide" aria-hidden="true">View</span><span class="hide" aria-hidden="true">Go</span>
-    <div class="r"><span class="mic" id="here" aria-hidden="true"></span><a class="connect" href="remote/" aria-label="Connect device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 16H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 5h13a1.5 1.5 0 0 1 1.5 1.5V7M1 19h11.5"/><rect x="15.5" y="10" width="7" height="11" rx="1.8"/></svg><span>Connect<span class="hide"> device</span></span></a><span aria-hidden="true">Sat 14:20</span></div></div>
+    <div class="r"><span class="mic" id="here" aria-hidden="true"></span><a class="connect" href="remote/" aria-label="Connect to your Mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 16H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 5h13a1.5 1.5 0 0 1 1.5 1.5V7M1 19h11.5"/><rect x="15.5" y="10" width="7" height="11" rx="1.8"/></svg><span>Connect<span class="hide"> to your Mac</span></span></a><span aria-hidden="true">Sat 14:20</span></div></div>
   <figure aria-hidden="true">
-    <a class="loupe" href="remote/" tabindex="-1"><div class="join"><div><canvas data-l="speaking"></canvas></div><i></i><div><canvas data-l="speaking"></canvas></div></div><p><span>Connect device</span><span>Connected</span></p></a>
+    <a class="loupe" href="remote/" tabindex="-1"><div class="join"><div><canvas data-l="speaking"></canvas></div><i></i><div><canvas data-l="speaking"></canvas></div></div><p><span>Connect to your Mac</span><span>Connected</span></p></a>
   </figure>
   <div class="intro">
     <h1>Samantha</h1>
@@ -51,10 +51,10 @@
   <div class="in">
     <div class="copy mid">
       <h2 id="home">Your own AI at home</h2>
-      <p>Keep Samantha on a Mac that stays on, like a Mac mini, and talk to her in the room or from any device.</p>
+      <p>Keep Samantha on a Mac that stays on, like a Mac mini, and talk to her in the room or from anywhere.</p>
       <p>With a model on your Mac, nothing goes to an AI cloud, and there’s no AI bill.</p>
     </div>
-    <figure class="diagram" role="img" aria-label="Your devices, a phone, a tablet and another computer, reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps."><div data-fill="home" inert aria-hidden="true"></div></figure>
+    <figure class="diagram" role="img" aria-label="With your passkey, a phone, a tablet and another computer reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps."><div data-fill="home" inert aria-hidden="true"></div></figure>
   </div>
 </section>
 
@@ -109,14 +109,14 @@
   </div>
 </section>
 
-<section class="sec wide" aria-labelledby="device">
+<section class="sec wide" aria-labelledby="remote">
   <div class="in">
     <div class="duo">
-      <h2 id="device">Remote</h2>
+      <h2 id="remote">Remote</h2>
       <div class="copy">
-        <p>Talk or write to her in your device’s browser, and watch your Mac live. Nothing to install, and the link is direct and encrypted.</p>
+        <p>Talk or write to her in a browser, wherever you are, and watch your Mac live. Nothing to install, and the link is direct and encrypted.</p>
         <p>Deleting, paying and unlocking take your Face ID or screen lock. The Mac stays covered, and can’t open its password alone.</p>
-        <p><a class="btn" href="remote/">Connect device</a></p>
+        <p><a class="btn" href="remote/">Connect to your Mac</a></p>
       </div>
     </div>
     <figure role="img" aria-label="A Mac screen covered in dark red with her line and the words This Mac is covered. In front of it a phone. You write: Move dinner with Amy to eight. A live picture of the Mac’s screen shows the calendar. She rings dinner at 19:30, and it moves to 20:00. She says: Done, dinner is at eight. Below are the buttons Voice, Screen and Stop, a field to write and a microphone.">
@@ -132,7 +132,7 @@
           <div class="ask"><span>Ask</span><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></i></div></div>
       </div>
     </figure>
-    <p class="needs">Off until you turn it on. Needs macOS 26 or later on your Mac, and a current Safari or Chrome on the device. <a data-gh="#pair-a-device" href="https://github.com/search?q=samantha-mac&amp;type=repositories">How to pair a device</a></p>
+    <p class="needs">Off until you turn it on. Needs macOS 26 or later on your Mac, and a current Safari or Chrome to connect from. <a data-gh="#add-a-passkey" href="https://github.com/search?q=samantha-mac&amp;type=repositories">How to add a passkey</a></p>
   </div>
 </section>
 
@@ -320,15 +320,15 @@
         <h3>Your AI</h3><p>A model on your Mac, an API key, or skip.</p>
       </li>
       <li>
-        <figure role="img" aria-label="Talk to me from another device: that device's browser, signing in with Face ID, a fingerprint or a passcode, and your Mac's password, asked when you pair a device, with Skip for now and Set up Remote.">
+        <figure role="img" aria-label="Talk to me from anywhere: your browser, signing in with your passkey, and your Mac's password, asked when you add a passkey, with Skip for now and Set up Remote.">
           <div class="win wide" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
-            <h3>Talk to me from another device</h3>
-            <div class="group"><div><span>Your device<small>Its browser, with nothing to install</small></span></div>
-            <div><span>Signing in<small>Face ID, a fingerprint or your device’s&nbsp;passcode</small></span></div>
-            <div><span>Your Mac’s password<small><span class="line">Asked when you pair a device, so it can unlock this Mac.</span><span class="line">It stays on this Mac</span></small></span></div></div></div>
+            <h3>Talk to me from anywhere</h3>
+            <div class="group"><div><span>Your browser<small>Safari or Chrome, with nothing to install</small></span></div>
+            <div><span>Signing in<small>Your passkey, with Face ID, a fingerprint or your screen&nbsp;lock</small></span></div>
+            <div><span>Your Mac’s password<small><span class="line">Asked when you add a passkey, so it can unlock this Mac.</span><span class="line">It stays on this Mac</span></small></span></div></div></div>
             <div class="foot"><div class="steps"><i></i><i></i><i></i><i></i><i class="on"></i><i></i></div><span style="display:flex;gap:8px"><button class="b">Skip for now</button><button class="b go">Set up Remote</button></span></div></div>
         </figure>
-        <h3>Your device</h3><p>Optional, on macOS 26 or later. Pair one to use her from its browser.</p>
+        <h3>Remote</h3><p>Optional, on macOS 26 or later. Add a passkey to use her from a browser.</p>
       </li>
       <li>
         <figure role="img" aria-label="How to talk to me: say Hey Samantha, or press Control Option Space.">
@@ -359,7 +359,7 @@
 <footer class="colophon">
   <div class="in">
     <ul>
-      <li><a href="remote/">Connect device</a></li>
+      <li><a href="remote/">Connect to your Mac</a></li>
       <li><a data-gh="#install" href="https://github.com/search?q=samantha-mac&amp;type=repositories">Install</a></li>
       <li><a data-gh="#troubleshooting" href="https://github.com/search?q=samantha-mac&amp;type=repositories">Troubleshooting</a></li>
       <li><a data-gh="" href="https://github.com/search?q=samantha-mac&amp;type=repositories">Source code</a></li>

@@ -65,7 +65,7 @@ package struct Pill: Equatable {
     var leavesIconAlone: Bool { button == .disconnect }
 
     static func phone(_ name: String, since: Date) -> Pill {
-        Pill(.speaking, "Device connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
+        Pill(.speaking, "Remote connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
     }
 
     static func updated(to version: String) -> Pill {

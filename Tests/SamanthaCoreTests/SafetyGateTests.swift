@@ -847,20 +847,20 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), c) == .allow)
     }
 
-    @Test func aNewPhoneIsPairedOnlyAtTheMac() {
-        var c = context(.ai, "Pair a new phone in your remote settings", app: "Samantha", on: button("Pair a device…"))
+    @Test func aPasskeyIsAddedOnlyAtTheMac() {
+        var c = context(.ai, "Add a passkey in your remote settings", app: "Samantha", on: button("Add a passkey…"))
         (c.isOwn, c.window) = (true, "Remote")
-        #expect(gate.decide(.press(control: 1), c) == .allow)
+        #expect(gate.decide(.press(control: 1), c) == .ask(.password))
         c.place = .phone
         #expect(gate.decide(.press(control: 1), c) == .refuse("that can only be changed at the Mac"))
-        #expect(press(button("Pair"), c) == .refuse("that can only be changed at the Mac"))
+        #expect(press(button("Add"), c) == .refuse("that can only be changed at the Mac"))
         #expect(press(button("Change…", nearby: "Mac’s password"), c) == .refuse("that can only be changed at the Mac"))
         var off = context(.ai, "Turn off remote and forget the Android device in your remote settings", app: "Samantha", on: Target("switch", "Remote"))
         (off.isOwn, off.window, off.place) = (true, "Remote", .phone)
         #expect(gate.decide(.press(control: 1), off) == .allow)
         #expect(press(button("Forget", nearby: "Chrome on Android"), off) == .allow)
         c.window = "Control"
-        #expect(press(button("Pair a device…"), c) == .allow)
+        #expect(press(button("Add a passkey…"), c) == .ask(.password))
     }
 
     @Test func aSettingChangedOnThePhoneIsMadeOnlyAsItsWordsSay() {
@@ -928,7 +928,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(tap(button("Forget", nearby: "Turn on dark mode"), .learned) == .allow)
         #expect(tap(button("Remove", nearby: "Safari"), .control) == .ask(.erase))
         #expect(tap(Target("switch", "Accessibility"), .permissions) == .refuse("that can only be changed at the Mac"))
-        #expect(tap(button("Pair a device…"), .remote) == .refuse("that can only be changed at the Mac"))
+        #expect(tap(button("Add a passkey…"), .remote) == .refuse("that can only be changed at the Mac"))
     }
 
     @Test func aProfileEditedOnThePhoneChangesOnlyTheFieldsItsWordsName() {
@@ -952,26 +952,26 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Delete…"), c) == .ask(.erase))
     }
 
-    @Test func onlyAPersonAtTheMacConfirmsTheNumberThatPairsAPhone() {
+    @Test func onlyAPersonAtTheMacConfirmsTheNumberThatAddsAPasskey() {
         for window in ["Remote", "Set up Samantha"] {
             for place in [UserRequest.Place.mac, .phone] {
-                var c = context(.ai, "Pair my device, press Pair", app: "Samantha")
+                var c = context(.ai, "Add my passkey, press Add", app: "Samantha")
                 (c.isOwn, c.window, c.place) = (true, window, place)
-                for label in ["Pair", "Copy link"] {
+                for label in ["Add", "Copy link"] {
                     guard case .refuse = press(button(label), c) else { Issue.record("\(label) in \(window) from \(place)"); continue }
                 }
             }
-            var phone = context(.ai, "Pair my device", app: "Samantha")
+            var phone = context(.ai, "Add my passkey", app: "Samantha")
             (phone.isOwn, phone.window, phone.place) = (true, window, .phone)
-            guard case .refuse = press(button("Pair a device…"), phone) else { Issue.record("Pair a device… in \(window)"); continue }
+            guard case .refuse = press(button("Add a passkey…"), phone) else { Issue.record("Add a passkey… in \(window)"); continue }
         }
-        var mac = context(.ai, "Pair my device", app: "Samantha")
+        var mac = context(.ai, "Add my passkey", app: "Samantha")
         (mac.isOwn, mac.window) = (true, "Remote")
-        #expect(press(button("Pair a device…"), mac) == .allow)
-        #expect(press(button("Don’t pair"), mac) != .refuse(""))
-        var said = context(.user, "Click Pair", app: "Samantha")
+        #expect(press(button("Add a passkey…"), mac) == .ask(.password))
+        #expect(press(button("Don’t add"), mac) != .refuse(""))
+        var said = context(.user, "Click Add", app: "Samantha")
         (said.isOwn, said.window) = (true, "Remote")
-        #expect(press(button("Pair"), said) == .allow)
+        #expect(press(button("Add"), said) == .allow)
         #expect(press(button("Copy link"), said) == .allow)
         said.place = .phone
         #expect(press(button("Copy link"), said) == .refuse("that can only be changed at the Mac"))
@@ -1630,7 +1630,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func onlyThePhoneUnlocksTheMacAfterFaceIDWhileItIsLocked() {
-        let refused = Decision.refuse("only your paired device unlocks this Mac, after Face ID, while it is locked")
+        let refused = Decision.refuse("only your passkey unlocks this Mac, after Face ID, while it is locked")
         var c = context(.user, "Unlock my Mac", app: "loginwindow")
         (c.place, c.isCheckedByFaceID, c.isLocked) = (.phone, true, true)
         #expect(gate.decide(.unlock, c) == .allow)

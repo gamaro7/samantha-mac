@@ -15,7 +15,7 @@ final class RemoteService {
         case idle
         case password(problem: String?)
         case showing(URL, until: Date)
-        case confirming(name: String, code: String)
+        case confirming(name: String, code: String, syncs: Bool)
     }
 
     static let page = (Bundle.main.object(forInfoDictionaryKey: "SamanthaPage") as? String).flatMap { URL(string: $0) }
@@ -26,7 +26,7 @@ final class RemoteService {
     private var failure: String?
     private var isNetworkRefused = false
 
-    var problem: String? { failure ?? (isNetworkRefused ? "Devices on the same network can’t connect. Click Allow when macOS asks, or turn on Samantha in System Settings, Privacy & Security, Local Network" : nil) }
+    var problem: String? { failure ?? (isNetworkRefused ? "Browsers on the same network can’t connect. Click Allow when macOS asks, or turn on Samantha in System Settings, Privacy & Security, Local Network" : nil) }
 
     @ObservationIgnored var session: () -> Session? = { nil }
     @ObservationIgnored var status: () -> Session.Status? = { nil }
@@ -94,7 +94,7 @@ final class RemoteService {
             return
         }
         begin(signIn, through: toHelper.fileHandleForWriting)
-        (helper, failure, startedAt) = (process, signIn.unread.map { "Pair your devices again. \($0)" }, .now)
+        (helper, failure, startedAt) = (process, signIn.unread.map { "Add your passkeys again. \($0)" }, .now)
         let reading = fromHelper.fileHandleForReading
         Task.detached { [weak self] in
             for try await line in reading.bytes.lines {
@@ -179,7 +179,7 @@ final class RemoteService {
 
     func pairPhone(confirmed: Bool = false) async {
         guard visits != nil, let page else { return }
-        if !confirmed { guard await Self.ownerConfirms("pair a device") else { return } }
+        if !confirmed { guard await Self.ownerConfirms("add a passkey") else { return } }
         guard let secret = visits?.invite() else { return }
         let until = Date.now + SignIn.invitationLife
         pairing = .showing(URL(string: page.absoluteString + "#pair=" + secret.base64URL) ?? page, until: until)
@@ -225,7 +225,7 @@ final class RemoteService {
         do {
             try signIn.save(to: own.devices)
             failure = nil
-        } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
+        } catch { failure = "Your passkeys couldn’t be saved: \(error.explained)" }
         devices = signIn.devices
     }
 
@@ -359,11 +359,11 @@ final class RemoteService {
                 if let signIn = visits?.signIn { keep(signIn) }
                 if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):
-                pairing = .confirming(name: pending.name, code: pending.code)
+                pairing = .confirming(name: pending.name, code: pending.code, syncs: pending.syncs)
                 showPane()
             case .visit(let device):
                 visitor = device
-                phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A device")
+                phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A browser")
                 startOver()
                 followLock()
                 refreshSettings()
@@ -472,11 +472,11 @@ final class RemoteService {
     private var beforeUpdating: String? {
         guard locksToUpdate() else { return nil }
         let isOpenedFromHere = devices.contains { $0.id == visitor && $0.hasPassword }
-        return isOpenedFromHere ? "The Mac locks first.\nUnlock it from here afterwards." : "The Mac locks first.\nThis device can’t unlock it afterwards."
+        return isOpenedFromHere ? "The Mac locks first.\nUnlock it from here afterwards." : "The Mac locks first.\nYour passkey can’t unlock it afterwards."
     }
 
     private func update(isApproved: Bool) async {
-        if let problem = isApproved ? await update() : "Your device couldn’t be checked." { tellUpdate(problem, isGoing: false) }
+        if let problem = isApproved ? await update() : "Your passkey couldn’t be checked." { tellUpdate(problem, isGoing: false) }
     }
 
     func follow(_ updating: Updates.State) {
@@ -519,7 +519,7 @@ final class RemoteService {
 
     private func openMac(_ opening: Data?) async {
         guard !isUnlocking else { return }
-        guard let opening else { return askToUnlock("Your device couldn’t be checked. Try again.") }
+        guard let opening else { return askToUnlock("Your passkey couldn’t be checked. Try again.") }
         (isUnlocking, whyLocked) = (true, nil)
         let problem = await unlock(opening)
         isUnlocking = false
@@ -529,8 +529,8 @@ final class RemoteService {
     func summary(isOn: Bool, _ name: String) -> String {
         if let unavailable = Self.unavailable { return unavailable }
         if let problem, isOn { return problem }
-        if !isOn { return "Talk to \(name) from another device’s browser. Off until you turn it on" }
-        return devices.isEmpty ? "Pair a device to reach this Mac" : "Your paired devices can reach this Mac"
+        if !isOn { return "Talk to \(name) from a browser, wherever you are. Off until you turn it on" }
+        return devices.isEmpty ? "Add a passkey to reach this Mac" : "Any browser with your passkey can reach this Mac"
     }
 
     private func fromPhone(_ text: String) {

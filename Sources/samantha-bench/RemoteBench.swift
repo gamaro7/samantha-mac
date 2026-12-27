@@ -134,7 +134,7 @@ enum RemoteBench {
                         settings.settings = [
                             PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
                             PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
-                            PhoneSetting(.remote, "Cover", note: "Hides every screen from the device’s first request. A touch at the Mac locks it", .toggle, value: "On"),
+                            PhoneSetting(.remote, "Cover", note: "Hides every screen from your first request. A touch at the Mac locks it", .toggle, value: "On"),
                             PhoneSetting(.remote, "Cover shows", .choice, value: "Her animation", options: ["Her animation", "Black"]),
                             PhoneSetting(.ai, "AI in use", .info, value: "DeepSeek", isAtMacOnly: true),
                             PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis"),
@@ -208,7 +208,7 @@ enum RemoteBench {
                         _ = try await phone.evaluate("(() => { document.getElementById('link').value = '\(origin)/remote/#pair=\(code)'; document.getElementById('paste').requestSubmit(); return {} })()")
                     }
                     try await paste("short")
-                    try await phone.when("document.getElementById('hint').textContent.startsWith('That isn’t a pairing link.')")
+                    try await phone.when("document.getElementById('hint').textContent.startsWith('That isn’t a link from your Mac.')")
                     try await shoot("pair")
                     try await place()
                     try await paste(secret.base64URL)
@@ -282,7 +282,7 @@ enum RemoteBench {
                 try await phone.when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'DeepSeek'")
                 try await phone.click("#back")
                 try await phone.click("[data-pane=Remote]")
-                try await phone.when("document.querySelector('[data-forget]')")
+                try await phone.when("document.querySelector('.used')?.textContent === 'Chrome on MacConnected now' && document.querySelector('[data-forget]').dataset.loss.startsWith('Chrome on Mac can’t connect any more.')")
                 try await shoot("remote")
                 try await phone.click("#back")
                 try await phone.click("#back")

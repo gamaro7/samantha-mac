@@ -5,6 +5,7 @@ public struct Passkey: Codable, Equatable, Sendable {
     public let id: Data
     public let publicKey: Data
     public internal(set) var signCount: UInt32
+    public internal(set) var syncs: Bool?
 
     public enum Problem: Error, Equatable {
         case broken, wrongKind, wrongChallenge, wrongOrigin, wrongSite, noFaceID, notES256, wrongKey, badSignature, replayed
@@ -30,7 +31,7 @@ public struct Passkey: Codable, Equatable, Sendable {
         guard let signed = try? P256.Signing.ECDSASignature(derRepresentation: signature) else { throw .badSignature }
         guard key.isValidSignature(signed, for: authenticatorData + Data(SHA256.hash(data: clientData))) else { throw .badSignature }
         guard auth.signCount == 0 && signCount == 0 || auth.signCount > signCount else { throw .replayed }
-        signCount = auth.signCount
+        (signCount, syncs) = (auth.signCount, auth.syncs)
     }
 
     private static func check(_ clientData: Data, kind: String, _ expected: Expected) throws(Problem) {
@@ -41,7 +42,7 @@ public struct Passkey: Codable, Equatable, Sendable {
     }
 
     private struct Authenticator {
-        let signCount: UInt32
+        let signCount: UInt32, syncs: Bool
         var attested: Passkey?
 
         init(_ data: Data, site: String) throws(Problem) {
@@ -50,6 +51,7 @@ public struct Passkey: Codable, Equatable, Sendable {
             guard Data(bytes[0..<32]) == Data(SHA256.hash(data: Data(site.utf8))) else { throw .wrongSite }
             let flags = bytes[32]
             guard flags & 0x01 != 0, flags & 0x04 != 0 else { throw .noFaceID }
+            syncs = flags & 0x08 != 0
             signCount = bytes[33..<37].reduce(0) { $0 << 8 | UInt32($1) }
             guard flags & 0x40 != 0 else { return }
             guard bytes.count >= 55 else { throw .broken }
@@ -60,7 +62,7 @@ public struct Passkey: Codable, Equatable, Sendable {
             guard key[1]?.int == 2, key[3]?.int == -7, key[-1]?.int == 1, let x = key[-2]?.data, let y = key[-3]?.data, x.count == 32, y.count == 32 else { throw .notES256 }
             let point = Data([4]) + x + y
             guard (try? P256.Signing.PublicKey(x963Representation: point)) != nil else { throw .wrongKey }
-            attested = Passkey(id: id, publicKey: point, signCount: signCount)
+            attested = Passkey(id: id, publicKey: point, signCount: signCount, syncs: syncs)
         }
     }
 }

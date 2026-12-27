@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://tracker.openwebtorrent.com wss://tracker.webtorrent.dev https://api.github.com; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>Samantha, from another device</title>
-<meta name="description" content="Write or talk to the Samantha on your Mac from this device’s browser, over a direct, encrypted link.">
+<title>Samantha, in your browser</title>
+<meta name="description" content="Write or talk to the Samantha on your Mac from this browser, over a direct, encrypted link.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Samantha">
-<meta property="og:title" content="Samantha, from another device">
-<meta property="og:description" content="Write or talk to the Samantha on your Mac from this device’s browser, over a direct, encrypted link.">
+<meta property="og:title" content="Samantha, in your browser">
+<meta property="og:description" content="Write or talk to the Samantha on your Mac from this browser, over a direct, encrypted link.">
 <meta property="og:image" content="https://samantha-mac.github.io/images/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -33,7 +33,7 @@
   <div class="panel" aria-live="polite">
     <canvas data-l="speaking" aria-hidden="true"></canvas>
     <h1 data-slot="title"></h1>
-    <div class="text"><p data-slot="text"></p><ol class="steps"><li><span>In Samantha’s Settings on your Mac, <b>Remote</b>, click <b>Pair a device…</b></span></li><li><span>Scan the code, or click <b>Copy link</b> and paste it here.</span></li></ol></div>
+    <div class="text"><p data-slot="text"></p><ol class="steps"><li><span>In Samantha’s Settings on your Mac, <b>Remote</b>, click <b>Add a passkey…</b></span></li><li><span>Scan the code, or click <b>Copy link</b> and paste it here.</span></li></ol></div>
     <div class="act" data-slot="main"></div>
     <div class="act" data-slot="other"></div>
     <span class="hint" id="hint" data-slot="hint"></span>
@@ -49,12 +49,12 @@
   <form method="dialog"><h2 id="guide-title" tabindex="-1" autofocus>How it works</h2><button class="b">Done</button></form>
   <div class="read" tabindex="0" role="group" aria-labelledby="guide-title">
     <div class="intro"><div class="join" aria-hidden="true"><div><canvas data-l="speaking"></canvas></div><i></i><div><canvas data-l="speaking"></canvas></div></div>
-    <p>Samantha lives on your Mac. This page lets you use her from this device.</p></div>
+    <p>Samantha lives on your Mac. This page lets you use her from this browser.</p></div>
     <h3 class="sh">Getting in</h3>
     <div class="group">
-      <div data-ic="phone"><span>Pair once<small>Turn on Remote in Samantha’s Settings on your Mac and click <b>Pair a device…</b> Scan the code, or paste its link here, within 2 minutes. This device makes a passkey and shows a number. Click <b>Pair</b> on the Mac if it shows the same one, then type the Mac’s password there, so this device can unlock it.</small></span></div>
-      <div data-ic="person"><span>Sign in<small>This device checks it’s you by face, fingerprint or screen lock. You’re signed out after 10 minutes without use, never during a task, or when another device signs in.</small></span></div>
-      <div data-ic="lock"><span>Straight to your Mac<small>The two connect directly, encrypted. Public services only introduce them: they see internet addresses and messages they can’t read. On a strict Wi-Fi, your Mac opens a port for this device alone, and closes it once you’re connected.</small></span></div>
+      <div data-ic="phone"><span>Add a passkey once<small>Turn on Remote in Samantha’s Settings on your Mac and click <b>Add a passkey…</b> Scan the code, or paste its link here, within 2 minutes. This page makes the passkey and shows a number. Click <b>Add</b> on the Mac if it shows the same one, then type the Mac’s password there, so your passkey can unlock it.</small></span></div>
+      <div data-ic="person"><span>Sign in<small>Your passkey checks it’s you by face, fingerprint or screen lock. You’re signed out after 10 minutes without use, never during a task, or when another browser signs in.</small></span></div>
+      <div data-ic="lock"><span>Straight to your Mac<small>The two connect directly, encrypted. Public services only introduce them: they see internet addresses and messages they can’t read. On a strict Wi-Fi, your Mac opens a port for this connection alone, and closes it once you’re connected.</small></span></div>
     </div>
     <h3 class="sh">Using her</h3>
     <div class="group">
@@ -65,14 +65,14 @@
     <h3 class="sh">Your Mac meanwhile</h3>
     <div class="group">
       <div data-ic="shield"><span>Covered<small>From your first request, its screens are covered, unless you turn off <b>Cover</b>, and its keyboard, mouse and trackpad do nothing. A touch there stops her and locks the Mac. The cover stays after your visit. With it off, the Mac locks when your visit ends.</small></span></div>
-      <div data-ic="lockshield"><span>If it’s locked<small>Tap <b>Unlock it</b>. Your Mac types its own password. It never comes to this device, and opens only when this device confirms it’s you.</small></span></div>
-      <div data-ic="hand"><span>What stays here<small>The passkey and your Voice choice. No key, conversation or picture.</small></span></div>
-      <div data-ic="cursor"><span>To stop<small><b>Sign Out</b> ends a visit. Forget a device or turn Remote off in Settings, <b>Remote</b>, here or on the Mac.</small></span></div>
+      <div data-ic="lockshield"><span>If it’s locked<small>Tap <b>Unlock it</b>. Your Mac types its own password. It never comes here, and opens only with your passkey, after Face ID or your screen lock.</small></span></div>
+      <div data-ic="hand"><span>What stays here<small>The passkey, which can sync to your other browsers, and your Voice choice. No key, conversation or picture.</small></span></div>
+      <div data-ic="cursor"><span>To stop<small><b>Sign Out</b> ends a visit. Forget a passkey or turn Remote off in Settings, <b>Remote</b>, here or on the Mac.</small></span></div>
     </div>
     <h3 class="sh">What it needs</h3>
     <div class="group">
       <div data-ic="laptop"><span>Your Mac<small>macOS 26 or later, awake, with Samantha open and Remote on.</small></span></div>
-      <div data-ic="phone"><span>This device<small>Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later.</small></span></div>
+      <div data-ic="phone"><span>This browser<small>Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later.</small></span></div>
     </div>
   </div>
 </dialog>
