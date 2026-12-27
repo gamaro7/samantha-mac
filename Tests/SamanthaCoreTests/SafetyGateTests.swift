@@ -977,6 +977,37 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Copy link"), said) == .refuse("that can only be changed at the Mac"))
     }
 
+    @Test func onlyAPersonConnectsAPlan() {
+        let onlyYou = Decision.refuse("only you can connect your own plan")
+        for window in ["AI", "Set up Samantha", ""] {
+            for label in ["Continue with ChatGPT", "Use this plan", "Sign in"] {
+                for (origin, decision) in [(.ai, onlyYou), (.user, .allow)] as [(ActionContext.Origin, Decision)] {
+                    for place in [UserRequest.Place.mac, .phone] {
+                        var c = context(origin, "Connect my ChatGPT plan, press \(label)", app: "Samantha")
+                        (c.isOwn, c.window, c.place) = (true, window, place)
+                        #expect(press(button(label), c) == decision, "\(label) in \(window) by \(origin) at \(place)")
+                        c.focus = button(label)
+                        #expect(key("space", c) == decision, "space on \(label) in \(window) by \(origin) at \(place)")
+                    }
+                }
+            }
+        }
+        let elsewhere = context(.ai, "Sign in to my account, press Sign in", app: "Safari")
+        #expect(press(button("Sign in"), elsewhere) != onlyYou)
+    }
+
+    @Test func theAIIsChangedFromThePhoneAsAtTheMac() {
+        for origin in [ActionContext.Origin.ai, .user] {
+            for label in ["Connect", "Set up", "Add key", "Change key…", "Change model…", "Add an API key…", "Use", "API key", "Claude plan", "ChatGPT plan", "Remove key…", "Remove Key", "Sign out…", "Stop using the plan…"] {
+                var mac = context(origin, "Press \(label)", app: "Samantha")
+                (mac.isOwn, mac.window) = (true, "AI")
+                var phone = mac
+                phone.place = .phone
+                #expect(press(button(label), phone) == press(button(label), mac), "\(label) by \(origin)")
+            }
+        }
+    }
+
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {
         let phone: ActionContext = {
             var c = context(.ai, "Tidy my downloads", app: "Finder", on: button("Delete"))

@@ -16,6 +16,7 @@ public struct SafetyGate: Sendable {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
         if c.origin == .ai, c.isOwn, isPairing(action, c) { return .refuse("only you can copy the link or confirm the number that adds a passkey") }
+        if c.origin == .ai, c.isOwn, isLinking(action, c) { return .refuse("only you can connect your own plan") }
         let decision = judge(action, c)
         if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, !(risk == .send && c.sentBefore), !c.isOwn || isWanted(action, c), isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && !isWanted(action, c), c.origin == .ai, action.changes else { return decision }
@@ -56,7 +57,12 @@ public struct SafetyGate: Sendable {
         Self.pairing.contains(c.window) && acted(action, c).map { [["add"], ["copy", "link"]].contains(Words.normalized($0.label)) } == true
     }
 
+    private func isLinking(_ action: Action, _ c: ActionContext) -> Bool {
+        acted(action, c).map { Self.linking.contains(Words.normalized($0.label)) } == true
+    }
+
     private static let pairing: Set<String> = [SettingsPane.remote.rawValue, Samantha.setupWindow]
+    private static let linking = ["Continue with ChatGPT", "Use this plan", "Sign in"].map(Words.normalized)
 
     private static func isMoving(_ action: Action, _ acted: (role: String, label: String)) -> Bool {
         if case .key(let combo) = action, !combo.modifiers.contains(.cmd), !["esc", "tab"].contains(combo.key) { return false }
