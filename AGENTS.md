@@ -28,6 +28,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 
 - Approval of the mockups in `docs/mockups.html`, before building any new interface
 - The DeepSeek API key, or any other AI key. The user pastes it into Samantha's AI settings themselves. Never ask for it in chat.
+- Signing in to ChatGPT or Claude Code, in the app or for a benchmark
 - The Keychain approval for the signing certificate, and macOS permissions
 - Any target that is missed or needs to change
 - Any change to the built-in characters or the design

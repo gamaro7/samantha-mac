@@ -30,7 +30,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/SamanthaSpeech` | Listening with Parakeet, speaking with Kokoro, the audio engine and which models to download |
 | `Sources/samantha-voice` | The small helper her voice runs in |
 | `Sources/SamanthaControl` | Reading the screen and clicking, typing and pressing keys in other apps |
-| `Sources/SamanthaBrain` | The connections to Claude, DeepSeek, OpenAI and a model on the Mac, the test a model on the Mac passes first, and what she is told |
+| `Sources/SamanthaBrain` | The connections to Claude, DeepSeek, OpenAI, a ChatGPT or Claude plan and a model on the Mac, the test a model on the Mac passes first, and what she is told |
 | `Sources/SamanthaSession` | The conversation: waking, interrupting, acting, history, notes and learning |
 | `Sources/SamanthaRemote` | Remote's rules: adding a passkey, signing in, visits, their messages, and what is sealed by the security chip |
 | `Sources/SamanthaUpdate` | What a new version must prove before it may take her place, the exchange, and the way back |

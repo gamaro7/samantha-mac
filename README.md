@@ -55,7 +55,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 
 Keep Samantha on a Mac that stays on, like a Mac mini. Talk to her in the room, or from your phone, tablet or another computer, with [Remote](#remote).
 
-With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. Or add your own key for Claude, DeepSeek or OpenAI.
+With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.
 
 <p align="center">
   <img src="docs/images/own-ai-at-home.webp" width="100%" alt="With your passkey, a phone, a tablet and another computer reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
@@ -82,7 +82,7 @@ Mac apps tell macOS what is in their windows: each button, field and link, with 
 She hears, speaks and thinks on your Mac, with your own model.
 
 <p align="center">
-  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
+  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your plan or your own key, and then what goes to your AI leaves your Mac.">
 </p>
 
 <details>
@@ -92,7 +92,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 - Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or Remote is connected.
 - What is in password fields, password managers and apps you exclude.
-- Your API keys, sealed by this Mac's security chip. Each goes only to its own AI.
+- Your API keys and your ChatGPT sign-in, sealed by this Mac's security chip. Each goes only to its own AI. For a Claude plan, Claude Code keeps the sign-in, and Samantha never sees it.
 - Your history, notes, what she learned and settings, apart from the parts below.
 - With a model on your Mac, everything a cloud AI would get, except for one of Ollama's cloud models, or a server you name on another computer.
 
@@ -111,7 +111,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Goes to your browser, with Remote on**
 
-- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys and the Mac's password. They go encrypted, straight to that browser.
+- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys, sign-ins and the Mac's password. They go encrypted, straight to that browser.
 
 **Other connections**
 
@@ -178,7 +178,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 1. **Character.** Samantha, Jarvis or Alfred, and your name.
 2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
 3. **Ears and voice.** About 920 MB, once. The first start takes a few minutes.
-4. **Your AI.** A model on your Mac, an API key, or skip: instant commands work without it.
+4. **Your AI.** A model on your Mac, your ChatGPT or Claude plan, an API key, or skip: instant commands work without it.
 5. **Remote.** Optional, on macOS 26 or later. Add a passkey to use her from a browser. See [Remote](#remote).
 6. **How to talk to her.** A short guide, kept under **Help**.
 
@@ -255,7 +255,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
-- **Only at the Mac:** permissions, adding a passkey, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, and making, importing, exporting, resetting or deleting a character.
+- **Only at the Mac:** permissions, adding a passkey, the Mac's password, the AI, its keys and sign-ins, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, and making, importing, exporting, resetting or deleting a character.
 - **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once Remote is disconnected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. After a restart, log in at the Mac first.
 - **How the password is kept.** Locked twice: by the Mac's security chip, and by a key from your passkey. It opens only with your passkey's answer, after Face ID or the screen lock, and each answer works once. Forgetting a passkey deletes its copy, and turning Remote off deletes them all.
@@ -388,7 +388,19 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 | DeepSeek | DeepSeek Flash | DeepSeek Flash | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
 | OpenAI | GPT-6 Luna | GPT-6.1 Terra | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
 
+Claude and OpenAI also take a plan, in place of a key. A ChatGPT plan that doesn't list one of these models gets the first one it lists.
+
 Thinking off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the AI can think. You can choose a level for everything in Settings, **AI**; Claude then moves up to Claude Opus 5.5 after two failed steps.
+
+**Your ChatGPT plan**
+
+In Settings, **AI**, choose **Connect** next to **OpenAI**, then **Continue with ChatGPT**, and sign in in your browser. There is nothing to install. **Manage usage** opens what you have used and the limit for Samantha, in ChatGPT's settings.
+
+**Your Claude plan**
+
+It works through [Claude Code](https://code.claude.com/docs/en/setup#install-claude-code), installed on this Mac and signed in with your plan. Then choose **Connect** next to **Claude**, and **Use this plan**. Samantha starts Claude Code without its own tools, so it can only suggest steps, and each passes the safety gate. If it is signed in with an API key instead, she doesn't use it as a plan.
+
+Claude Code and its use with other apps follow [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance), which can change.
 
 **A model on your Mac**
 
@@ -408,9 +420,9 @@ Thinking off is fastest and suits most requests. After two failed steps in a tas
 
 **Keys and cost**
 
-Save a key for each AI, and **Use** switches between them. **⋯** changes or removes a key or a model, and opens **Billing**. Removing the AI in use switches to another you connected, a model on your Mac first.
+**Use** switches between the AIs you connected, and with both a plan and a key, **⋯** chooses which one. **⋯** also changes or removes a key or a model, signs out of a plan, and opens **Billing** or **Manage usage**. Removing the key or model in use switches to another you connected, a model on your Mac first. A plan never moves on to a key by itself, not at its limit and not when you leave it.
 
-You pay your provider for what you use. Settings, **AI** shows today's tokens and can set a **Daily limit**. When you reach it, **Raise limit** adds the same amount again for today, and instant commands still work.
+With a key, you pay your provider for what you use. A plan's limit is shared with your other apps, and what the provider may do with what you say follows your account's settings there. Settings, **AI** shows today's tokens and can set a **Daily limit**. When you reach it, **Raise limit** adds the same amount again for today, and instant commands still work.
 
 ## Instant commands
 
@@ -474,7 +486,7 @@ Your own words work too, such as “slow down” or “halfway”. Moving the mo
   </picture>
 </p>
 
-Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out, and card numbers are hidden. **Delete my data** there removes everything she keeps, with your keys, your passkeys, the Mac's password and the speech models, then quits.
+Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out, and card numbers are hidden. **Delete my data** there removes everything she keeps, with your keys, sign-ins, passkeys, the Mac's password and the speech models, then quits.
 
 ## Menu bar
 
@@ -543,7 +555,8 @@ The first choice listed is the one she starts with.
 | | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
 | | **Microphone** | **Same as the Mac**, or one you connected. When yours is gone she says so and hears nothing until it's back. **Use the Mac's** helps out until then |
 | | **Speaker** | **Same as the Mac**, or one you connected. When yours is gone she answers in words |
-| **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [AI](#ai) |
+| **AI** | **Set up**, **Connect**, **Add key** and **Use** | Connects a model on your Mac, a plan or a key, as in [AI](#ai) |
+| | **Manage usage** | Opens your plan's usage, while a plan is in use |
 | | **Thinking** | Off, or a level the AI in use has, like Low, High or Max. She turns it on by herself after two failed steps |
 | | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
@@ -575,7 +588,7 @@ The first choice listed is the one she starts with.
 | Problem | What to do |
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
-| No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
+| No AI after moving to a new Mac | Paste your key or sign in again in Settings, **AI** |
 | She doesn't hear you | Her microphone is off while the Mac is covered or Remote is connected. A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose another microphone in Settings, **Voice** |
 | She can't find your microphone or speaker | The one chosen in Settings, **Voice** isn't connected. Connect it, or click **Use the Mac's**, which lasts until it's back |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. Screen Recording may need her reopened |
@@ -587,7 +600,7 @@ The first choice listed is the one she starts with.
 | She mishears | She understands English only, and strong accents less well. If she misses her name, press ⌃⌥ Space |
 | Her icon isn't in the menu bar | macOS hides icons that don't fit, for example beside the notch. Quit other menu bar apps. Or open Samantha again from Applications, and turn off **Menu bar only** in Settings, **General**, to have her pill |
 | She shows “My voice failed” or “My ears failed” | The words after it say why. Quit and open her again |
-| The AI doesn't answer | The pill under her icon and the menu say why. When you can fix it, there is a button, such as **Change key**, **Add credit** or **Raise limit** |
+| The AI doesn't answer | The pill under her icon and the menu say why. When you can fix it, there is a button, such as **Change key**, **Sign in**, **Manage usage** or **Raise limit** |
 
 ## Build from source
 

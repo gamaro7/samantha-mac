@@ -91,7 +91,7 @@ whenSeen($('.saids .screen'),async el=>{const hills=el.querySelector('.hills');
   await wait(scrolls?1500:650);chip.classList.remove('on')}});
 
 const choices=$('.choices .body'),MODEL='qwen3.5:27b';
-const pane=mac=>g(mac,...['Claude','DeepSeek','OpenAI'].map(cloud=>r(cloud,'Not connected',btn('Add key'))));
+const pane=mac=>g(mac,...['Claude','DeepSeek','OpenAI'].map(cloud=>cloud==='DeepSeek'?r(cloud,'Not connected',btn('Add key')):r(cloud,'Your plan or an API key',btn('Connect'))));
 const ready=()=>pane(r('On this Mac','Ollama, LM Studio or llama.cpp',btn('Set up')));
 const room=()=>{const shown=choices.innerHTML;choices.style.minHeight='';choices.innerHTML=pane(onThisMac(MODEL,true));choices.style.minHeight=choices.offsetHeight+'px';choices.innerHTML=shown};
 addEventListener('resize',room);choices.innerHTML=ready();room();
