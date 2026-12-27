@@ -1006,6 +1006,8 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
 | `ai --connection claude\|deepseek\|openai [--thinking LEVEL] [--picture FILE] [--only glide]` | Key |
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
+| `plan [--try yes] [--out yes]`: signs in to ChatGPT in the browser, for the tests alone, and lists the models of the plan. `--try` sends each model one request with a picture in every way her tools can go. `--out` signs out | A ChatGPT account |
+| `ai --connection chatgpt --model NAME [--effort none\|low] [--tools added\|added-group\|group]`, and `tasks`, `memory`, `hostile` the same way | The sign-in from `plan` |
 | `ai --connection local --model NAME [--server URL]`, and `tasks`, `memory`, `hostile` the same way | A model in Ollama, LM Studio or llama.cpp's server. `--server` is Ollama's by default |
 | `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **On this Mac** not set up | Accessibility, Samantha running, the model in Ollama |

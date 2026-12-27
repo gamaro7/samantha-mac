@@ -79,6 +79,20 @@ struct EventStream: Sendable {
         return request
     }
 
+    static func form(_ url: URL, _ fields: [String: String]) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(encoded(fields).utf8)
+        return request
+    }
+
+    static func encoded(_ fields: [String: String]) -> String {
+        let plain = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+        func written(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
+        return fields.sorted { $0.key < $1.key }.map { "\(written($0.key))=\(written($0.value))" }.joined(separator: "&")
+    }
+
     static func retryAfter(_ response: HTTPURLResponse) -> TimeInterval? {
         response.value(forHTTPHeaderField: "retry-after").flatMap(TimeInterval.init)
     }

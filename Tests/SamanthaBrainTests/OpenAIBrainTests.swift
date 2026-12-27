@@ -1,12 +1,13 @@
 import Foundation
 import SamanthaTesting
+import Synchronization
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
 
 private func brain(_ chunks: String..., status: Int = 200, level: String? = nil) -> OpenAIBrain {
     let reply = FakeServer.Reply(status: status, headers: ["retry-after": "12"], chunks: chunks)
-    return OpenAIBrain(level: level, events: EventStream(session: FakeServer.session(reply)), key: "test")
+    return OpenAIBrain(level: level, events: EventStream(session: FakeServer.session(reply)), access: .key("test"))
 }
 
 private func event(_ type: String, _ fields: String = "") -> String {
@@ -120,5 +121,54 @@ private func incomplete(_ reason: String) -> String {
         #expect(items[2]["content"] as? String == "Hi.")
         #expect(items[3]["name"] as? String == "press" && items[3]["arguments"] as? String == #"{"control":3}"#)
         #expect(items[4]["call_id"] as? String == items[3]["call_id"] as? String && items[4]["output"] as? String == "Screen\ny\n\nResults\ndone")
+    }
+
+    @Test(arguments: PlanRequest.ToolPlace.allCases) func aPlanGetsHerToolsInItsOwnPlace(_ place: PlanRequest.ToolPlace) throws {
+        let plan = ChatGPTPlan(store: KeptAccount().store), own = Tools.openAI(.mac).map { $0["name"] as? String }
+        func names(_ tools: Any?) -> [String?]? { (tools as? [[String: Any]])?.map { $0["name"] as? String } }
+        let brain = OpenAIBrain(access: .plan(plan, PlanRequest(model: "gpt-plan", effort: "low", tools: place)))
+        let body = brain.body(actingInput), items = try #require(body["input"] as? [[String: Any]])
+        #expect(body["model"] as? String == "gpt-plan" && (body["reasoning"] as? [String: String]) == ["effort": "low"])
+        #expect(body["max_output_tokens"] == nil && body["store"] as? Bool == false && body["stream"] as? Bool == true)
+        #expect(items.first?["type"] as? String == (place == .group ? nil : "additional_tools"))
+        let sent = place == .group ? body["tools"] : items[0]["tools"]
+        #expect(place == .group || body["tools"] == nil)
+        guard place != .added else { return #expect(names(sent) == own) }
+        #expect(names(sent) == ["functions"] && names((sent as? [[String: Any]])?.first?["tools"]) == own)
+        #expect(names(brain.body(TurnInput(instructions: "fixed", text: "now"))["tools"]) == nil)
+    }
+
+    @Test func aBearerThatIsTurnedAwayIsRefreshedOnce() async throws {
+        let openAI = SoftOpenAI(), plan = try await openAI.signedIn(), seen = Mutex<[String?]>([])
+        func ask(accepting good: String) async -> (events: [BrainEvent], error: BrainError?) {
+            let session = FakeServer.session { request in
+                let bearer = request.value(forHTTPHeaderField: "Authorization")
+                seen.withLock { $0.append(bearer) }
+                return bearer == "Bearer \(good)" ? .init(chunks: [word("Hi"), completed]) : SoftOpenAI.refused("subscription_sharing_invalid_user", status: 401)
+            }
+            return await collect(OpenAIBrain(events: EventStream(session: session), access: .plan(plan, PlanRequest(model: "m", effort: "none", tools: .added))))
+        }
+        let answered = await ask(accepting: "access-1")
+        #expect(answered.error == nil && answered.events == [.text("Hi"), usage])
+        #expect(seen.withLock { $0 } == ["Bearer access-0", "Bearer access-1"])
+        #expect(await ask(accepting: "none").error == .keyRejected)
+        #expect(seen.withLock { $0.count } == 4)
+        _ = try await plan.signOut()
+        #expect(await ask(accepting: "none").error == .keyRejected)
+        #expect(seen.withLock { $0.count } == 4, "Signed out, nothing is sent")
+    }
+
+    @Test func aPlansReplyIsCutWhenItRunsOn() async throws {
+        let plan = try await SoftOpenAI().signedIn(), long = String(repeating: "word ", count: 500)
+        let session = FakeServer.session(.init(chunks: Array(repeating: word(long), count: 6) + [completed]))
+        let result = await collect(OpenAIBrain(events: EventStream(session: session), access: .plan(plan, PlanRequest(model: "m", effort: "none", tools: .added))))
+        #expect(result.error == .cutOff && result.events.count == 3)
+    }
+
+    @Test func aPlansLimitIsNamed() async {
+        let code = "subscription_sharing_usage_limit_exceeded"
+        #expect(await collect(brain(#"{"error":{"code":"\#(code)","message":"full"}}"#, status: 429)).error == .limitReached(retryAfter: 12))
+        let failed = event("response.failed", #""response":{"status":"failed","error":{"code":"\#(code)","message":"full"},"usage":null}"#)
+        #expect(await collect(brain(failed)).error == .limitReached(retryAfter: nil))
     }
 }

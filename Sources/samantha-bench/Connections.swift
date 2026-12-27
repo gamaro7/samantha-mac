@@ -19,7 +19,24 @@ enum Connections {
 
     private static let providers: [String: Connection.Provider] = ["claude": .claude, "deepseek": .deepSeek, "openai": .openAI]
 
-    static func server(_ options: Options) -> URL? { providers[options.string("connection", "")].map { Connection($0).server } }
+    static let plan: ChatGPTPlan = {
+        let folder = URL.applicationSupportDirectory.appending(path: "Samantha Bench", directoryHint: .isDirectory)
+        return ChatGPTPlan(store: .sealed(in: folder.appending(path: "ChatGPT plan"), by: Sealer(folder: folder)))
+    }()
+
+    static func server(_ options: Options) -> URL? {
+        let chosen = options.string("connection", "")
+        return (chosen == "chatgpt" ? .openAI : providers[chosen]).map { Connection($0).server }
+    }
+
+    private static func planBrain(_ options: Options, level: String?) async throws -> (any Brain, name: String) {
+        guard await plan.isConnected else { throw BenchError("Sign in first, with samantha-bench plan") }
+        let model = options.string("model", ""), effort = options.string("effort", "none"), place = options.string("tools", PlanRequest.ToolPlace.added.rawValue)
+        guard !model.isEmpty, let tools = PlanRequest.ToolPlace(rawValue: place) else {
+            throw BenchError("Use --connection chatgpt --model NAME [--effort none|low] [--tools \(PlanRequest.ToolPlace.allCases.map(\.rawValue).joined(separator: "|"))]")
+        }
+        return (plan.brain(PlanRequest(model: model, effort: effort, tools: tools), level: level), "ChatGPT plan, \(model), effort \(level ?? effort), tools \(place)")
+    }
 
     static func brain(_ options: Options) async throws -> (any Brain, name: String) {
         let chosen = options.string("connection", ""), thinking = options.string("thinking", "off"), level = thinking == "off" ? nil : thinking
@@ -27,9 +44,10 @@ enum Connections {
             let delay = options.int("delay", 600)
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
         }
+        if chosen == "chatgpt" { return try await planBrain(options, level: level) }
         var local = chosen == "local" ? try localModel(options) : nil
         if let model = local { local?.levels = await LocalTrial.levels(of: model) }
-        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, deepseek, openai, local or fake") }
+        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, deepseek, openai, chatgpt, local or fake") }
         let connection = Connection(provider, level: level, local: local)
         guard connection.level == level else { throw BenchError("Use --thinking with \((["off"] + connection.levels).joined(separator: ", "))") }
         let temperature = Double(options.string("temperature", ""))

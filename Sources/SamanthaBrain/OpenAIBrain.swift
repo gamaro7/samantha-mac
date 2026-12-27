@@ -1,33 +1,67 @@
 import Foundation
 
+package struct PlanRequest: Sendable {
+    package enum ToolPlace: String, CaseIterable, Sendable { case added, addedGroup = "added-group", group }
+
+    let model: String, effort: String, tools: ToolPlace
+
+    package init(model: String, effort: String, tools: ToolPlace) { (self.model, self.effort, self.tools) = (model, effort, tools) }
+}
+
 struct OpenAIBrain: Brain {
+    enum Access: Sendable {
+        case key(String?), plan(ChatGPTPlan, PlanRequest)
+
+        func bearer() async throws -> String {
+            switch self {
+            case .key(nil): throw BrainError.notConnected
+            case .key(let key?): return key
+            case .plan(let plan, _): return try await Self.asked { try await plan.bearer() }
+            }
+        }
+
+        func bearer(replacing rejected: String) async throws -> String {
+            guard case .plan(let plan, _) = self else { throw BrainError.keyRejected }
+            return try await Self.asked { try await plan.bearer(replacing: rejected) }
+        }
+
+        private static func asked(_ ask: () async throws -> String) async throws -> String {
+            do { return try await ask() } catch ChatGPTPlan.Problem.signedOut { throw BrainError.keyRejected }
+        }
+    }
+
     static let base = URL(string: "https://api.openai.com/v1")!
     static let quick = "gpt-6-luna", thinking = "gpt-6.1-terra"
     static let levels = ["low", "medium", "high", "xhigh", "max"]
 
     private let level: String?
     private let events: EventStream
-    private let key: String?
+    private let access: Access
     private let runner = TurnRunner()
 
-    init(level: String? = nil, key: String?) { self.init(level: level, events: EventStream(silence: level == nil ? 60 : 300), key: key) }
+    init(level: String? = nil, access: Access) { self.init(level: level, events: EventStream(silence: level == nil ? 60 : 300), access: access) }
 
-    init(level: String? = nil, events: EventStream, key: String?) { (self.level, self.events, self.key) = (level, events, key) }
+    init(level: String? = nil, events: EventStream, access: Access) { (self.level, self.events, self.access) = (level, events, access) }
+
+    private var request: PlanRequest? { if case .plan(_, let request) = access { request } else { nil } }
 
     func prepare(instructions: String, tools: Toolset?) async throws {
-        try await events.check(request("models"), failure: CompatibleBrain.failure)
+        try await events.check(EventStream.request(Self.base.appending(path: "models"), key: access.bearer()), failure: CompatibleBrain.failure)
     }
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream(isAside: input.isAside) { continuation in
-            var reply = Tools.Reply(usesTools: input.tools != nil)
+            var reply = Tools.Reply(usesTools: input.tools != nil), letters = 0
+            let mostLetters = request.map { _ in 4 * longest(input) } ?? .max
             defer { continuation.yield(reply.pause()) }
-            try await events.run(request("responses", body(input)), failure: CompatibleBrain.failure) { event in
+            try await send(EventStream.request(Self.base.appending(path: "responses"), body(input), key: nil)) { event in
                 let item = event["item"] as? [String: Any] ?? [:], response = event["response"] as? [String: Any] ?? [:]
                 if let spent = response["usage"] as? [String: Any] {
                     continuation.yield(reply.pause())
                     continuation.yield(.usage(Self.usage(spent)))
                 }
+                letters += (event["delta"] as? String)?.utf8.count ?? 0
+                guard letters <= mostLetters else { throw BrainError.cutOff }
                 switch event["type"] as? String {
                 case "response.output_item.added":
                     if item["type"] as? String == "reasoning" { continuation.yield(.thinking) }
@@ -52,11 +86,32 @@ struct OpenAIBrain: Brain {
         }
     }
 
+    private func send(_ request: URLRequest, handle: ([String: Any]) throws -> Bool) async throws {
+        func signed(_ bearer: String) -> URLRequest {
+            var signed = request
+            signed.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
+            return signed
+        }
+        let bearer = try await access.bearer()
+        do {
+            try await events.run(signed(bearer), failure: CompatibleBrain.failure, handle: handle)
+        } catch BrainError.keyRejected {
+            try await events.run(signed(access.bearer(replacing: bearer)), failure: CompatibleBrain.failure, handle: handle)
+        }
+    }
+
     func interrupt() async { await runner.cancel() }
 
+    private func longest(_ asked: TurnInput) -> Int { asked.level(chosen: level, of: Self.levels) == nil ? TurnInput.longestReply : TurnInput.longestThinking }
+
     func body(_ asked: TurnInput) -> [String: Any] {
-        let level = asked.level(chosen: level, of: Self.levels)
-        var input: [[String: Any]] = [["role": "developer", "content": asked.instructions]]
+        let level = asked.level(chosen: level, of: Self.levels), tools = asked.tools.map(Tools.openAI)
+        var input: [[String: Any]] = [["role": "developer", "content": asked.instructions]], listed = tools
+        if let tools, let place = request?.tools {
+            let group: [String: Any] = ["type": "namespace", "name": "functions", "description": "What you can do on this Mac", "tools": tools]
+            listed = place == .group ? [group] : nil
+            if place != .group { input.insert(["type": "additional_tools", "role": "developer", "tools": place == .added ? tools : [group]], at: 0) }
+        }
         for turn in Tools.turns(asked) {
             switch turn {
             case .assistant(let spoken, let uses):
@@ -69,17 +124,13 @@ struct OpenAIBrain: Brain {
             }
         }
         var body: [String: Any] = [
-            "model": level == nil ? Self.quick : Self.thinking, "input": input, "stream": true, "store": false,
-            "reasoning": ["effort": level ?? "none"], "max_output_tokens": level == nil ? TurnInput.longestReply : TurnInput.longestThinking,
+            "model": request?.model ?? (level == nil ? Self.quick : Self.thinking), "input": input, "stream": true, "store": false,
+            "reasoning": ["effort": level ?? request?.effort ?? "none"],
         ]
-        if let tools = asked.tools { body["tools"] = Tools.openAI(tools) }
+        if request == nil { body["max_output_tokens"] = longest(asked) }
+        if let listed { body["tools"] = listed }
         if asked.mustAnswer { body["tool_choice"] = "none" }
         return body
-    }
-
-    private func request(_ path: String, _ body: [String: Any]? = nil) throws -> URLRequest {
-        guard let key else { throw BrainError.notConnected }
-        return try EventStream.request(Self.base.appending(path: path), body, key: key)
     }
 
     private static func usage(_ spent: [String: Any]) -> Usage {

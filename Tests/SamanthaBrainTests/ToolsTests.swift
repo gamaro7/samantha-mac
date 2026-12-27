@@ -125,7 +125,7 @@ import Testing
                 }.joined()
             }
         }
-        #expect(try pictures(OpenAIBrain(key: nil).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
+        #expect(try pictures(OpenAIBrain(access: .key(nil)).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
         #expect(try pictures(CompatibleBrain(.deepSeek, key: nil).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
         #expect(try pictures(ClaudeBrain(key: nil).body(input)) == ["CQ==", "AQ=="])
         #expect(Usage(brokenOff: input, after: 0).input > 2_400, "Both pictures count towards the daily limit")

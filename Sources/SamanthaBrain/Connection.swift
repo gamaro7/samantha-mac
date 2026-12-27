@@ -80,7 +80,7 @@ public struct Connection: Codable, Equatable, Sendable {
         switch provider {
         case .claude: ClaudeBrain(level: level, key: key)
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
-        case .openAI: OpenAIBrain(level: level, key: key)
+        case .openAI: OpenAIBrain(level: level, access: .key(key))
         case .local: local.map { CompatibleBrain(.local($0), level: level, key: nil) } ?? NoAI()
         }
     }

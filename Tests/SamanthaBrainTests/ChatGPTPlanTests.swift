@@ -1,0 +1,193 @@
+import CryptoKit
+import Foundation
+import SamanthaTesting
+import Synchronization
+import Testing
+@testable import SamanthaBrain
+@testable import SamanthaCore
+
+@Suite struct ChatGPTPlanTests {
+    private let openAI = SoftOpenAI()
+
+    @Test func signingInAsksForThePlanAndKeepsWhatIsGranted() async throws {
+        let plan = try await openAI.signedIn(), given = openAI.given.withLock { $0 }
+        let asked = try #require(given.asked.first), exchange = try #require(given.exchanges.first)
+        #expect(asked["client_id"] == "dynamic_agent_client" && asked["agent_name_hint"] == "Samantha" && asked["prompt"] == nil)
+        #expect(asked["ext_agent_host_id"]?.hasPrefix("urn:uuid:") == true && asked["resource"] == "https://api.openai.com/v1")
+        #expect(asked["scope"] == "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct")
+        #expect(asked["redirect_uri"]?.wholeMatch(of: /http:\/\/127\.0\.0\.1:\d+\/auth\/callback/) != nil && exchange["redirect_uri"] == asked["redirect_uri"])
+        #expect(Data(SHA256.hash(data: Data((exchange["code_verifier"] ?? "").utf8))).base64URL == asked["code_challenge"])
+        #expect(exchange["code"] == "code-1" && exchange["client_id"] == "client-1")
+        #expect(await plan.isConnected)
+        #expect(await plan.email == "amy@example.com")
+        #expect(try await plan.bearer() == "access-0" && openAI.given.withLock { $0.refreshes } == 0)
+
+        try await openAI.plan.signIn { [openAI] in _ = try await openAI.browse($0) { [["code": "code-2", "state": $0["state"] ?? ""]] } }
+        let again = try #require(openAI.given.withLock { $0.asked.last })
+        #expect(again["client_id"] == "client-1" && again["agent_name_hint"] == nil && again["ext_agent_host_id"] == asked["ext_agent_host_id"])
+        #expect(again["state"] != asked["state"] && again["nonce"] != asked["nonce"] && again["code_challenge"] != asked["code_challenge"])
+    }
+
+    @Test func onlyTheAnswerToThisSignInCounts() async throws {
+        let plan = openAI.plan, statuses = Mutex<[Int]>([])
+        try await plan.signIn { [openAI] address in
+            let seen = try await openAI.browse(address) { asked in
+                [["code": "stolen", "state": "guessed", "client_id": "other"], ["code": "stolen"], ["error": "access_denied"], SoftOpenAI.agreed(asked)]
+            }
+            statuses.withLock { $0 = seen }
+        }
+        #expect(statuses.withLock { $0 } == [404, 404, 404, 200])
+        #expect(openAI.given.withLock { $0.exchanges.map { $0["code"] } } == ["code-1"])
+    }
+
+    @Test func aSignInThatIsTurnedDownOrNeverAnsweredConnectsNothing() async throws {
+        let plan = openAI.plan
+        await #expect(throws: ChatGPTPlan.Problem.turnedDown) {
+            try await plan.signIn { [openAI] in _ = try await openAI.browse($0) { [["error": "access_denied", "state": $0["state"] ?? ""]] } }
+        }
+        await #expect(throws: ChatGPTPlan.Problem.timedOut) { try await plan.signIn(within: .milliseconds(50)) { _ in } }
+        await #expect(throws: ChatGPTPlan.Problem.wrongClient) {
+            try await plan.signIn { [openAI] in _ = try await openAI.browse($0) { [["code": "code-1", "state": $0["state"] ?? ""]] } }
+        }
+        #expect(await !plan.isConnected && openAI.given.withLock { $0.exchanges.isEmpty })
+        await #expect(throws: ChatGPTPlan.Problem.signedOut) { try await plan.bearer() }
+    }
+
+    @Test func anAccountThatDoesNotShareItsPlanIsNotConnectedAndIsAskedAgain() async throws {
+        openAI.given.withLock { $0.scope = "openid profile email" }
+        await #expect(throws: ChatGPTPlan.Problem.noPlanUse) { try await openAI.signedIn() }
+        #expect(await !openAI.plan.isConnected)
+        openAI.given.withLock { $0.scope = "openid chatgpt.tokens.use.direct" }
+        #expect(try await openAI.signedIn().isConnected)
+        #expect(openAI.given.withLock { $0.asked.map { $0["prompt"] } } == [nil, "consent"])
+    }
+
+    @Test func anotherAccountNeverTakesOverAKnownRegistration() async throws {
+        _ = try await openAI.signedIn()
+        openAI.given.withLock { $0.subject = "user-2" }
+        await #expect(throws: ChatGPTPlan.Problem.otherAccount) { try await openAI.signedIn() }
+        #expect(await !openAI.plan.isConnected)
+        #expect(try await openAI.signedIn().isConnected)
+        #expect(openAI.given.withLock { $0.asked.map { $0["client_id"] } } == ["dynamic_agent_client", "client-1", "dynamic_agent_client"])
+    }
+
+    @Test func manyCallersShareOneRefresh() async throws {
+        let plan = try await openAI.signedIn()
+        openAI.pass(3_400)
+        let bearers = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<20 { group.addTask { try await plan.bearer() } }
+            return try await group.reduce(into: Set<String>()) { $0.insert($1) }
+        }
+        #expect(bearers == ["access-1"] && openAI.given.withLock { $0.refreshes } == 1)
+        #expect(try await plan.bearer(replacing: "access-1") == "access-2")
+        #expect(try await openAI.plan.bearer() == "access-2", "The new tokens are kept")
+    }
+
+    @Test func aRequestThatIsStoppedDoesNotLoseTheNewTokens() async throws {
+        let plan = try await openAI.signedIn()
+        openAI.pass(3_600)
+        let stopped = Task { try await plan.bearer() }
+        while openAI.given.withLock({ $0.refreshes }) == 0 { try await Task.sleep(for: .milliseconds(1)) }
+        stopped.cancel()
+        _ = await stopped.result
+        #expect(try await openAI.plan.bearer() == "access-1" && openAI.given.withLock { $0.refreshes } == 1)
+    }
+
+    @Test(arguments: ["invalid_grant", "refresh_token_expired", "refresh_token_reused", "refresh_token_invalidated"])
+    func anEndedSessionSignsOut(_ code: String) async throws {
+        let plan = try await openAI.signedIn()
+        openAI.pass(3_600)
+        openAI.given.withLock { $0.refusal = SoftOpenAI.refused(code, status: 401) }
+        await #expect(throws: ChatGPTPlan.Problem.signedOut) { try await plan.bearer() }
+        #expect(await !openAI.plan.isConnected)
+    }
+
+    @Test func troubleOnTheWayNeverSignsOut() async throws {
+        let plan = try await openAI.signedIn()
+        openAI.pass(3_600)
+        for (status, error) in [(503, BrainError.unavailable), (429, .limitReached(retryAfter: nil)), (401, .keyRejected)] {
+            openAI.given.withLock { $0.refusal = SoftOpenAI.refused("other", status: status) }
+            await #expect(throws: error) { try await plan.bearer() }
+            #expect(await plan.isConnected, "\(status)")
+        }
+        openAI.given.withLock { $0.refusal = nil }
+        #expect(try await plan.bearer() == "access-4")
+    }
+
+    @Test func aSecondCopyThatRefreshedFirstIsFollowed() async throws {
+        let plan = try await openAI.signedIn(), store = openAI.account.store
+        openAI.pass(3_600)
+        openAI.given.withLock { given in
+            given.refusal = SoftOpenAI.refused("refresh_token_reused")
+            given.whileRefreshing = {
+                var account = try! OwnFile.decoder.decode(ChatGPTPlan.Account.self, from: store.load()!)
+                account.session = .init(access: "newer", refresh: "newer", expires: SoftOpenAI.start + 9_000)
+                try! store.save(OwnFile.encoder.encode(account))
+            }
+        }
+        #expect(try await plan.bearer() == "newer")
+        #expect(await plan.isConnected)
+    }
+
+    @Test func signingOutRevokesTheSessionAndKeepsTheRegistration() async throws {
+        let plan = try await openAI.signedIn()
+        #expect(try await plan.signOut())
+        #expect(openAI.given.withLock { $0.revoked } == ["refresh-0"])
+        #expect(await !plan.isConnected)
+        let kept = await plan.account
+        #expect(kept.client == "client-1" && kept.host == openAI.given.withLock { $0.asked.first?["ext_agent_host_id"] })
+        #expect(try await plan.signOut(), "Nothing left to end")
+        #expect(openAI.given.withLock { $0.revoked.count } == 1)
+    }
+
+    @Test func aStoreSealedOnAnotherMacOpensAsANewHost() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-plan-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Plan")
+        func store(_ mac: String) -> ChatGPTPlan.Store { .sealed(in: file, by: Sealer(file: folder.appending(path: mac), chip: .software)) }
+        let account = ChatGPTPlan.Account(client: "client-1", session: .init(access: "a-secret", refresh: "b-secret", expires: .now + 3_600))
+        try store("this").save(OwnFile.encoder.encode(account))
+        #expect(try !String(decoding: Data(contentsOf: file), as: UTF8.self).contains("secret"))
+        #expect(await ChatGPTPlan(store: store("this")).account.host == account.host)
+        let moved = ChatGPTPlan(store: store("other"))
+        #expect(await !moved.isConnected)
+        #expect(await moved.account.host != account.host)
+    }
+}
+
+@Suite struct IDTokenTests {
+    private static let signer = SoftSigner()
+    private static let now = SoftOpenAI.start
+    private static let claims: [String: any Sendable] = [
+        "iss": ChatGPTPlan.issuer, "aud": "client-1", "sub": "user-1", "email": "amy@example.com", "nonce": "once", "exp": now.timeIntervalSince1970 + 60,
+    ]
+
+    private func read(_ token: String, keys: Data = IDTokenTests.signer.published) throws -> IDToken {
+        try IDToken(token, keys: keys, expecting: .init(issuer: ChatGPTPlan.issuer, client: "client-1", nonce: "once", now: Self.now))
+    }
+    private func token(_ changes: [String: any Sendable] = [:]) -> String { Self.signer.token(Self.claims.merging(changes) { $1 }) }
+
+    @Test func aTokenForThisSignInIsRead() throws {
+        let made = try read(token())
+        #expect(made.subject == "user-1" && made.email == "amy@example.com")
+        #expect(try read(token(["aud": ["client-1", "more"], "azp": "client-1"])).subject == "user-1")
+    }
+
+    @Test func anyOtherTokenIsRefused() {
+        for (changes, problem) in [
+            (["iss": "https://auth.example.com"], .wrongIssuer), (["aud": "client-2"], .wrongAudience), (["aud": ["client-1", "client-2"]], .wrongAudience),
+            (["nonce": "twice"], .wrongNonce), (["exp": Self.now.timeIntervalSince1970 - 61], .expired), (["exp": "never"], .expired), (["sub": ""], .broken),
+        ] as [([String: any Sendable], IDToken.Problem)] {
+            #expect(throws: problem) { try read(token(changes)) }
+        }
+        #expect(throws: IDToken.Problem.badSignature) { try read(SoftSigner().token(Self.claims)) }
+        #expect(throws: IDToken.Problem.unknownKey) { try read(SoftSigner(id: "key-2").token(Self.claims)) }
+        #expect(throws: IDToken.Problem.unknownKey) { try read(token(), keys: Data("{}".utf8)) }
+        for alg in ["none", "HS256"] { #expect(throws: IDToken.Problem.wrongAlgorithm) { try read(Self.signer.token(Self.claims, alg: alg)) } }
+        let parts = token().split(separator: ".").map(String.init), other = token(["sub": "user-2"]).split(separator: ".").map(String.init)
+        #expect(throws: IDToken.Problem.badSignature) { try read("\(parts[0]).\(other[1]).\(parts[2])") }
+        for broken in ["", "a.b", "a.b.c", "\(parts[0]).\(parts[1])", "\(parts[0]).\(parts[1]).\(parts[2]).x"] {
+            #expect(throws: IDToken.Problem.broken) { try read(broken) }
+        }
+    }
+}

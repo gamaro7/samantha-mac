@@ -45,8 +45,12 @@ Without permissions:
   watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]
                                                                 ways to notice that a watched window has finished, replayed over simulated runs or recorded ones
 
+  plan      [--try yes] [--out yes]                             signs in to ChatGPT in the browser, for the tests alone, and lists the models of the plan.
+                                                                --try sends each model one request with a picture in every way her tools can go. --out signs out
+
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions.
-Every test with an AI takes --thinking LEVEL, one the AI has, like low. It starts off. With --connection local, --model names the model:
+Every test with an AI takes --thinking LEVEL, one the AI has, like low. It starts off. With --connection local, --model names the model.
+With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools added|added-group|group], after `plan`:
   ai        --connection … [--model …] [--picture FILE] [--only glide]
                                                                 22 turns with the tools, with a screenshot every turn if given
   check     --connection claude|deepseek|openai                 one small request, to check the key
@@ -147,6 +151,7 @@ do {
         try await drawWebsitePictures(to: folder)
     case "network": await ConnectionSpeed.show(options)
     case "ai": try await CommandBench.run(options)
+    case "plan": try await PlanBench.run(options)
     case "check" where options.string("connection", "") == "local":
         let model = try Connections.localModel(options), start = ContinuousClock.now
         do {
