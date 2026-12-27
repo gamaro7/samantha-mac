@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SamanthaCore
 
 public struct Passkey: Codable, Equatable, Sendable {
     public let id: Data
@@ -65,14 +66,4 @@ public struct Passkey: Codable, Equatable, Sendable {
             attested = Passkey(id: id, publicKey: point, signCount: signCount, syncs: syncs)
         }
     }
-}
-
-extension Data {
-    public init?(base64URL text: String) {
-        var plain = text.replacing("-", with: "+").replacing("_", with: "/")
-        plain += String(repeating: "=", count: (4 - plain.count % 4) % 4)
-        self.init(base64Encoded: plain)
-    }
-
-    public var base64URL: String { base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "") }
 }

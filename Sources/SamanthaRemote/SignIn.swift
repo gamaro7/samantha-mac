@@ -81,7 +81,7 @@ public struct SignIn: Sendable {
     package func save(to file: URL) throws { try OwnFile.save(OwnFile.encoder.encode(devices), to: file) }
 
     public mutating func invite(now: Date = .now) -> Invitation {
-        let made = Invitation(secret: Self.random(), expires: now + Self.invitationLife)
+        let made = Invitation(secret: Data.unguessable(), expires: now + Self.invitationLife)
         (invitation, pending) = (made, nil)
         return made
     }
@@ -128,7 +128,7 @@ public struct SignIn: Sendable {
 
     public mutating func challenge(forStep step: Data, of device: UUID, now: Date = .now) -> Data {
         steps = steps.filter { now < $0.value.expires }
-        let challenge = Self.random()
+        let challenge = Data.unguessable()
         steps[challenge] = (step, device, now + Self.challengeLife)
         return challenge
     }
@@ -202,8 +202,6 @@ public struct SignIn: Sendable {
         let milliseconds = challenge.prefix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         return Date(timeIntervalSince1970: Double(milliseconds) / 1_000)
     }
-
-    static func random() -> Data { Data(SymmetricKey(size: .bits256).withUnsafeBytes(Array.init)) }
 
     private static func linkLabel(_ device: UUID) -> String { "Phone link \(device.uuidString)" }
 

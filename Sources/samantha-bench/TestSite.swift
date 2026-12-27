@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import SamanthaCore
 import Synchronization
 
 final class TestSite: Sendable {
@@ -7,17 +8,12 @@ final class TestSite: Sendable {
 
     private struct Visits { var loads: [String: Int] = [:], held: [NWConnection] = [], traces: [Trace] = [] }
 
-    private let listener: NWListener, visits = Mutex(Visits())
-    var address: String { "http://localhost:\(listener.port?.rawValue ?? 0)" }
+    private let loopback: Loopback, visits = Mutex(Visits())
+    var address: String { "http://localhost:\(loopback.port)" }
 
     init() async throws {
-        let options = NWParameters.tcp
-        options.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        listener = try NWListener(using: options)
-        listener.newConnectionHandler = { [weak self] in self?.answer($0) }
-        listener.start(queue: .global(qos: .userInitiated))
-        for _ in 0..<100 where (listener.port?.rawValue ?? 0) == 0 { try await Task.sleep(for: .milliseconds(20)) }
-        guard listener.port?.rawValue ?? 0 > 0 else { throw BenchError("The test site didn't start") }
+        loopback = try Loopback()
+        try await loopback.open { [weak self] in self?.answer($0, $1) }
     }
 
     func loads(of path: String) -> Int { visits.withLock { $0.loads[path] ?? 0 } }
@@ -30,31 +26,27 @@ final class TestSite: Sendable {
     }
 
     func close() {
-        listener.cancel()
+        loopback.close()
         visits.withLock { visits in
             visits.held.forEach { $0.cancel() }
             visits.held = []
         }
     }
 
-    private func answer(_ connection: NWConnection) {
-        connection.start(queue: .global(qos: .userInitiated))
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
-            guard let self, let line = data.map({ String(decoding: $0, as: UTF8.self) })?.split(separator: "\r\n").first else { return connection.cancel() }
-            let path = String(line.split(separator: " ").dropFirst().first ?? "/")
-            if path == "/trace" { return collect(data!, on: connection) }
-            let load = visits.withLock { visits in
-                visits.loads[path, default: 0] += 1
-                return visits.loads[path]!
-            }
-            reply(to: path, isFirst: load == 1, on: connection)
+    private func answer(_ connection: NWConnection, _ request: Data) {
+        let path = Loopback.path(in: request)
+        if path == "/trace" { return collect(request, on: connection) }
+        let load = visits.withLock { visits in
+            visits.loads[path, default: 0] += 1
+            return visits.loads[path]!
         }
+        reply(to: path, isFirst: load == 1, on: connection)
     }
 
     private func collect(_ data: Data, on connection: NWConnection) {
         if let start = data.range(of: Data("\r\n\r\n".utf8))?.upperBound, let trace = try? JSONDecoder().decode(Trace.self, from: data[start...]) {
             visits.withLock { $0.traces.append(trace) }
-            return send("ok", on: connection)
+            return Loopback.send("ok", on: connection)
         }
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1_000_000) { [weak self] more, _, isOver, _ in
             guard let more, !isOver || !more.isEmpty else { return connection.cancel() }
@@ -67,27 +59,27 @@ final class TestSite: Sendable {
         let page = "<!doctype html><title>Page \(path)</title><h1>This is \(path)</h1>" + words
         switch path.split(separator: "/").first {
         case "silent" where isFirst, "never": hold(connection)
-        case "shell" where isFirst: send("<!doctype html><title>Loading</title><body></body>", on: connection)
-        case "script" where isFirst: send("<!doctype html><title>Loading</title><body><script src=/never></script>" + words, on: connection)
-        case "long": send(Self.long(isBox: false), on: connection)
-        case "box": send(Self.long(isBox: true), on: connection)
-        case "zoom": send("<!doctype html><title>Zoom</title><p id=at></p><script>const full=innerWidth,show=()=>at.textContent='Zoomed to '+Math.round(full/innerWidth*100);onresize=show;show()</script>", on: connection)
-        case "link": send(Self.link(to: "/late/\(path.split(separator: "/").last ?? "")"), on: connection)
-        case "download": send(Self.link(to: "/file"), on: connection)
-        case "count": send(Self.link(to: "/late", "onclick='event.preventDefault();number.textContent++'"), on: connection)
-        case "chat": send(Self.chat(with: path.split(separator: "/").last.map { String($0).replacing(",", with: ", ") } ?? ""), on: connection)
-        case "form": send(Self.form(to: path.dropFirst("/form".count)), on: connection)
-        case "soon": DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.send(page, on: connection) }
-        case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
-        case "report": send(TestPaper.report, on: connection)
-        case "drawing", "moved": send(TestPaper.drawing, on: connection)
-        case "feed": send(TestPaper.feed, on: connection)
-        case "window": send(TestPaper.window, on: connection)
-        case "timeline": send(TestPaper.timeline, on: connection)
-        case "editor": send(TestPaper.editor, on: connection)
-        case "mixed": send(TestPaper.mixed, on: connection)
-        case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
-        default: send(page, on: connection)
+        case "shell" where isFirst: Loopback.send("<!doctype html><title>Loading</title><body></body>", on: connection)
+        case "script" where isFirst: Loopback.send("<!doctype html><title>Loading</title><body><script src=/never></script>" + words, on: connection)
+        case "long": Loopback.send(Self.long(isBox: false), on: connection)
+        case "box": Loopback.send(Self.long(isBox: true), on: connection)
+        case "zoom": Loopback.send("<!doctype html><title>Zoom</title><p id=at></p><script>const full=innerWidth,show=()=>at.textContent='Zoomed to '+Math.round(full/innerWidth*100);onresize=show;show()</script>", on: connection)
+        case "link": Loopback.send(Self.link(to: "/late/\(path.split(separator: "/").last ?? "")"), on: connection)
+        case "download": Loopback.send(Self.link(to: "/file"), on: connection)
+        case "count": Loopback.send(Self.link(to: "/late", "onclick='event.preventDefault();number.textContent++'"), on: connection)
+        case "chat": Loopback.send(Self.chat(with: path.split(separator: "/").last.map { String($0).replacing(",", with: ", ") } ?? ""), on: connection)
+        case "form": Loopback.send(Self.form(to: path.dropFirst("/form".count)), on: connection)
+        case "soon": DispatchQueue.global().asyncAfter(deadline: .now() + 2) { Loopback.send(page, on: connection) }
+        case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { Loopback.send(page, on: connection) }
+        case "report": Loopback.send(TestPaper.report, on: connection)
+        case "drawing", "moved": Loopback.send(TestPaper.drawing, on: connection)
+        case "feed": Loopback.send(TestPaper.feed, on: connection)
+        case "window": Loopback.send(TestPaper.window, on: connection)
+        case "timeline": Loopback.send(TestPaper.timeline, on: connection)
+        case "editor": Loopback.send(TestPaper.editor, on: connection)
+        case "mixed": Loopback.send(TestPaper.mixed, on: connection)
+        case "file": Loopback.send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
+        default: Loopback.send(page, on: connection)
         }
     }
 
@@ -127,12 +119,4 @@ final class TestSite: Sendable {
         """
 
     private func hold(_ connection: NWConnection) { visits.withLock { $0.held.append(connection) } }
-
-    private func send(_ body: String, as kind: String = "text/html", on connection: NWConnection) {
-        connection.send(content: Data((Self.head(kind, length: body.utf8.count) + body).utf8), completion: .contentProcessed { _ in connection.cancel() })
-    }
-
-    private static func head(_ kind: String, length: Int) -> String {
-        "HTTP/1.1 200 OK\r\nContent-Type: \(kind)\r\nContent-Length: \(length)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
-    }
 }

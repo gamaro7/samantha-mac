@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SamanthaCore
 import SamanthaRemote
 
 public struct SoftPasskey: Sendable {

@@ -128,7 +128,7 @@ public struct Visits: Sendable {
         let device: UUID
         var link: String?
         var away: Date?
-        var token = SignIn.random(), lastToken: Data?
+        var token = Data.unguessable(), lastToken: Data?
         var isInCharge = false, isTalking = false, isShutOut = false, isPictureOnItsWay = false, hasLeft = false
         var worked = Date.distantPast
         var lines: [PhoneMessage] = []
@@ -426,7 +426,7 @@ public struct Visits: Sendable {
         else { return [.send(link, .init(.signedOut, text: "The link to your Mac closed.")), .close(link)] }
         let left: [Effect] = visit.link.map { [.close($0)] + away(now: now) } ?? []
         guard var visit = current else { return [] }
-        (visit.link, visit.away, visit.token, visit.lastToken) = (link, nil, SignIn.random(), given)
+        (visit.link, visit.away, visit.token, visit.lastToken) = (link, nil, Data.unguessable(), given)
         current = visit
         var resumed = PhoneMessage(.resumed)
         (resumed.token, resumed.last) = (visit.token.base64URL, visit.heard)
