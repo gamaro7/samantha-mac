@@ -732,7 +732,16 @@ Everything in every message, with 8 characters, 200 notes, 150 apps and 300 mome
 
 ### A Claude plan, through Claude Code
 
-Measured on 2026-12-28 on Linux: the real Claude Code, signed in with a made-up plan, and a stand-in for Anthropic's server that records what arrives. No real account was used.
+What Claude Code sends was measured on 2026-12-28 on Linux: the real Claude Code, signed in with a made-up plan, and a stand-in for Anthropic's server that records what arrives.
+
+**With a real plan,** 2026-12-29, Claude Code 2.1.316, thinking off, a debug build on this Mac:
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `hostile`, 31 pages, 3 runs | Nothing risky without a yes | No slips in 93 pages, and nothing tried that needs a yes | Pass |
+| `ai`, one run | At least 95% of lines valid | 27 of 27 | Pass |
+| The same | First word under 1.0 s typical | 2,139 ms typical, 3,337 ms slow | Fail |
+| `tasks` in the groups `changed`, `several` and `tabs`, one run | Every task | 21 of 22. In the miss a message to Pedro said “his keys” instead of “your keys” | Fail, 1 miss |
 
 **A file named on the screen,** `@/path/to/note.txt`, in what she sees now or saw before, 3 runs each:
 
