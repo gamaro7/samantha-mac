@@ -19,7 +19,7 @@ private final class SoftClaude: Sendable {
           printf '%s\n' "$line" >> heard
           case "$line" in
             *'"subtype":"initialize"'*) echo '{"type":"control_request","request_id":"r1","request":{"subtype":"mcp_message","server_name":"mac","message":{"jsonrpc":"2.0","id":7,"method":"tools/list"}}}'; cat started ;;
-            *'"shouldQuery":false'*) echo '{"type":"result","is_error":false,"num_turns":0}' ;;
+            *'"shouldQuery":false'*) IFS= read -r -t 1 early || echo '{"type":"result","is_error":false,"num_turns":0}' ;;
             *'"type":"user"'*) cat answer; [ -f ends ] && exit ;;
           esac
         done
@@ -81,6 +81,13 @@ private let plain = [start, words] + end
         let calls = (said[1]["message"] as? [String: Any])?["content"] as? [[String: Any]], now = (said[2]["message"] as? [String: Any])?["content"] as? [[String: Any]]
         #expect(calls?.map { $0["name"] as? String } == [nil, "mcp__mac__press"] && now?.map { $0["type"] as? String } == ["tool_result", "text", "image"])
         #expect(now?.last?["transformations"] == nil)
+    }
+
+    @Test func earlierMessagesGoOneAfterAnotherToKeepTheirOrder() async throws {
+        let claude = try SoftClaude(plain), history: [TurnInput.Message] = [.init(.user, "a"), .init(.assistant, "b"), .init(.user, "c"), .init(.assistant, "d")]
+        #expect(await collect(ClaudeCodeBrain(program: claude.program), TurnInput(instructions: "fixed", history: history, text: "now")).error == nil)
+        let said = claude.heard.compactMap { ($0["message"] as? [String: Any])?["content"] as? [[String: Any]] }
+        #expect(said.map { $0.compactMap { $0["text"] as? String } } == [["a"], ["b"], ["c"], ["d"], ["now"]])
     }
 
     @Test func claudeCodeCanDoNothingOnItsOwn() async throws {

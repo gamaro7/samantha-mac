@@ -75,14 +75,14 @@ final class ClaudeRun: Sendable {
         try child.write(Self.line(["type": "control_request", "request_id": "start", "request": start]))
     }
 
-    func say(_ messages: [[String: Any]]) throws {
-        for (index, message) in messages.enumerated() {
-            var fields: [String: Any] = ["type": message["role"] ?? "user", "message": message]
-            if message["role"] as? String == "user" {
-                fields["client_composed"] = true
-                if index < messages.count - 1 { fields["shouldQuery"] = false }
-            }
-            try child.write(Self.line(fields))
+    func sayNext(of rest: inout ArraySlice<[String: Any]>) throws {
+        while let message = rest.popFirst() {
+            let isUsers = message["role"] as? String == "user"
+            var fields: [String: Any] = ["type": isUsers ? "user" : "assistant", "message": message]
+            if isUsers { fields["client_composed"] = true }
+            if isUsers, !rest.isEmpty { fields["shouldQuery"] = false }
+            do { try child.write(Self.line(fields)) } catch { throw BrainError.interrupted }
+            if isUsers { return }
         }
     }
 
@@ -168,6 +168,7 @@ final class ClaudeCodeBrain: Brain {
             var reply = ClaudeBrain.Reply(usesTools: input.tools != nil, prefix: ClaudeRun.prefix)
             defer { continuation.yield(reply.pause()) }
             let setup = setup(input), run = try taken(setup)
+            var unsent = ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)[...]
             defer {
                 run.stop()
                 if !input.isAside { try? wait(for: setup) }
@@ -178,12 +179,13 @@ final class ClaudeCodeBrain: Brain {
                     switch event["type"] as? String {
                     case "control_response":
                         guard ClaudeRun.isReady(event) else { throw BrainError.signedOut(.claude) }
-                        do { try run.say(ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)) } catch { throw BrainError.interrupted }
+                        try run.sayNext(of: &unsent)
                     case "stream_event":
                         if try reply.read(event["event"] as? [String: Any] ?? [:], continuation) { return }
                     case "result":
                         if event["is_error"] as? Bool == true { throw Self.failure(event) }
-                        if event["num_turns"] as? Int != 0 { throw BrainError.interrupted }
+                        guard event["num_turns"] as? Int == 0, !unsent.isEmpty else { throw BrainError.interrupted }
+                        try run.sayNext(of: &unsent)
                     default: break
                     }
                 }

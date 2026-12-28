@@ -735,6 +735,17 @@ So everything goes as plain text, and a version that doesn't know it isn't used.
 
 **Who pays,** in 11 setups: Claude Code names the plan in its first answer, before it gets a message, for a plan and for nothing else: not for a key in a variable, in a helper or saved by its own sign-in, a token in a variable, or Amazon Bedrock. Waiting for that answer costs nothing, 7 runs each: typically 124 ms to the first word from a cold start and 23 ms from one that is ready, against 128 and 27 ms without waiting.
 
+**Earlier messages,** 5 runs each in 2.1.358, the same every time, with the typical time to the first word. 2.1.296, tried with 3 and 12 rounds, moved even more of them, and kept the order when they went one after another:
+
+| Rounds | All at once | One after another |
+|---|---|---|
+| 2 | In order, 29 ms | In order, 28 ms |
+| 3 | The last message holds 2 of 3 screens, 32 ms | In order, 36 ms |
+| 5 | The last message holds 3 of 5 screens, 36 ms | In order, 47 ms |
+| 12 | The last message holds 5 of 12 screens, 40 ms | In order, 63 ms |
+
+So each waits until Claude Code has taken the one before.
+
 ## 3. Comparisons that set defaults
 
 **Finding an app by the sound of its name,** 2026-12-24, `appnames`: 77 app names, "Open …", each in 3 voices, one of the three with noise 20 dB quieter. Parakeet often writes another word that sounds the same, like "Ghostie" for Ghostty. The rules were chosen on the usual and `mac` voices, and the other two sets only checked the chosen one. The last column says "Open the …" with each of 9,894 common English words, on a Mac with 341 apps, and counts the words that open an app only by their sound.
