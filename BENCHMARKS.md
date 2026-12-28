@@ -93,7 +93,7 @@ Without echo cancellation she uses Apple’s plain audio unit, one for each devi
 
 ### `make e2e`
 
-**548 of 548, pass,** in each of 3 runs, 2026-12-29, on v1.11.0's code, on GitHub's Mac with one display and real clicks and keys in `FixtureApp`. One run had Screen Recording allowed, two hadn't.
+**557 of 557, pass,** in each of 3 runs, 2026-12-29, on v1.11.1's code, on GitHub's Mac with one display and real clicks and keys in `FixtureApp`. One run had Screen Recording allowed, two hadn't.
 
 | Check | Result |
 |---|---|
@@ -110,7 +110,8 @@ Without echo cancellation she uses Apple’s plain audio unit, one for each devi
 | Her own floating panel over a button and the pad: a click by position and by number land under it, the panel gets none and catches clicks again after | 5 of 5, 2026-12-21, v1.1.5 |
 | Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
 | Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 8 of 8, 2026-12-21, v1.2.0 |
-| An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22. A click takes 154, 168, 194, 330 and 811 ms, and about the same without Screen Recording |
+| An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22. A click typically takes 134, 151, 173, 283 and 759 ms |
+| “Find the word …” in an app that opens its search box 0.3 s late, asked for from a text, a field on a web page and the search box itself: the word lands in the search box and nowhere else, also when it already held that word | 9 of 9 |
 | A message written and sent in one step: she says that it went, and the same text isn't typed or sent again for that request | 7 of 7, 2026-12-21 |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | With only the menu bar icon: a download shows no pill, a problem drops under the icon and goes back by itself, the open menu takes over from it, and Dismiss works for your click in both places but not for hers in the menu | 7 of 7, 2026-12-22, v1.3.0 |
@@ -121,7 +122,7 @@ Without echo cancellation she uses Apple’s plain audio unit, one for each devi
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
 | Esc twice to everything halted, target 100 ms typical | 0.9 ms typical, 11.7 ms worst |
 | ⌃⌥ Space reaches her, waiting and working | Yes, with no takeover |
-| A click right after reading ahead | 157 ms |
+| A click right after reading ahead | 140 ms |
 
 ### With DeepSeek
 
