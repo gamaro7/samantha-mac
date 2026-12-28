@@ -128,6 +128,7 @@ extension Computer {
     }
 
     private func steadySight(awaitsWindow: Bool, tries: Int = 15) async -> (App, Shade)? {
+        guard ScreenCapture.isAllowed else { return nil }
         let start = ContinuousClock.now
         var tried = 0
         while tried < tries {
