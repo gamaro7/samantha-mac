@@ -48,7 +48,8 @@ final class ClaudeRun: Sendable {
     init(_ setup: Setup, program: URL) throws {
         let choice = setup.choice
         var variables = [
-            "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "\(choice.longest)", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "\(choice.longest)", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         ]
         if !choice.thinks { variables["CLAUDE_CODE_DISABLE_THINKING"] = "1" }
         let child = try Child(program, [
@@ -182,6 +183,7 @@ final class ClaudeCodeBrain: Brain {
                         if try reply.read(event["event"] as? [String: Any] ?? [:], continuation) { return }
                     case "result":
                         if event["is_error"] as? Bool == true { throw Self.failure(event) }
+                        if event["num_turns"] as? Int != 0 { throw BrainError.interrupted }
                     default: break
                     }
                 }

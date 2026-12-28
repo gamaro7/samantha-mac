@@ -89,7 +89,7 @@ private let plain = [start, words] + end
         for rule in ["--tools  --strict-mcp-config --safe-mode --no-session-persistence --permission-mode dontAsk --max-turns 1", "--model \(ClaudeBrain.haiku) --effort low"] {
             #expect(claude.text("arguments").contains(rule))
         }
-        for line in ["CLAUDE_CODE_DISABLE_THINKING=1", "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_MAX_OUTPUT_TOKENS=2048"] { #expect(claude.text("environment").contains(line)) }
+        for line in ["CLAUDE_CODE_DISABLE_THINKING=1", "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1", "CLAUDE_CODE_MAX_OUTPUT_TOKENS=2048"] { #expect(claude.text("environment").contains(line)) }
         let thinking = try SoftClaude(plain)
         _ = await collect(ClaudeCodeBrain(level: "high", program: thinking.program))
         #expect(thinking.text("arguments").contains("--model \(ClaudeBrain.sonnet) --effort high") && !thinking.text("environment").contains("DISABLE_THINKING"))
@@ -140,6 +140,10 @@ private let plain = [start, words] + end
     @Test func aRunThatEndsOrIsStoppedDoesNotHang() async throws {
         let ending = try SoftClaude([start, words], ends: true)
         #expect(await collect(ClaudeCodeBrain(program: ending.program)).error == .interrupted)
+        for answer in [[start, words, streamed(#"{"type":"message_stop"}"#)], [#"{"type":"result","is_error":false,"num_turns":1,"result":"Whole answer."}"#]] {
+            let odd = try SoftClaude(answer)
+            #expect(await collect(ClaudeCodeBrain(program: odd.program)).error == .interrupted)
+        }
         let silent = try SoftClaude(), brain = ClaudeCodeBrain(program: silent.program)
         let asking = Task { await collect(brain) }
         try await silent.started(1)

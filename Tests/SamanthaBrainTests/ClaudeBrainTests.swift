@@ -60,6 +60,7 @@ private let end = event(#"{"type":"message_stop"}"#)
         #expect(await collect(brain(.init(chunks: [start, text("press"), stop("refusal"), end]))).error == .declined)
         #expect(await collect(brain(.init(chunks: [start, text("press"), stop("max_tokens"), end]))).error == .cutOff)
         #expect(await collect(brain(.init(chunks: [start, text("press")]))).error == .interrupted)
+        #expect(await collect(brain(.init(chunks: [start, text("press"), end]))).error == .interrupted)
         let overloaded = event(#"{"type":"error","error":{"type":"overloaded_error","message":"busy"}}"#)
         #expect(await collect(brain(.init(chunks: [start, overloaded]))).error == .unavailable)
     }

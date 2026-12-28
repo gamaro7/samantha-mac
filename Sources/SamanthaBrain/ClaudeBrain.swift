@@ -109,7 +109,7 @@ extension ClaudeBrain {
 
     struct Reply {
         private let prefix: String
-        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:]
+        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:], isWhole = false
 
         init(usesTools: Bool, prefix: String = "") { (reply, self.prefix) = (Tools.Reply(usesTools: usesTools), prefix) }
 
@@ -147,13 +147,15 @@ extension ClaudeBrain {
             case "message_delta":
                 usage.output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int ?? usage.output
                 switch (event["delta"] as? [String: Any])?["stop_reason"] as? String {
+                case nil: break
                 case "refusal": continuation.yield(.usage(usage)); throw BrainError.declined
                 case "max_tokens": continuation.yield(.usage(usage)); throw BrainError.cutOff
-                default: break
+                default: isWhole = true
                 }
             case "message_stop":
                 continuation.yield(reply.pause())
                 continuation.yield(.usage(usage))
+                guard isWhole else { throw BrainError.interrupted }
                 return true
             case "error":
                 throw ClaudeBrain.streamError(event["error"] as? [String: Any] ?? [:])
