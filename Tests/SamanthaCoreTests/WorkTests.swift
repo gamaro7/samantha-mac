@@ -15,6 +15,8 @@ import Testing
         #expect(!action.doing(on: nil).isEmpty)
     }
 
+    @Test func aProblemIsExplainedInItsOwnWords() { #expect((Problem("GitHub couldn’t be reached.", hint: "Try later") as any Error).explained == "GitHub couldn’t be reached.") }
+
     @Test func textWithNewLinesStaysOnOneLine() throws {
         let action = Action.type(control: 4, text: "one\ntwo\t\"three\" \\ four")
         #expect(!action.line.contains("\n"))

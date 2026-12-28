@@ -63,9 +63,10 @@ public struct AppLost: Error, Equatable, Sendable {
     public init(_ text: String) { self.text = text }
 }
 
-public struct Problem: Error, Equatable, Sendable {
+public struct Problem: LocalizedError, Equatable, Sendable {
     public let text: String
     public let hint: String
+    public var errorDescription: String? { text }
     public init(_ text: String, hint: String = "") { (self.text, self.hint) = (text, hint) }
 
     public var outcome: ActionOutcome { .problem(text, hint: hint) }
