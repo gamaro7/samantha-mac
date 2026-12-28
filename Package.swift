@@ -52,7 +52,7 @@ if !logicOnly {
             name: "samantha-remote", dependencies: ["SamanthaRemote"],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "\(Context.packageDirectory)/Support/Remote-Info.plist"])]),
         .executableTarget(name: "samantha-guard", dependencies: ["SamanthaControl"]),
-        .executableTarget(name: "FixtureApp", dependencies: ["SamanthaTesting"]),
+        .executableTarget(name: "FixtureApp", dependencies: ["SamanthaCore", "SamanthaTesting"]),
         .executableTarget(
             name: "samantha-bench",
             dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp", "SamanthaRemote", "SamanthaTesting"]),

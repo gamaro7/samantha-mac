@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaCore
 import WebKit
 
 private final class AnywhereWindow: NSWindow {
@@ -221,7 +222,8 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
-            if event.type == .keyDown { self?.note("key \(event.keyCode)") } else { self?.note("wheel") }
+            let isHers = event.cgEvent?.getIntegerValueField(.eventSourceUserData) == OwnInput.mark
+            self?.note(event.type == .keyDown ? "\(isHers ? "her " : "")key \(event.keyCode)" : "wheel")
             return event
         }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(told), name: .init("samantha.fixture"), object: nil, suspensionBehavior: .deliverImmediately)
