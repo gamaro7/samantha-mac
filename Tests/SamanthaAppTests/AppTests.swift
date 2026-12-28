@@ -166,7 +166,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 @Test func theWebsiteAndTheReadMeSayTheSameAboutHerOnce() throws {
     let root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
     let lines = ["Your own AI at home.", "A voice assistant that lives on your Mac, uses your apps and answers you on any device.",
-                 "With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.", "Or add your own key for Claude, DeepSeek or OpenAI.",
+                 "With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.", "Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.",
                  "A free, open-source alternative to OpenAI's Skydive.", "asks before anything risky", "Tell Amy on WhatsApp I'm running ten minutes late."]
     for (page, start) in [("README.md", "<h1"), ("docs/index.html", "<body")] {
         let text = try String(contentsOf: root.appending(path: page), encoding: .utf8)
@@ -240,7 +240,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func leavingAPlanNeverTurnsToAPaidKey() {
     let ai = AISettings(picture: Connection(.chatGPT), connected: [.claude, .claudePlan, .openAI, .chatGPT], draft: nil, problem: nil)
-    #expect(ai.next(after: .chatGPT) == nil && ai.next(after: .claudePlan) == nil && ai.next(after: .openAI) == .claude && ai.next(after: .claude) == .openAI)
+    #expect(ai.next(after: .chatGPT) == nil && ai.next(after: .claudePlan) == nil && ai.next(after: .openAI) == .claude && ai.next(after: .claude) == .claudePlan)
     ai.disconnect(.chatGPT)
     #expect(ai.connection == nil)
 }
