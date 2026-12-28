@@ -152,12 +152,14 @@ struct CompatibleBrain: Brain {
         "organization_spend_limit_exceeded", "organization_usage_limit_exceeded",
     ]
 
+    private static let unavailable: Set = ["server_error", "server_is_overloaded", "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable"]
+
     static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
         let names = Set([error["code"], error["type"]].compactMap { $0 as? String })
         let meant = status == 402 || !names.isDisjoint(with: outOfCredit) ? 402
             : status == 429 || names.contains("rate_limit_exceeded") || names.contains("slow_down") || names.contains("subscription_sharing_usage_limit_exceeded") ? 429
             : status == 401 || names.contains("invalid_api_key") ? 401
-            : !names.isDisjoint(with: ["server_error", "server_is_overloaded"]) ? 500 : status
+            : !names.isDisjoint(with: unavailable) ? 500 : status
         return .http(meant, message: error["message"] as? String ?? "", retryAfter: retryAfter)
     }
 }

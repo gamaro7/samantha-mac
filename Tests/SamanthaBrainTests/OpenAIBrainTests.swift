@@ -61,7 +61,7 @@ private func incomplete(_ reason: String) -> String {
         #expect(await error(incomplete("content_filter")) == .declined)
         #expect(await error(event("response.refusal.delta", #""delta":"I can't help with that""#)) == .declined)
         func failed(_ code: String) -> String { event("response.failed", #""response":{"status":"failed","error":{"code":"\#(code)","message":"bad"},"usage":null}"#) }
-        #expect(await error(failed("server_error")) == .unavailable)
+        for code in ["server_error", "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable"] { #expect(await error(failed(code)) == .unavailable, "\(code)") }
         #expect(await error(failed("rate_limit_exceeded")) == .limitReached(retryAfter: nil))
         #expect(await error(failed("invalid_prompt")) == .failed(status: 200, message: "bad"))
         #expect(await error(event("error", #""code":"server_is_overloaded","message":"busy","param":null"#)) == .unavailable)
