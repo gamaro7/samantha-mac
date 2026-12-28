@@ -78,6 +78,11 @@ final class ClaudeRun: Sendable {
 
     static func fields(_ line: Data) -> [String: Any]? { try? JSONSerialization.jsonObject(with: line) as? [String: Any] }
 
+    static func usesPlan(_ started: [String: Any]) -> Bool {
+        let answer = (started["response"] as? [String: Any])?["response"] as? [String: Any]
+        return (answer?["account"] as? [String: Any])?["subscriptionType"] is String
+    }
+
     private static func line(_ fields: [String: Any]) -> Data { Data((Tools.json(fields) + "\n").utf8) }
 
     private static func reply(to event: [String: Any], offering tools: Toolset?) -> [String: Any]? {
@@ -156,14 +161,14 @@ final class ClaudeCodeBrain: Brain {
                 if !input.isAside { try? wait(for: setup) }
             }
             try await withTaskCancellationHandler {
-                do { try run.say(ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)) } catch { throw BrainError.interrupted }
                 for await line in run.events {
                     guard let event = ClaudeRun.fields(line) else { continue }
                     switch event["type"] as? String {
+                    case "control_response":
+                        guard ClaudeRun.usesPlan(event) else { throw BrainError.signedOut(.claude) }
+                        do { try run.say(ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)) } catch { throw BrainError.interrupted }
                     case "stream_event":
                         if try reply.read(event["event"] as? [String: Any] ?? [:], continuation) { return }
-                    case "system":
-                        if let source = event["apiKeySource"] as? String, !["none", "oauth"].contains(source) { throw BrainError.signedOut(.claude) }
                     case "result":
                         if event["is_error"] as? Bool == true { throw Self.failure(event) }
                     default: break

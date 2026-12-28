@@ -17,18 +17,20 @@ private final class SoftClaude: Sendable {
         while IFS= read -r line; do
           printf '%s\n' "$line" >> heard
           case "$line" in
-            *'"subtype":"initialize"'*) echo '{"type":"control_request","request_id":"r1","request":{"subtype":"mcp_message","server_name":"mac","message":{"jsonrpc":"2.0","id":7,"method":"tools/list"}}}' ;;
+            *'"subtype":"initialize"'*) echo '{"type":"control_request","request_id":"r1","request":{"subtype":"mcp_message","server_name":"mac","message":{"jsonrpc":"2.0","id":7,"method":"tools/list"}}}'; cat started ;;
             *'"shouldQuery":false'*) echo '{"type":"result","is_error":false,"num_turns":0}' ;;
             *'"type":"user"'*) cat answer; [ -f ends ] && exit ;;
           esac
         done
         """#
 
-    init(_ answer: [String] = [], status: String = "{}", ends: Bool = false) throws {
+    init(_ answer: [String] = [], status: String = "{}", account: String = #"{"subscriptionType":"Claude Pro","apiProvider":"firstParty"}"#, ends: Bool = false) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Self.script.write(to: folder.appending(path: "claude"), atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: "claude").path)
         try (answer.joined(separator: "\n") + "\n").write(to: folder.appending(path: "answer"), atomically: true, encoding: .utf8)
+        let started = #"{"type":"control_response","response":{"subtype":"success","request_id":"start","response":{"account":\#(account)}}}"#
+        try (started + "\n").write(to: folder.appending(path: "started"), atomically: true, encoding: .utf8)
         try status.write(to: folder.appending(path: "status"), atomically: true, encoding: .utf8)
         if ends { try "".write(to: folder.appending(path: "ends"), atomically: true, encoding: .utf8) }
     }
@@ -58,7 +60,7 @@ private let plain = [start, words] + end
 
 @Suite(.timeLimit(.minutes(2))) struct ClaudeCodeTests {
     @Test func aTurnGoesThroughClaudeCodeAndHerToolsComeBackAsActions() async throws {
-        let claude = try SoftClaude([#"{"type":"system","subtype":"init","apiKeySource":"none"}"#, start, words] + press + end)
+        let claude = try SoftClaude([start, words] + press + end)
         let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)
         #expect(result.error == nil)
         #expect(result.events == [.text("say \"On it."), .text("\"\n"), .text("press #3\n"), .usage(Usage(input: 905, cachedInput: 900, output: 7))])
@@ -88,10 +90,16 @@ private let plain = [start, words] + end
         #expect(thinking.text("arguments").contains("--model \(ClaudeBrain.sonnet) --effort high") && !thinking.text("environment").contains("DISABLE_THINKING"))
     }
 
-    @Test func aPaidKeyIsNeverUsedInPlaceOfThePlan() async throws {
-        let claude = try SoftClaude([#"{"type":"system","subtype":"init","apiKeySource":"ANTHROPIC_API_KEY"}"#] + plain)
+    @Test(arguments: [
+        #"{"tokenSource":"claude.ai","apiKeySource":"ANTHROPIC_API_KEY","apiProvider":"firstParty"}"#, #"{"tokenSource":"apiKeyHelper","apiKeySource":"apiKeyHelper","apiProvider":"firstParty"}"#,
+        #"{"tokenSource":"none","apiKeySource":"/login managed key","apiProvider":"firstParty"}"#, #"{"tokenSource":"ANTHROPIC_AUTH_TOKEN","apiProvider":"firstParty"}"#,
+        #"{"apiProvider":"bedrock"}"#, #"{"tokenSource":"none","apiProvider":"firstParty"}"#, "null",
+    ])
+    func nothingIsSentUnlessThePlanPays(_ account: String) async throws {
+        let claude = try SoftClaude(plain, account: account)
         let result = await collect(ClaudeCodeBrain(program: claude.program))
         #expect(result.error == .signedOut(.claude) && result.events.isEmpty)
+        #expect(claude.heard.contains { $0["type"] as? String == "control_request" } && !claude.heard.contains { $0["message"] != nil })
     }
 
     @Test func oneIsReadyBeforeItIsNeeded() async throws {
