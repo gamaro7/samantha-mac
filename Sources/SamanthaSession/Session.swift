@@ -665,7 +665,7 @@ public actor Session {
 
     private func remember(instant request: UserRequest, saying words: String) async {
         let place = await hands.place()
-        memory.add(asked: Snapshot.turn(request.said, on: place, at: date()), answered: "done \(Snapshot.quote(words, 400))", replacingTheSame: true)
+        memory.add(asked: Snapshot.turn(request.said, on: place, at: date()), answered: Snapshot.did(words), replacingTheSame: true)
     }
 
     private func handOver(_ request: UserRequest, _ id: Int, tried: String, isTyped: Bool, isAnswer: Bool) async {
@@ -805,7 +805,7 @@ public actor Session {
         held = nil
         memory.add(
             asked: Snapshot.turn(left.work.request.said, on: left.place, at: date()),
-            answered: "done \(Snapshot.quote((left.work.ended + [Self.notFinished]).joined(separator: ", "), 8_000))")
+            answered: Snapshot.did((left.work.ended + [Self.notFinished]).joined(separator: ", ")))
     }
 
     func carryOn(from place: UserRequest.Place = .mac) async {
@@ -1689,7 +1689,7 @@ public actor Session {
     private func remember() {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
-        if let steps = work?.ended, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
+        if let steps = work?.ended, !steps.isEmpty { lines.append(Snapshot.did(steps.joined(separator: ", "))) }
         if !reply.given.isEmpty { lines.append("say \(Snapshot.quote(reply.given, 4_000))") }
         guard !lines.isEmpty else { return }
         if !reply.given.isEmpty {

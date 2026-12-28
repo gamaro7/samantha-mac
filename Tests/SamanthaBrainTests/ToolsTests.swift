@@ -207,13 +207,16 @@ import Testing
         #expect(try #require(assistant(Tools.turns(history + [.init(.user, text)], offering: .macAndShell)[1])).uses.map(\.name) == ["run"])
     }
 
-    @Test func aFinishedTaskIsAnsweredSoTheNextRequestCanFollow() throws {
-        let history: [TurnInput.Message] = [
-            .init(.user, "Screen\nx\n\nUser said\n\"text Amy\""), .init(.assistant, "done \"Opened WhatsApp, Pressed Amy\"\nsay \"Sent.\""),
-        ]
-        let turns = Tools.turns(history + [.init(.user, "Screen\nx\n\nUser said\n\"thanks\"")], offering: .mac)
-        let done = try #require(assistant(turns[1]))
-        #expect(done.spoken == "Sent." && done.uses.map(\.name) == ["done"])
-        #expect(try #require(user(turns[2])).answers == [.init(id: done.uses[0].id, result: "done")])
+    @Test func aFinishedTaskIsWhatSheSaidWithHerStepsAsTheResult() throws {
+        for (said, words) in [("\nsay \"Sent.\"", "Sent."), ("", "")] {
+            let history: [TurnInput.Message] = [
+                .init(.user, "Screen\nx\n\nUser said\n\"text Amy\""), .init(.assistant, Snapshot.did("Opened WhatsApp, Typed \"hi\" to Amy") + said),
+            ]
+            let turns = Tools.turns(history + [.init(.user, "Screen\nx\n\nUser said\n\"thanks\"")], offering: .mac)
+            let done = try #require(assistant(turns[1])), next = try #require(user(turns[2]))
+            #expect(done.spoken.isEmpty && done.uses.map(\.name) == ["done"] && done.uses[0].input["summary"] as? String == words)
+            #expect(next.answers == [.init(id: done.uses[0].id, result: "Your steps on the Mac: Opened WhatsApp, Typed \"hi\" to Amy")])
+            #expect(next.text == "Screen\nx\n\nUser said\n\"thanks\"")
+        }
     }
 }

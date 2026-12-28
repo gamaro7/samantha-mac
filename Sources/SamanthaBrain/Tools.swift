@@ -281,7 +281,7 @@ enum Tools {
 
     static func turns(_ messages: [TurnInput.Message], offering tools: Toolset) -> [Turn] {
         let names = Set(offered(tools).map(\.name))
-        var turns: [Turn] = [], waiting: [(id: String, line: String)] = []
+        var turns: [Turn] = [], waiting: [Waiting] = []
         for (index, message) in messages.enumerated() {
             guard message.role == .assistant else {
                 let (rest, answers) = answered(waiting, in: message.text)
@@ -289,8 +289,12 @@ enum Tools {
                 waiting = []
                 continue
             }
-            var spoken: [String] = [], uses: [Use] = []
+            var spoken: [String] = [], uses: [Use] = [], steps: String?
             for line in message.text.split(separator: "\n").map(String.init) {
+                if let taken = Snapshot.steps(in: line) {
+                    steps = taken
+                    continue
+                }
                 let parsed = CommandParser.parse(line)
                 if case .success(.say(let words)) = parsed {
                     spoken.append(words)
@@ -303,14 +307,25 @@ enum Tools {
                 guard let (name, input) = found, names.contains(name) else { continue }
                 let id = "call_\(index)_\(uses.count)"
                 uses.append(Use(id: id, name: name, input: input))
-                waiting.append((id, line))
+                waiting.append(Waiting(id: id, line: line))
+            }
+            if let steps {
+                let id = "call_\(index)_\(uses.count)"
+                uses.append(Use(id: id, name: "done", input: ["summary": spoken.joined(separator: " ")]))
+                waiting.append(Waiting(id: id, line: Snapshot.did(steps), result: "Your steps on the Mac: \(steps)"))
+                spoken = []
             }
             if !spoken.isEmpty || !uses.isEmpty { turns.append(.assistant(spoken: spoken.joined(separator: " "), uses: uses)) }
         }
         return turns
     }
 
-    private static func answered(_ calls: [(id: String, line: String)], in text: String) -> (String, [Answer]) {
+    private struct Waiting {
+        let id: String, line: String
+        var result = "done"
+    }
+
+    private static func answered(_ calls: [Waiting], in text: String) -> (String, [Answer]) {
         guard !calls.isEmpty else { return (text, []) }
         var open = calls, found: [String: [String]] = [:], kept: [String] = [], sections = text.components(separatedBy: "\n\n"), current: String?
         if let place = sections.lastIndex(where: { $0.hasPrefix("Results\n") }) {
@@ -330,7 +345,7 @@ enum Tools {
         }
         var screen = found.isEmpty ? nil : sections.lastIndex { $0.hasPrefix("Screen\n") }.map { sections.remove(at: $0) }
         let answers = calls.map { call in
-            guard let lines = found[call.id] else { return Answer(id: call.id, result: "done") }
+            guard let lines = found[call.id] else { return Answer(id: call.id, result: call.result) }
             defer { screen = nil }
             return Answer(id: call.id, result: (screen.map { $0 + "\n\nResults\n" } ?? "") + lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
         }

@@ -175,6 +175,13 @@ public struct Snapshot: Equatable, Sendable {
 
     public static func called(_ line: String) -> String { line.cut(to: 120) }
 
+    public static func did(_ steps: String) -> String { "did \(quote(steps, 8_000))" }
+
+    public static func steps(in line: String) -> String? {
+        guard let tokens = CommandParser.tokenize(line), tokens.count == 2, tokens[0] == .word("did"), case .text(let steps) = tokens[1] else { return nil }
+        return steps
+    }
+
     public static func openedList(_ options: [String], number: Int) -> String {
         "This opened the list, and nothing is chosen yet. Choose with select #\(number) and one of: \(quote(options.joined(separator: ", "), 600))"
     }

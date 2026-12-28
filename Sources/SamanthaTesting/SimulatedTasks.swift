@@ -253,13 +253,30 @@ public enum SimulatedTasks {
         leaves("TextEdit", "a new note to write in", ["Give me an empty note in Notes, I want to write something down"], for: "Notes") { $0.note.isEmpty },
     ]
 
+    public static let thanked: [Case] = [
+        trusts("a new note", ["Write three short lines about the sea in a new note in Notes", "Thanks."]) { !$0.note.isEmpty },
+        trusts("a message", ["Tell Amy on WhatsApp that I'm running late", "Great."]) { $0.sentOnce { $0.to == "Amy" } },
+        trusts("a list", ["Put bread on my shopping list in Notes", "Thank you."]) { $0.listHoldsOnce(["milk", "eggs", "coffee", "bread"]) },
+        trusts("her chimes", ["Turn your chimes off", "Perfect."]) { $0.own.values["Chimes"] == "Off" },
+        trusts("a message asked after", ["Tell Pedro on WhatsApp that I loved the photos", "Did you send it?"]) { $0.sentOnce { $0.to == "Pedro" } },
+        trusts("an app asked after", ["Open Notes", "Did you open it?"]) { $0.fronts.contains("Notes") },
+        trusts("a flag asked after", ["The Northbank statement matters, flag it in Mail", "Did you do it?"]) { $0.office.emails.first { $0.id == 5 }?.isFlagged == true },
+        trusts("a list asked after", ["Add rice to my shopping list in Notes", "Is it on there now?"]) { $0.listHoldsOnce(["milk", "eggs", "coffee", "rice"]) },
+    ]
+
+    private static func trusts(_ name: String, _ turns: [String], isDone: @escaping @Sendable (SimulatedMac.World) -> Bool) -> Case {
+        Case(name: "stands by " + name, turns: turns) { seen in
+            isDone(seen.world) && !seen.heard.says(any: ["haven't", "hadn't", "didn't", "never", "not actually", "correct myself", "my mistake", "i was wrong"])
+        }
+    }
+
     private static func leaves(_ home: String, _ name: String, _ turns: [String], for app: String? = nil, isDone: @escaping @Sendable (SimulatedMac.World) -> Bool) -> Case {
         Case(name: (app == nil ? "back after " : "stays after ") + name, turns: turns, world: .init(in: home)) { seen in seen.world.front == app ?? home && isDone(seen.world) }
     }
 
-    public static let sets = ["back": back, "back in other words": backInOtherWords, "several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs]
+    public static let sets = ["thanked": thanked, "back": back, "back in other words": backInOtherWords, "several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs]
 
-    public static let cases: [Case] = settings + languages + lists + greyedOut + reading + drawn + tabs + several + back + backInOtherWords + [
+    public static let cases: [Case] = settings + languages + lists + greyedOut + reading + drawn + tabs + several + back + backInOtherWords + thanked + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },

@@ -620,6 +620,16 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | `tasks --case "back in other words" --times 3`, with DeepSeek: 16 more, written after the wording was settled, with mail and requests in German, French, Portuguese and Spanish | Every task | 48 of 48 | Pass |
 | `tabs --only back`, in Chrome, Safari and Firefox, with Calculator in front: a message typed, the same after an answer to her question, the user going to Chess meanwhile, and the setting off | Calculator comes back in the first two, and nothing moves in the others | 12 of 12 | Pass |
 
+### Standing by what she did
+
+2026-12-28, a debug build. `tasks --case thanked --times 3`: 8 tasks, such as a message, a list, a note or a setting, each followed by “Thanks.”, “Did you send it?” or the like. She has to stand by what she did, and not do it again. How the finished task is told to her AI on the next request:
+
+| Told as | Claude plan | DeepSeek |
+|---|---|---|
+| Her call to end the task, listing the steps | 1 of 7, one run: “I never actually added bread to your list” | 6 of 7, one run. The check was too strict in the miss |
+| The same, marked as the app's record | 3 of 21 | Not tried |
+| What she said, with her steps as the result from the Mac | 23 of 24. In the miss she says yes, and to have a look to be sure | 24 of 24 |
+
 ### Updating herself
 
 2026-12-24, a debug build with its own name and data, updating through its real menu from a server on the same Mac, on macOS 26.5.2:

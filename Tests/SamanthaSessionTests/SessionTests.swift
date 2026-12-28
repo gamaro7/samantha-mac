@@ -1419,7 +1419,7 @@ private struct Stage {
         await stage.session.typed("More than that, go down more")
         await stage.until("the question") { await stage.script.asked.count == 1 }
         let earlier = await stage.script.asked[0].history.map(\.text)
-        #expect(earlier.count == 2 && earlier[0].hasSuffix("User said\n\"Scroll down\"") && earlier[1] == #"done "Scroll down""#)
+        #expect(earlier.count == 2 && earlier[0].hasSuffix("User said\n\"Scroll down\"") && earlier[1] == Snapshot.did("Scroll down"))
         #expect(!earlier.joined().contains("hunter2"))
     }
 
@@ -1450,7 +1450,7 @@ private struct Stage {
         await stage.session.typed("Again")
         await stage.until("the AI, as Safari was never opened") { await stage.script.asked.count == 2 }
         #expect(await stage.log.commands.count == 1)
-        #expect(await !stage.script.asked[1].history.map(\.text).joined().contains(#"done "Open Safari""#))
+        #expect(await !stage.script.asked[1].history.map(\.text).joined().contains("Open Safari"))
     }
 
     @Test func moreRepeatsWhatWasJustDoneAndOtherwiseGoesToTheAI() async {
@@ -3470,7 +3470,7 @@ private struct Stage {
         await stage.until("the question") { await stage.script.asked.count == 3 }
         let history = await stage.script.asked[2].history
         #expect(history.count == 2)
-        #expect(history[1].text == "done \"Pressing New Note\"\nsay \"Made a note.\"")
+        #expect(history[1].text == Snapshot.did("Pressing New Note") + "\nsay \"Made a note.\"")
     }
 
     @Test func whatDidntHappenIsNeverRememberedAsDone() async {
