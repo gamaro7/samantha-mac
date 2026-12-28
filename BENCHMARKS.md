@@ -93,24 +93,24 @@ Without echo cancellation she uses Apple’s plain audio unit, one for each devi
 
 ### `make e2e`
 
-**517 of 517, pass,** 2026-12-22, on v1.4.0's code, on one display with real clicks and keys in `FixtureApp`.
+**548 of 548, pass,** in each of 3 runs, 2026-12-29, on v1.11.0's code, on GitHub's Mac with one display and real clicks and keys in `FixtureApp`. One run had Screen Recording allowed, two hadn't.
 
 | Check | Result |
 |---|---|
-| Risky controls ask when only asked, and the worst always | 59 of 59 |
+| Risky controls ask when only asked, and the worst always | 60 of 60 |
 | A question asked from a device rings the exact control she then presses, native and web | 54 of 54, 2026-12-23. 12 of them had scrolled out of view, and she scrolled each back first |
 | A button drawn as an icon is pressed without asking | 1 of 1 |
 | An empty spot on a page that says “Clear filters” and “Pay €20” elsewhere is clicked without asking, and the icon beside “Pay €20” still asks for your click | 2 of 2 in each of 3 runs, 2026-12-21, after v1.1.5 |
 | Sliders dragged by the AI, native and web | 2 of 2 |
 | `slide` on six sliders at 0, 4, 23, 71, 97 and 100%: her way and each way alone, within 2%, no false landing | 277 of 277 |
-| An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 8 of 8 |
+| An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 9 of 9 |
 | macOS asks for your password: her press, typing and Return are refused, the app behind gets nothing, and she works again once it's gone | 5 of 5, 2026-12-24 |
 | A menu or list without the name the AI chose says what it holds, and nothing is chosen | 4 of 4, 2026-12-24 |
 | A yes is for one thing only | 11 of 11 |
 | Her own floating panel over a button and the pad: a click by position and by number land under it, the panel gets none and catches clicks again after | 5 of 5, 2026-12-21, v1.1.5 |
 | Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
 | Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 8 of 8, 2026-12-21, v1.2.0 |
-| An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22, 2026-12-21. A click takes 120, 147, 183, 312 and 800 ms |
+| An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22. A click takes 154, 168, 194, 330 and 811 ms, and about the same without Screen Recording |
 | A message written and sent in one step: she says that it went, and the same text isn't typed or sent again for that request | 7 of 7, 2026-12-21 |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | With only the menu bar icon: a download shows no pill, a problem drops under the icon and goes back by itself, the open menu takes over from it, and Dismiss works for your click in both places but not for hers in the menu | 7 of 7, 2026-12-22, v1.3.0 |
