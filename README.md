@@ -400,7 +400,7 @@ In Settings, **AI**, choose **Connect** next to **OpenAI**, then **Continue with
 
 **Your Claude plan**
 
-It works through [Claude Code](https://code.claude.com/docs/en/setup#install-claude-code), installed on this Mac and signed in with your plan. Then choose **Connect** next to **Claude**, and **Use this plan**. Samantha starts Claude Code without its own tools, so it can only suggest steps, and each passes the safety gate. If it is signed in with an API key instead, she doesn't use it as a plan.
+It works through [Claude Code](https://code.claude.com/docs/en/setup#install-claude-code), installed on this Mac and signed in with your plan. Then choose **Connect** next to **Claude**, and **Use this plan**. Samantha starts Claude Code without its own tools and gives it everything as plain text, so it opens no files and can only suggest steps, and each passes the safety gate. It has to be version 2.1.296 or later. If it is signed in with an API key instead, she doesn't use it as a plan.
 
 Claude Code and its use with other apps follow [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance), which can change.
 

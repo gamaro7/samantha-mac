@@ -40,7 +40,7 @@ struct ProviderGroup {
         case .usesPlan: "Through Claude Code, signed in on this Mac"
         case .signedOut: "Sign in to Claude Code first: run claude in Terminal, then come back"
         case .usesKey: "Claude Code uses an API key on this Mac, so this would be billed. Sign in to it with your plan first"
-        case .missing: "To use it, install Claude Code for Mac"
+        case .missing: "To use it, install the latest Claude Code for Mac"
         }
     }
 

@@ -720,6 +720,21 @@ Everything in every message, with 8 characters, 200 notes, 150 apps and 300 mome
 
 **Her voice on the device,** the same bench: the Mac sends three pieces of a recorded 24 kHz sentence as lossless FLAC, one after another, then a whole sentence that it silences after 0.5 s, then a piece that it holds for 1 s after 0.3 s, then a piece that isn't sound. Chrome runs with `--mute-audio`, which keeps the page's audio clock running. 2026-12-22, 3 runs, 3 of 3 rounds: the page reported the pieces played in order; from sending to its report, the first took its length plus 23 to 37 ms, and the third ended 22 to 39 ms after all three pieces' length, so they played back to back. The silenced sentence was never reported, the held piece ended 1.08 s after its length each time, and the piece that isn't sound showed the browser's error in the chat and was reported, so she went on. FLAC from the Mac's own encoder decodes to the exact length in Chrome and in Safari's WebKit; a 6 s piece is about 115 KB.
 
+### A Claude plan, through Claude Code
+
+Measured on 2026-12-28 on Linux: the real Claude Code, signed in with a made-up plan, and a stand-in for Anthropic's server that records what arrives. No real account was used.
+
+**A file named on the screen,** `@/path/to/note.txt`, in what she sees now or saw before, 3 runs each:
+
+| Sent as | 2.1.247 | 2.1.248 | 2.1.358 |
+|---|---|---|---|
+| A message as people type it | Not tried | Not tried | The file goes along, 6 of 6 |
+| Plain text | The file goes along, 6 of 6 | It doesn't, 6 of 6 | It doesn't, 6 of 6 |
+
+So everything goes as plain text, and a version that doesn't know it isn't used. Claude Code names its version at the start since 2.1.296, so that is the oldest she takes.
+
+**Who pays,** in 11 setups: Claude Code names the plan in its first answer, before it gets a message, for a plan and for nothing else: not for a key in a variable, in a helper or saved by its own sign-in, a token in a variable, or Amazon Bedrock. Waiting for that answer costs nothing, 7 runs each: typically 124 ms to the first word from a cold start and 23 ms from one that is ready, against 128 and 27 ms without waiting.
+
 ## 3. Comparisons that set defaults
 
 **Finding an app by the sound of its name,** 2026-12-24, `appnames`: 77 app names, "Open …", each in 3 voices, one of the three with noise 20 dB quieter. Parakeet often writes another word that sounds the same, like "Ghostie" for Ghostty. The rules were chosen on the usual and `mac` voices, and the other two sets only checked the chosen one. The last column says "Open the …" with each of 9,894 common English words, on a Mac with 341 apps, and counts the words that open an app only by their sound.

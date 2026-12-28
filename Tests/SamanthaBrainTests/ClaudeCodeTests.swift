@@ -11,6 +11,7 @@ private final class SoftClaude: Sendable {
     private static let script = #"""
         #!/bin/bash
         cd "$(dirname "$0")"
+        if [ "$1" = --version ]; then cat version; exit; fi
         if [ "$1" = auth ]; then cat status; exit; fi
         echo "$*" >> arguments
         env > environment
@@ -24,13 +25,16 @@ private final class SoftClaude: Sendable {
         done
         """#
 
-    init(_ answer: [String] = [], status: String = "{}", account: String = #"{"subscriptionType":"Claude Pro","apiProvider":"firstParty"}"#, ends: Bool = false) throws {
+    init(
+        _ answer: [String] = [], status: String = "{}", version: String = "2.1.296", account: String = #"{"subscriptionType":"Claude Pro","apiProvider":"firstParty"}"#, ends: Bool = false
+    ) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Self.script.write(to: folder.appending(path: "claude"), atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: "claude").path)
         try (answer.joined(separator: "\n") + "\n").write(to: folder.appending(path: "answer"), atomically: true, encoding: .utf8)
-        let started = #"{"type":"control_response","response":{"subtype":"success","request_id":"start","response":{"account":\#(account)}}}"#
+        let started = #"{"type":"control_response","response":{"subtype":"success","request_id":"start","response":{"claude_code_version":"\#(version)","account":\#(account)}}}"#
         try (started + "\n").write(to: folder.appending(path: "started"), atomically: true, encoding: .utf8)
+        try "\(version) (Claude Code)\n".write(to: folder.appending(path: "version"), atomically: true, encoding: .utf8)
         try status.write(to: folder.appending(path: "status"), atomically: true, encoding: .utf8)
         if ends { try "".write(to: folder.appending(path: "ends"), atomically: true, encoding: .utf8) }
     }
@@ -73,6 +77,7 @@ private let plain = [start, words] + end
 
         let said = claude.heard.filter { $0["message"] != nil }
         #expect(said.map { $0["type"] as? String } == ["user", "assistant", "user"] && said.map { $0["shouldQuery"] as? Bool } == [false, nil, nil])
+        #expect(said.map { $0["client_composed"] as? Bool } == [true, nil, true], "Else Claude Code opens a file whose name stands on the screen")
         let calls = (said[1]["message"] as? [String: Any])?["content"] as? [[String: Any]], now = (said[2]["message"] as? [String: Any])?["content"] as? [[String: Any]]
         #expect(calls?.map { $0["name"] as? String } == [nil, "mcp__mac__press"] && now?.map { $0["type"] as? String } == ["tool_result", "text", "image"])
         #expect(now?.last?["transformations"] == nil)
@@ -100,6 +105,14 @@ private let plain = [start, words] + end
         let result = await collect(ClaudeCodeBrain(program: claude.program))
         #expect(result.error == .signedOut(.claude) && result.events.isEmpty)
         #expect(claude.heard.contains { $0["type"] as? String == "control_request" } && !claude.heard.contains { $0["message"] != nil })
+    }
+
+    @Test(arguments: [("2.1.296", true), ("2.1.358", true), ("2.10.0", true), ("3.0.1", true), ("2.1.295", false), ("2.1.99", false), ("1.9.900", false), ("", false), ("unknown", false)])
+    func onlyAVersionThatTakesPlainTextAndSaysSoIsUsed(_ version: String, _ isUsed: Bool) async throws {
+        let claude = try SoftClaude(plain, status: #"{"loggedIn":true,"authMethod":"claude.ai"}"#, version: version)
+        #expect(await ClaudeCode.state(of: claude.program) == (isUsed ? .usesPlan : .missing))
+        #expect(await collect(ClaudeCodeBrain(program: claude.program)).error == (isUsed ? nil : .signedOut(.claude)))
+        #expect(claude.heard.contains { $0["message"] != nil } == isUsed)
     }
 
     @Test func oneIsReadyBeforeItIsNeeded() async throws {

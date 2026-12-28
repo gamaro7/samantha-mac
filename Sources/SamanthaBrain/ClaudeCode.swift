@@ -12,8 +12,17 @@ package enum ClaudeCode {
         return folders.map { $0.appending(path: "claude") }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
+    static func isNewEnough(_ version: String) -> Bool { version.first?.isNumber == true && version.compare("2.1.296", options: .numeric) != .orderedAscending }
+
     package static func state(of program: URL? = find(), within limit: Duration = .seconds(15)) async -> State {
-        guard let program, let child = try? Child(program, ["auth", "status"]) else { return .missing }
+        guard let program, isNewEnough(String(decoding: await printed(by: program, ["--version"], within: limit), as: UTF8.self)) else { return .missing }
+        let status = (try? JSONSerialization.jsonObject(with: await printed(by: program, ["auth", "status"], within: limit)) as? [String: Any]) ?? [:]
+        guard status["loggedIn"] as? Bool == true else { return .signedOut }
+        return status["authMethod"] as? String == "claude.ai" ? .usesPlan : .usesKey
+    }
+
+    private static func printed(by program: URL, _ arguments: [String], within limit: Duration) async -> Data {
+        guard let child = try? Child(program, arguments) else { return Data() }
         let timer = Task {
             try await Task.sleep(for: limit)
             child.stop()
@@ -21,9 +30,7 @@ package enum ClaudeCode {
         defer { timer.cancel() }
         var printed = Data()
         for await chunk in child.chunks { printed += chunk }
-        let status = (try? JSONSerialization.jsonObject(with: printed) as? [String: Any]) ?? [:]
-        guard status["loggedIn"] as? Bool == true else { return .signedOut }
-        return status["authMethod"] as? String == "claude.ai" ? .usesPlan : .usesKey
+        return printed
     }
 }
 
@@ -69,8 +76,12 @@ final class ClaudeRun: Sendable {
 
     func say(_ messages: [[String: Any]]) throws {
         for (index, message) in messages.enumerated() {
-            let isHistory = index < messages.count - 1 && message["role"] as? String == "user"
-            try child.write(Self.line(["type": message["role"] ?? "user", "message": message].merging(isHistory ? ["shouldQuery": false] : [:]) { $1 }))
+            var fields: [String: Any] = ["type": message["role"] ?? "user", "message": message]
+            if message["role"] as? String == "user" {
+                fields["client_composed"] = true
+                if index < messages.count - 1 { fields["shouldQuery"] = false }
+            }
+            try child.write(Self.line(fields))
         }
     }
 
@@ -78,9 +89,9 @@ final class ClaudeRun: Sendable {
 
     static func fields(_ line: Data) -> [String: Any]? { try? JSONSerialization.jsonObject(with: line) as? [String: Any] }
 
-    static func usesPlan(_ started: [String: Any]) -> Bool {
+    static func isReady(_ started: [String: Any]) -> Bool {
         let answer = (started["response"] as? [String: Any])?["response"] as? [String: Any]
-        return (answer?["account"] as? [String: Any])?["subscriptionType"] is String
+        return (answer?["account"] as? [String: Any])?["subscriptionType"] is String && ClaudeCode.isNewEnough(answer?["claude_code_version"] as? String ?? "")
     }
 
     private static func line(_ fields: [String: Any]) -> Data { Data((Tools.json(fields) + "\n").utf8) }
@@ -165,7 +176,7 @@ final class ClaudeCodeBrain: Brain {
                     guard let event = ClaudeRun.fields(line) else { continue }
                     switch event["type"] as? String {
                     case "control_response":
-                        guard ClaudeRun.usesPlan(event) else { throw BrainError.signedOut(.claude) }
+                        guard ClaudeRun.isReady(event) else { throw BrainError.signedOut(.claude) }
                         do { try run.say(ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)) } catch { throw BrainError.interrupted }
                     case "stream_event":
                         if try reply.read(event["event"] as? [String: Any] ?? [:], continuation) { return }
