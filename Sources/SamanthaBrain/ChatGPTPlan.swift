@@ -53,13 +53,15 @@ package actor ChatGPTPlan {
     package func bearer(replacing rejected: String? = nil) async throws -> String {
         guard let session = account.session else { throw Problem.signedOut }
         if session.access != rejected, session.expires.timeIntervalSince(now()) > Self.renewedBefore { return session.access }
-        if let refreshing { return try await refreshing.value }
-        let work = Task {
+        let work = refreshing ?? Task {
             defer { refreshing = nil }
             return try await refresh()
         }
         refreshing = work
-        return try await work.value
+        do { return try await work.value } catch let trouble as BrainError {
+            guard session.access != rejected, session.expires > now() else { throw trouble }
+            return session.access
+        }
     }
 
     private func refresh() async throws -> String {

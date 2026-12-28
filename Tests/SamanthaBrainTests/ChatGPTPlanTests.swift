@@ -130,6 +130,18 @@ import Testing
         #expect(try await plan.bearer() == "access-4")
     }
 
+    @Test func aBearerThatIsStillGoodIsUsedWhileRenewingFails() async throws {
+        let plan = try await openAI.signedIn()
+        openAI.pass(3_400)
+        openAI.given.withLock { $0.refusal = SoftOpenAI.refused("other", status: 503) }
+        #expect(try await plan.bearer() == "access-0")
+        await #expect(throws: BrainError.unavailable) { try await plan.bearer(replacing: "access-0") }
+        openAI.pass(200)
+        await #expect(throws: BrainError.unavailable) { try await plan.bearer() }
+        openAI.given.withLock { $0.refusal = nil }
+        #expect(try await plan.bearer() == "access-4")
+    }
+
     @Test func aSecondCopyThatRefreshedFirstIsFollowed() async throws {
         let plan = try await openAI.signedIn(), store = openAI.account.store
         openAI.pass(3_600)
