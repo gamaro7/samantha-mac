@@ -127,7 +127,11 @@ package final class AppModel {
         wasLocked = self.isLocked
         wireCover()
         wireRemote()
-        updates.changed = { [weak self] in self?.remote.follow($0) }
+        updates.changed = { [weak self] state in
+            self?.remote.follow(state)
+            if case .downloading = state { return }
+            self?.remote.refreshSettings()
+        }
         updates.leave = { [weak self] in await self?.leave() == true }
         updates.comeBack = { [weak self] in await self?.comeBack() }
         updates.arguments = { [weak self] in self?.isMuted == true ? ["-isMuted", "YES"] : [] }
@@ -301,8 +305,8 @@ package final class AppModel {
             guard let session = self?.parts?.session else { return }
             Task { await session.isUsed(from: name) }
         }
-        remote.settings = { [weak self] in await self?.settingRows() ?? [] }
-        remote.edit = { [weak self] name, wanted in self?.edit(name, wanted) }
+        remote.settings = { [weak self] page in await self?.settings(on: page) ?? ShownSettings() }
+        remote.prepare = { [weak self] page in await self?.prepare(page) ?? page }
         remote.talks = { [weak self] on in self?.phoneTalks(on) }
         remote.heard = { [phoneEars] samples, rate in phoneEars.hear(samples, rate: rate) }
         remote.notReady = { [weak self] in self.flatMap { $0.notReady(isLoaded: $0.parts != nil) } }
@@ -620,7 +624,7 @@ package final class AppModel {
 
     func clearHistory() async throws {
         defer { pastChanged += 1 }
-        try await history.clear()
+        do { try await history.clear() } catch { throw SamanthaCore.Problem("History couldn’t be cleared. Try again.") }
     }
 
     private func keepHistory() async {
@@ -775,8 +779,8 @@ package final class AppModel {
         profilesChanged()
     }
 
-    func add(_ file: URL) throws -> Profile {
-        let added = try store.add(Data(contentsOf: file))
+    func add(_ file: Data) throws -> Profile {
+        let added = try store.add(file)
         profilesChanged()
         return added
     }
@@ -799,9 +803,20 @@ package final class AppModel {
     func tryVoice(_ voice: String, as name: String) async -> VoiceFailure? {
         guard let parts else { return VoiceFailure("Her voice is still loading") }
         do { try await parts.voice.get().prepare(voice) } catch { return VoiceFailure(error) }
-        await parts.session.tryVoice("Hello, I’m \(name). This is how I sound.", voice)
+        await parts.session.tryVoice(Self.hello(name), voice)
         return nil
     }
+
+    func playOnDevice(_ voice: String, as name: String) async throws {
+        guard let parts else { throw VoiceFailure("Her voice is still loading") }
+        let helper = try parts.voice.get()
+        try await helper.prepare(voice)
+        for try await samples in helper.speak(Self.hello(name), voice: voice) where !samples.isEmpty {
+            remote.speak(.voice(SpeechRoute.sample, try Flac.encode(samples, rate: KokoroVoice.sampleRate)))
+        }
+    }
+
+    private static func hello(_ name: String) -> String { "Hello, I’m \(name). This is how I sound." }
 
     func tryPhrase(_ phrase: String?) {
         let wasOn = trial != nil
@@ -820,21 +835,21 @@ package final class AppModel {
     }
 
     func deleteEverything() async throws {
-        await letGo()
+        await letGo(saying: "Everything Samantha kept on your Mac was deleted, so Remote has ended.")
         await ai.leavePlans()
         do {
             try await own.deleteAll()
         } catch {
             await takeBack()
-            throw error
+            throw SamanthaCore.Problem("Something couldn’t be deleted. Try again.")
         }
         SamanthaApp.quit()
     }
 
-    private func letGo() async {
+    private func letGo(saying why: String? = nil) async {
         await parts?.session.stop()
         await audio.stop()
-        await leaveRemote()
+        await leaveRemote(saying: why)
     }
 
     private func takeBack() async {
@@ -876,9 +891,9 @@ package final class AppModel {
         await takeBack()
     }
 
-    private func leaveRemote() async {
+    private func leaveRemote(saying why: String? = nil) async {
         guard remote.isRunning else { return }
-        remote.stop(saying: "\(status.profile.name) was closed on your Mac.")
+        remote.stop(saying: why ?? "\(status.profile.name) was closed on your Mac.")
         try? await Task.sleep(for: .seconds(1))
     }
 

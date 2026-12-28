@@ -114,7 +114,7 @@ enum RemoteBench {
             try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], unlocks: [String?] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
-            var comesBack = false, screens: [Bool] = []
+            var comesBack = false, screens: [Bool] = [], shown = PhoneMessage(.settings), pages: [String] = []
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
@@ -130,19 +130,8 @@ enum RemoteBench {
                     case .visit:
                         times["signed in"] = start.duration(to: clock.now)
                         apply(visits.tell(.init(.state, text: "Listening", name: "listening")))
-                        var settings = PhoneMessage(.settings)
-                        settings.settings = [
-                            PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
-                            PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
-                            PhoneSetting(.remote, "Cover", note: "Hides every screen from your first request. A touch at the Mac locks it", .toggle, value: "On"),
-                            PhoneSetting(.remote, "Cover shows", .choice, value: "Her animation", options: ["Her animation", "Black"]),
-                            PhoneSetting(.ai, "AI in use", .info, value: "DeepSeek", isAtMacOnly: true),
-                            PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis"),
-                            PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"], group: "Jarvis"),
-                            PhoneSetting(.profiles, "Personality", .paragraph, value: "Dry wit.", group: "Jarvis"),
-                            PhoneSetting(.control, "Apps she never looks at", note: "Password managers, always", .list, value: "", options: ["Safari", "Mail"], action: "Remove"),
-                        ]
-                        apply(visits.tell(settings) + visits.tell(visits.phones))
+                        shown.settings = Self.panes
+                        apply(visits.tell(shown) + visits.tell(visits.phones))
                     case .ask(let text):
                         asks.append(text)
                         guard asks.count == 1 else { break }
@@ -154,9 +143,18 @@ enum RemoteBench {
                         guard answered == nil else { break }
                         times["answered"] = start.duration(to: clock.now)
                         answered = (yes, faceID)
-                    case .setting(let id, let wanted):
+                    case .setting(let change):
                         times["changed"] = start.duration(to: clock.now)
-                        changes.append("\(id) to \(wanted)")
+                        changes.append("\(change.setting) to \(change.wanted)" + change.fields.sorted { $0.key < $1.key }.map { ", \($0.key): \($0.value)" }.joined())
+                        shown.id = change.id
+                        shown.yes = true
+                        apply(visits.tell(shown))
+                    case .page(let name, let fields):
+                        pages.append(name)
+                        (shown.id, shown.yes, shown.name, shown.detail, shown.settings) = (nil, nil, nil, nil, Self.panes)
+                        if name == "Characters/edit/jarvis" { (shown.name, shown.detail, shown.settings) = (name, "Jarvis", Self.panes + Self.jarvis) }
+                        if name == "Privacy/history" { (shown.name, shown.detail, shown.settings) = (name, "History", Self.panes + Self.history(fields["Search"] ?? "")) }
+                        apply(visits.tell(shown))
                     case .talk(let on):
                         if on { times["talk"] = start.duration(to: clock.now) }
                         isTalking = on
@@ -169,9 +167,6 @@ enum RemoteBench {
                     case .screen(let on): screens.append(on)
                     case .left: left += 1
                     case .unlock(let opening): unlocks.append(passwordOpened(by: opening, in: visits, sealer))
-                    case .edit(let group, let fields):
-                        times["changed"] = start.duration(to: clock.now)
-                        changes.append("\(group): " + fields.sorted { $0.key < $1.key }.map { "\($0.key) to \($0.value)" }.joined(separator: ", "))
                     default: break
                     }
                 }
@@ -264,22 +259,36 @@ enum RemoteBench {
                 try await phone.click("#back")
                 try await phone.click("[data-pane=Control]")
                 try await phone.when("document.querySelector('[data-id=\"Control/Ask before\"]')")
-                _ = try await phone.evaluate("(() => { const s = document.querySelector('[data-id=\"Control/Ask before\"]'); s.value = 'Every action'; s.dispatchEvent(new Event('change')); return {} })()")
+                _ = try await phone.evaluate("(() => { const s = document.querySelector('[data-id=\"Control/Ask before\"]'); s.value = 'Every action'; s.dispatchEvent(new Event('change', {bubbles: true})); return {} })()")
                 for _ in 0..<100 where changes.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
-                _ = try await phone.evaluate("(() => { document.querySelector('[data-item=Mail]').click(); return {} })()")
+                try await phone.click("[data-row=\"Control/mail\"][data-press=Remove]")
                 for _ in 0..<100 where changes.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 try await shoot("control")
                 try await phone.click("#back")
                 try await phone.click("[data-pane=Characters]")
-                try await phone.click("[data-edit=Jarvis]")
+                try await phone.click("[data-press=Edit]")
                 try await phone.when("document.querySelector('[data-field=\"Calls you\"]')")
-                _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony'; document.querySelector('[data-field=\"Voice\"]').value = 'Lewis, British'; return {} })()")
+                func type(_ text: String, into field: String) async throws {
+                    _ = try await phone.evaluate("(() => { const field = document.querySelector('[data-field=\"\(field)\"]'); field.focus(); field.value = '\(text)'; field.dispatchEvent(new Event('input', {bubbles: true})); return {} })()")
+                }
+                try await type("Tony", into: "Calls you")
+                try await type("Lewis, British", into: "Voice")
                 try await shoot("profile")
-                try await phone.click("#save")
-                for _ in 0..<100 where changes.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
+                try await phone.click("[data-press=Save]")
+                try await phone.when("document.querySelector('.layer .ptop b').textContent === 'Characters' && document.querySelector('[data-press=Edit]')")
                 try await phone.click("#back")
                 try await phone.click("[data-pane=AI]")
-                try await phone.when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'DeepSeek'")
+                try await phone.when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'In use'")
+                try await phone.click("#back")
+                try await phone.click("[data-pane=Privacy]")
+                let opened = clock.now
+                try await phone.click("[data-press=\"Show History…\"]")
+                try await phone.when("document.querySelectorAll('.moment').length === \(moments)")
+                times["\(moments) moments"] = opened.duration(to: clock.now)
+                try await shoot("history")
+                try await type("number 1000 ", into: "Search")
+                try await phone.when("document.querySelectorAll('.moment').length === 1 && document.activeElement?.dataset.field === 'Search' && document.activeElement.value === 'number 1000 '")
+                try await phone.click("#back")
                 try await phone.click("#back")
                 try await phone.click("[data-pane=Remote]")
                 try await phone.when("document.querySelector('.used')?.textContent === 'Chrome on MacConnected now' && document.querySelector('[data-forget]').dataset.loss.startsWith('Chrome on Mac can’t connect any more.')")
@@ -380,11 +389,12 @@ enum RemoteBench {
             let passed = log.count == 1 && offeredPasskeys == 1 && places.count == (round.isMultiple(of: 2) ? 4 : 5) && Set(places).count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
                 && heard == [1, 2, 3, 5, 6, 7, 8, 9] && comesBack && screens == [true, false] && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
-                && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
+                && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/mail to Remove", "Characters/edit/jarvis/save to Save, Calls you: Tony, Personality: Dry wit., Voice: Lewis, British"]
+                && pages == ["Characters/edit/jarvis", "", "Privacy/history", "Privacy/history", ""]
                 && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [password]
                 && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed", "\(moments) moments"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
         if try await !updates(helperFile, script: script, folder: folder.appending(path: "updates"), origin: origin, shots: shots) { failures += 1 }
         report("remote page", failures == 0, "\(failures) rounds failed")
@@ -644,6 +654,40 @@ enum RemoteBench {
         shell("/bin/ps", ["-o", "time=", "-p", pids.map(String.init).joined(separator: ",")]).split(separator: "\n").reduce(0) { total, line in
             let parts = line.trimmingCharacters(in: .whitespaces).split(separator: ":").compactMap { Double($0) }
             return total + parts.reduce(0) { $0 * 60 + $1 }
+        }
+    }
+
+    private static let panes = [
+        PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
+        PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
+        PhoneSetting(.remote, "Cover", note: "Hides every screen from your first request. A touch at the Mac locks it", .toggle, value: "On"),
+        PhoneSetting(.remote, "Cover shows", .choice, value: "Her animation", options: ["Her animation", "Black"]),
+        PhoneSetting(.ai, "DeepSeek", note: "Key saved on your Mac", .info, value: "In use"),
+        PhoneSetting(.profiles, "Jarvis", .info, key: "jarvis", buttons: [.init("Edit", page: "edit/jarvis")]),
+        PhoneSetting(.control, "Safari", .info, key: "safari", buttons: [.init("Remove")]), PhoneSetting(.control, "Mail", .info, key: "mail", buttons: [.init("Remove")]),
+        PhoneSetting(.privacy, "Show History…", note: "Search past days, or clear them", .info, buttons: [.init("Show History…", page: "history")]),
+    ]
+
+    private static let jarvis = on("edit/jarvis", [
+        PhoneSetting(.profiles, "Calls you", .text), PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"]),
+        PhoneSetting(.profiles, "Personality", .paragraph, value: "Dry wit."),
+        PhoneSetting(.profiles, "", .info, key: "save", buttons: [.init("Cancel", page: ""), .init("Save", fields: ["Calls you", "Voice", "Personality"], next: "", isMain: true)]),
+    ])
+
+    private static let moments = 1_000
+
+    private static func history(_ search: String) -> [PhoneSetting] {
+        var field = PhoneSetting(.privacy, "Search", .search, value: search)
+        (field.isLive, field.hint) = (true, "Search history")
+        let all = (1...moments).map { PhoneSetting(.privacy, "Asked for the trains to Florence, number \($0) of the day, and for a table for two near the station", .moment, value: "You said, 09:42", key: "\($0)") }
+        return on("history", [field] + all.filter { search.isEmpty || $0.label.contains(search) })
+    }
+
+    private static func on(_ page: String, _ rows: [PhoneSetting]) -> [PhoneSetting] {
+        rows.map { row in
+            var row = row
+            row.page = page
+            return row
         }
     }
 

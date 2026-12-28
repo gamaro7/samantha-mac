@@ -37,8 +37,8 @@ final class RemoteService {
     @ObservationIgnored var locksToUpdate: () -> Bool = { false }
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
-    @ObservationIgnored var settings: @MainActor () async -> [SettingRow] = { [] }
-    @ObservationIgnored var edit: (String, [String: String]) -> String? = { _, _ in nil }
+    @ObservationIgnored var settings: @MainActor (PhonePage?) async -> ShownSettings = { _ in ShownSettings() }
+    @ObservationIgnored var prepare: @MainActor (PhonePage) async -> PhonePage = { $0 }
     @ObservationIgnored var talks: (Bool) -> Void = { _ in }
     @ObservationIgnored var heard: ([Float], Int) -> Void = { _, _ in }
     @ObservationIgnored var inCharge: (Bool) -> Void = { _ in }
@@ -54,11 +54,12 @@ final class RemoteService {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var questions: [String: Int] = [:]
     @ObservationIgnored private var changes: [String: Change] = [:]
+    @ObservationIgnored private var opened: PhonePage?
     @ObservationIgnored private var updateAsked: String?
     @ObservationIgnored private var updateTold: PhoneMessage?
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var spots: (step: CGRect?, question: CGRect?) = (nil, nil)
-    @ObservationIgnored private var sentSettings: [PhoneSetting]?
+    @ObservationIgnored private var sentSettings: PhoneMessage?
     @ObservationIgnored private var askedToUnlock: Date?
     @ObservationIgnored private var whyLocked: String?
     @ObservationIgnored private var isUnlocking = false
@@ -158,11 +159,13 @@ final class RemoteService {
     func askForPassword() { pairing = .password(problem: nil) }
 
     func save(_ typed: String) async {
-        do {
-            try await password.check(typed)
-            apply(try visits?.keep(typed, sealer: sealer) ?? [])
-        } catch { return pairing = .password(problem: error.explained) }
+        do { try await keep(typed) } catch { return pairing = .password(problem: error.explained) }
         pairing = .idle
+    }
+
+    func keep(_ typed: String) async throws(MacPassword.Problem) {
+        try await password.check(typed)
+        apply(try visits?.keep(typed, sealer: sealer) ?? [])
         refreshSettings()
     }
 
@@ -261,17 +264,29 @@ final class RemoteService {
 
     private func sendSettings() async {
         guard visitor != nil else { return }
-        let now = await settings().map(\.shown)
-        guard visitor != nil, now != sentSettings else { return }
-        send(now)
+        let page = opened, now = Self.message(await settings(page))
+        guard visitor != nil, page == opened, now != sentSettings else { return }
+        sentSettings = now
+        tell(now)
     }
 
-    private func send(_ settings: [PhoneSetting], problem: String? = nil) {
-        sentSettings = settings
-        var message = PhoneMessage(.settings, text: problem)
-        message.settings = settings
-        tell(message)
+    private static func message(_ shown: ShownSettings) -> PhoneMessage {
+        var message = PhoneMessage(.settings, name: shown.page)
+        (message.detail, message.settings) = (shown.title, shown.rows.map(\.shown))
+        return message
     }
+
+    private func open(_ page: PhonePage?) async {
+        (opened, sentSettings) = (page, nil)
+        await sendSettings()
+        guard let page else { return }
+        let ready = await prepare(page)
+        guard opened == page else { return }
+        opened = ready
+        await sendSettings()
+    }
+
+    func showMore() { opened?.more += 1 }
 
     func record(_ moment: Moment) {
         guard visitor != nil, let said = PhoneMirror.said(moment) else { return }
@@ -376,14 +391,14 @@ final class RemoteService {
                 talks(false)
                 inCharge(false)
             case .ask(let text): fromPhone(text)
-            case .setting(let id, let wanted): Task { await change(id, to: wanted) }
-            case .edit(let group, let fields): Task { await change(group, fields) }
+            case .setting(let change): Task { await make(change) }
+            case .page(let name, let fields): Task { await open(PhonePage(name, fields)) }
             case .answer(let id, let yes, let faceID) where id == updateAsked:
                 updateAsked = nil
                 Task { await update(isApproved: yes && faceID) }
             case .answer(let id, let yes, let faceID):
                 if let change = changes.removeValue(forKey: id) {
-                    Task { await make(yes && faceID ? change : { nil }) }
+                    Task { yes && faceID ? await make(change) : await answer(change.id, isDone: false) }
                     continue
                 }
                 guard let number = questions.removeValue(forKey: id) else { continue }
@@ -410,7 +425,7 @@ final class RemoteService {
 
     private func startOver() {
         watch(false)
-        (mirror, sentSettings, askedToUnlock, whyLocked, changes, spots, updateAsked, updateTold) = (PhoneMirror(), nil, nil, nil, [:], (nil, nil), nil, nil)
+        (mirror, sentSettings, opened, askedToUnlock, whyLocked, changes, spots, updateAsked, updateTold) = (PhoneMirror(), nil, nil, nil, nil, [:], (nil, nil), nil, nil)
     }
 
     func speak(_ say: SpeechRoute.ToPhone) {
@@ -426,43 +441,45 @@ final class RemoteService {
 
     private func tell(_ message: PhoneMessage) { apply(visits?.tell(message) ?? []) }
 
-    private func change(_ id: String, to wanted: String) async {
-        let rows = await settings()
-        guard let row = rows.first(where: { $0.shown.id == id }), row.shown.group == nil, row.shown.takes(wanted), let set = row.set else { return send(rows.map(\.shown)) }
-        var tap = Self.tap(.init("switch", row.shown.label, isWeb: false), in: row.shown.pane)
-        if let action = row.shown.action { (tap.target, tap.selection) = (.init("button", action, isWeb: false), .init(wanted)) }
-        await decide(tap) { await set(wanted) }
+    private struct Change {
+        let id: String
+        let act: @MainActor () async throws -> String?
     }
 
-    private func change(_ group: String, _ fields: [String: String]) async {
-        let rows = await settings().map(\.shown), own = rows.filter { $0.group == group }
-        guard fields.allSatisfy({ label, wanted in own.contains { $0.label == label && $0.takes(wanted) } }) else { return send(rows) }
-        await decide(Self.tap(.init("button", "Save", isWeb: false), in: SettingsPane.profiles.rawValue)) { [edit] in edit(group, fields) }
-    }
-
-    private typealias Change = @MainActor () async -> String?
-
-    private static func tap(_ control: ActionContext.Target, in pane: String) -> ActionContext {
+    private func make(_ asked: Visits.Change) async {
+        let rows = await settings(opened).rows
+        guard let row = rows.first(where: { $0.shown.id == asked.setting }), row.shown.takes(asked.wanted, with: asked.fields, on: rows.map(\.shown)), let set = row.set else { return await answer(asked.id, isDone: false) }
+        let question = row.asks[asked.wanted], isButton = row.shown.buttons?.contains { $0.label == asked.wanted } == true
         var tap = ActionContext(.user, said: "", app: "Samantha")
-        (tap.isOwn, tap.window, tap.place, tap.target) = (true, pane, .phone, control)
-        return tap
+        (tap.isOwn, tap.window, tap.place) = (true, row.shown.pane, .phone)
+        tap.target = isButton ? .init("button", question?.yes ?? asked.wanted, isWeb: false) : .init("switch", row.shown.label, isWeb: false)
+        if isButton, !row.shown.label.isEmpty { tap.selection = .init(row.shown.label) }
+        await decide(tap, question, Change(id: asked.id) { try await set(asked.wanted, asked.fields) })
     }
 
-    private func decide(_ tap: ActionContext, _ change: @escaping Change) async {
-        let press = Action.press(control: 1)
-        switch SafetyGate().decide(press, tap) {
-        case .allow: await make(change)
-        case .ask(let risk): if let id = ask(Question(about: press, risk, tap), showing: nil) { changes[id] = change }
-        case .refuse(let why): send(await settings().map(\.shown), problem: "That can’t be changed here: \(why).")
-        }
+    private func decide(_ tap: ActionContext, _ question: Question?, _ change: Change) async {
+        let press = Action.press(control: 1), decision = SafetyGate().decide(press, tap)
+        if case .refuse(let why) = decision { return await answer(change.id, "That can’t be changed here: \(why).", isDone: false) }
+        var question = question
+        if question == nil, case .ask(let risk) = decision { question = Question(about: press, risk, tap) }
+        guard let question else { return await make(change) }
+        if let id = ask(question, showing: nil) { changes[id] = change }
     }
 
     private func make(_ change: Change) async {
-        let problem = await change()
-        send(await settings().map(\.shown), problem: problem)
+        do { await answer(change.id, try await change.act(), isDone: true) } catch { await answer(change.id, error.explained, isDone: false) }
     }
 
-    private func askToUpdate() {
+    private func answer(_ id: String, _ words: String? = nil, isDone: Bool) async {
+        let now = Self.message(await settings(opened))
+        guard visitor != nil else { return }
+        sentSettings = now
+        var message = now
+        (message.id, message.text, message.yes) = (id, words?.seenFromAway, isDone)
+        tell(message)
+    }
+
+    func askToUpdate() {
         var context = ActionContext(.user, said: "", app: "Samantha")
         context.place = .phone
         guard case .ask(let risk) = SafetyGate().decide(.update, context) else { return }

@@ -1,6 +1,7 @@
 import Foundation
 import SamanthaCore
 import SamanthaRemote
+import SamanthaSession
 import SamanthaTesting
 import SamanthaUpdate
 import Testing
@@ -100,9 +101,66 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
             throw CancellationError()
         }
 
+        func answer(to id: String) async throws -> PhoneMessage {
+            while true {
+                let message = try await next(.settings)
+                if message.id == id { return message }
+            }
+        }
+
         func approve(_ question: PhoneMessage) throws {
             send(.init(.answer, id: question.id, yes: true), signing: try #require(question.challenge.flatMap(Data.init(base64URL:))))
         }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aDeviceReadsHistoryOnlyOnItsPageAndClearsItOnlyAfterFaceID() async throws {
+        let service = RemoteService(own, page: page)
+        let model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), Preferences(PaperDefaults()), own: own, remote: service, cover: PaperMac().keeper)
+        try await model.history.add(Moment(.you, "Find trains to Florence"))
+        let device = try Device(service, sealer: sealer), panes = try await device.next(.settings)
+        #expect(panes.name == nil && panes.settings?.contains { $0.id == "General/Chimes" } == true && !panes.json.contains("Florence"))
+        device.send(PhoneMessage(.page, name: "Privacy/history"))
+        let shown = try await device.next(.settings)
+        #expect(shown.name == "Privacy/history" && shown.detail == "History" && shown.settings?.contains { $0.label == "Find trains to Florence" } == true)
+
+        let clear = PhoneMessage(.setting, text: "Clear…", name: "Privacy/history/clear", id: "1")
+        device.send(clear)
+        let first = try await device.next(.question)
+        #expect(first.text == "Clear all history?" && first.faceID == true && first.detail?.contains("deleted from your Mac") == true && first.choices == ["Keep it", "Clear"])
+        device.send(.init(.answer, id: first.id, yes: true))
+        #expect(try await device.answer(to: "1").yes == false)
+        #expect(await model.history.days().count == 1)
+        device.send(clear)
+        try device.approve(try await device.next(.question))
+        #expect(try await device.answer(to: "1").yes == true)
+        #expect(await model.history.days().isEmpty)
+
+        for (name, label) in [("Remote/Mac’s password", "Add a passkey…"), ("Permissions/Accessibility", "On"), ("Privacy/history/clear", "Clear…"), ("Nowhere", "On")] {
+            device.send(PhoneMessage(.setting, text: label, name: name, id: name))
+            #expect(try await device.answer(to: name).yes == false, "\(label) on \(name)")
+        }
+        device.send(PhoneMessage(.page, name: ""))
+        #expect(try await device.next(.settings).name == nil)
+        device.send(PhoneMessage(.setting, text: "Off", name: "General/Chimes", id: "2"))
+        #expect(try await device.answer(to: "2").yes == true && !model.preferences.values.hasChimes)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aDeviceSavesTheMacsPasswordAfterFaceIDAndNeverGetsItBack() async throws {
+        let service = RemoteService(own, page: page, password: MacPassword { $0 == "right one" ? .right : .wrong })
+        let model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), Preferences(PaperDefaults()), own: own, remote: service, cover: PaperMac().keeper)
+        let device = try Device(service, sealer: sealer)
+        device.send(PhoneMessage(.page, name: "Remote/password"))
+        for (typed, isRight) in [("wrong one", false), ("right one", true)] {
+            var save = PhoneMessage(.setting, text: "Continue", name: "Remote/password/save", id: typed)
+            save.fields = ["Your Mac’s password": typed]
+            device.send(save)
+            let question = try await device.next(.question)
+            #expect(question.faceID == true && !question.json.contains(typed) && model.remote.devices.allSatisfy { !$0.hasPassword })
+            try device.approve(question)
+            let answer = try await device.answer(to: typed)
+            #expect(answer.yes == isRight && answer.text == (isRight ? nil : "That isn’t your Mac’s password."))
+        }
+        #expect(service.devices.allSatisfy(\.hasPassword) && !service.devices.isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1))) func aDeviceUpdatesHerOnlyAfterFaceIDAndFollowsIt() async throws {

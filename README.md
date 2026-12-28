@@ -111,7 +111,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Goes to your browser, with Remote on**
 
-- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys, sign-ins and the Mac's password. They go encrypted, straight to that browser.
+- The conversation, her voice, her questions, pictures of the screen and her settings, with what she learned and the characters. History, memories and the list of your apps go only when you open them there. Your API keys, sign-ins and the Mac's password never do. Everything goes encrypted, straight to that browser.
 
 **Other connections**
 
@@ -249,13 +249,15 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 - **Talking.** Tap the microphone, speak, and tap it again. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. Her voice comes back lossless, also when an iPhone is on silent.
 - **Stop** ends what she is doing or saying.
 - **Screen** shows the Mac's screen, with a ring on what she presses. With it off, you still get a picture with each question. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
-- **Settings** has the same panes as at the Mac, apart from Help, and changes them at once.
+- **Settings** has every setting the Mac has, apart from Help, and shows the devices that can connect. Adding a device takes someone at the Mac.
 - **Cover** hides the Mac from your first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. It stays up after your visit, and only a touch at the Mac ends it, which stops her and locks the Mac. With **Cover** off in Settings, **Remote**, the screens stay visible, and the Mac locks when your visit ends.
 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
-- **Only at the Mac:** permissions, adding a passkey, the Mac's password, the AI, its keys and sign-ins, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, and making, importing, exporting, resetting or deleting a character.
+- **Only at the Mac:** adding a passkey, and allowing the three permissions, which macOS changes only on its own screen. A new wake phrase is saved untried from the page: say it at the Mac to check that it's heard.
+- **Face ID or the screen lock** is asked before connecting or removing an AI, saving a new password for the Mac, and clearing or deleting history, memories, lessons, a character or all her data. Forgetting one note or lesson doesn't ask.
+- **What you type there,** like an API key or the Mac's password, goes encrypted to the Mac, is kept only there and never comes back to the page.
 - **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once Remote is disconnected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. After a restart, log in at the Mac first.
 - **How the password is kept.** Locked twice: by the Mac's security chip, and by a key from your passkey. It opens only with your passkey's answer, after Face ID or the screen lock, and each answer works once. Forgetting a passkey deletes its copy, and turning Remote off deletes them all.
@@ -267,7 +269,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 - **Nothing kept on the page.** The key to reach this Mac comes from your passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
 - **The newest version.** The page works only with the newest Samantha. If the Mac has an older one, tap **Update**, confirm with Face ID or the screen lock, and sign in again once she's back. A covered Mac locks first.
 - **Letting her look at an app again** asks for Face ID or the screen lock.
-- **Forget** a passkey, and no browser can connect with it any more, or turn Remote off, in Settings, **Remote**, at the Mac or on the page.
+- **Forget** a passkey, and no browser can connect with it any more, or turn Remote off, in Settings, **Remote**, at the Mac or on the page. **Delete my data** on the page ends Remote too, and only someone at the Mac can set it up again.
 
 </details>
 
@@ -375,7 +377,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **Quotes** are only the message, never an order, an app or a place.
 - **Money.** When your request mentions it, sending needs a click, as paying does.
 - **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. For any other page inside a site, she looks for another way first, then asks, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
-- **Through Remote,** a step that would need a click at the Mac, and any command, needs Face ID or the screen lock.
+- **Through Remote,** a step that would need a click at the Mac, any command, and connecting an AI or saving the Mac's password in her settings need Face ID or the screen lock.
 
 </details>
 
@@ -394,7 +396,7 @@ Thinking off is fastest and suits most requests. After two failed steps in a tas
 
 **Your ChatGPT plan**
 
-In Settings, **AI**, choose **Connect** next to **OpenAI**, then **Continue with ChatGPT**, and sign in in your browser. There is nothing to install. **Manage usage** opens what you have used and the limit for Samantha, in ChatGPT's settings.
+In Settings, **AI**, choose **Connect** next to **OpenAI**, then **Continue with ChatGPT**, and sign in in your browser. There is nothing to install. Through [Remote](#remote), the sign-in opens in the browser you use and ends on a page that can't load there: copy its address, which starts with `127.0.0.1`, and paste it into **Settings**. **Manage usage** opens what you have used and the limit for Samantha, in ChatGPT's settings.
 
 **Your Claude plan**
 

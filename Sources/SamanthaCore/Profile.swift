@@ -31,7 +31,7 @@ public enum ProfileError: Error, Equatable {
 
 extension Profile {
     static let currentSchema = 1
-    static let maxFileBytes = 64 * 1024
+    public static let maxFileBytes = 64 * 1024
     public static let maxPersonalityCharacters = 2_000
 
     public static func load(from data: Data) throws -> Profile {

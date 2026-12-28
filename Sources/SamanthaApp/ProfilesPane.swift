@@ -41,7 +41,7 @@ struct ProfilesPane: View {
             guard let file = try? result.get() else { return }
             let isOpen = file.startAccessingSecurityScopedResource()
             defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
-            do { (edited, problem) = (Edited(profile: try model.add(file)), nil) } catch { problem = ProfileEditor.describe(error) }
+            do { (edited, problem) = (Edited(profile: try model.add(Data(contentsOf: file))), nil) } catch { problem = ProfileEditor.describe(error) }
         }
     }
 

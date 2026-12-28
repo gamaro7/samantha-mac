@@ -156,39 +156,71 @@ struct VoicePane: View {
     }
 
     private var speechFiles: some View {
-        let download = model.download, hearing = download?.hearing ?? 0, done = download?.done ?? 0, total = download?.total ?? 0
-        return Section {
-            part("Listening", "Turns what you say into text", done: min(done, hearing), of: hearing)
-            part("Voice", "Speaks the replies", done: max(0, done - hearing), of: total - hearing)
+        Section {
+            ForEach(model.speechParts, id: \.name) { part($0) }
             if let problem = model.problem, problem.stopsHer { TryAgain(problem, model) }
         } header: {
-            Text("Ears and voice")
+            Text(SpeechPart.title)
         } footer: {
-            Note("Both run on this Mac. They download once, then work without the internet, and your voice goes nowhere but this Mac.")
+            Note(SpeechPart.about)
         }
     }
 
-    private func part(_ name: String, _ what: String, done: Int, of total: Int) -> some View {
+    private func part(_ part: SpeechPart) -> some View {
         LabeledContent {
-            if model.isReady {
-                Text("\(Image(systemName: "checkmark")) Ready").foregroundStyle(.green)
-            } else if model.download != nil, total > 0, done < total {
+            switch part.state {
+            case .ready: Text("\(Image(systemName: "checkmark")) \(part.state.words)").foregroundStyle(.green)
+            case .downloading(let done, let total):
                 HStack {
-                    ProgressView(value: Double(done), total: Double(total)).frame(width: 110).accessibilityLabel(name)
-                    Text("\(done / 1_000_000) of \(total / 1_000_000) MB").monospacedDigit().foregroundStyle(.secondary)
+                    ProgressView(value: Double(done), total: Double(total)).frame(width: 110).accessibilityLabel(part.name)
+                    Text(part.state.words).monospacedDigit().foregroundStyle(.secondary)
                 }
-            } else if model.problem?.stopsHer == true {
-                Text("Not ready").foregroundStyle(.secondary)
-            } else {
+            case .notReady: Text(part.state.words).foregroundStyle(.secondary)
+            case .gettingReady:
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text("Getting ready").foregroundStyle(.secondary)
+                    Text(part.state.words).foregroundStyle(.secondary)
                 }
             }
         } label: {
-            Text(name)
-            Text(what)
+            Text(part.name)
+            Text(part.what)
         }
+    }
+}
+
+struct SpeechPart {
+    enum State: Equatable {
+        case ready, notReady, gettingReady
+        case downloading(Int, of: Int)
+
+        var words: String {
+            switch self {
+            case .ready: "Ready"
+            case .notReady: "Not ready"
+            case .gettingReady: "Getting ready"
+            case .downloading(let done, let total): "\(done / 1_000_000) of \(total / 1_000_000) MB"
+            }
+        }
+    }
+
+    static let title = "Ears and voice", about = "Both run on this Mac. They download once, then work without the internet, and your voice goes nowhere but this Mac."
+
+    let name: String, what: String, state: State
+}
+
+extension AppModel {
+    var speechParts: [SpeechPart] {
+        let hearing = download?.hearing ?? 0, done = download?.done ?? 0, total = download?.total ?? 0
+        func state(_ done: Int, of total: Int) -> SpeechPart.State {
+            if isReady { return .ready }
+            if download != nil, total > 0, done < total { return .downloading(done, of: total) }
+            return problem?.stopsHer == true ? .notReady : .gettingReady
+        }
+        return [
+            SpeechPart(name: "Listening", what: "Turns what you say into text", state: state(min(done, hearing), of: hearing)),
+            SpeechPart(name: "Voice", what: "Speaks the replies", state: state(max(0, done - hearing), of: total - hearing)),
+        ]
     }
 }
 
@@ -228,11 +260,11 @@ struct ControlPane: View {
                 Toggle(isOn: $preferences.values.rules.goesBack) { rowTitle(.returnToApp(preferences.values.rules.goesBack, she)) }
                 Toggle(isOn: $preferences.values.rules.mayRunCommands) { rowTitle(.terminal(preferences.values.rules.mayRunCommands, she)) }
             }
-            Section(PhoneSetting.neverSeen([], she).label) {
+            Section(PhoneSetting.neverSeen(she)) {
                 LabeledContent {
                     Text("Always").foregroundStyle(.secondary)
                 } label: {
-                    Text("Password managers")
+                    Text(PhoneSetting.passwordManagers.label)
                     Text(ScreenCapture.passwordManagerApps.map(\.name).formatted(.list(type: .and)))
                 }
                 ForEach(preferences.values.rules.neverSeen.sorted(), id: \.self) { bundle in
@@ -246,6 +278,16 @@ struct ControlPane: View {
             if let app = try? result.get(), let bundle = Bundle(url: app)?.bundleIdentifier { preferences.values.rules.neverSeen.insert(bundle) }
         }
         .fileDialogDefaultDirectory(URL(filePath: "/Applications"))
+    }
+
+    private nonisolated static let places = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", "/System/Cryptexes/App/System/Applications"]
+        .map { URL(filePath: $0, directoryHint: .isDirectory) } + [URL.homeDirectory.appending(path: "Applications", directoryHint: .isDirectory)]
+
+    @concurrent static func installed(matching search: String, besides known: Set<String>) async -> [(name: String, app: URL)] {
+        let found = places.flatMap { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }.filter { $0.pathExtension == "app" }
+        let named = Dictionary(found.map { ($0.deletingPathExtension().lastPathComponent, $0) }) { first, _ in first }
+        return named.filter { !known.contains($0.key) && (search.isEmpty || $0.key.localizedCaseInsensitiveContains(search)) }
+            .map { (name: $0.key, app: $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     static func name(_ bundle: String) -> String {
@@ -270,7 +312,7 @@ struct PrivacyPane: View {
                 LabeledContent {
                     Button("Show History…") { model.openHistory(.conversations) }
                 } label: {
-                    Text("Search past days, or clear them").foregroundStyle(.secondary)
+                    Text(PhoneSetting.aboutHistory).foregroundStyle(.secondary)
                 }
             }
             Section("Memory") {
@@ -278,15 +320,15 @@ struct PrivacyPane: View {
                 LabeledContent {
                     Button("Show Memories…") { model.openHistory(.memories) }
                 } label: {
-                    Text("Read the notes, or forget them").foregroundStyle(.secondary)
+                    Text(PhoneSetting.aboutMemories).foregroundStyle(.secondary)
                 }
             }
             Section {
-                SentList(to: model.ai.connection?.receiver ?? "the AI you choose").padding(.vertical, 4)
+                SentList(to: AISettings.receiver(model.ai.connection)).padding(.vertical, 4)
             } header: {
-                Text("What is sent")
+                Text(SentList.title)
             } footer: {
-                Note("With Remote on, the conversation, \(model.status.profile.name)’s voice, pictures of the screen and these settings also go to the browser you connect, encrypted.")
+                Note(SentList.throughRemote(model.status.profile.name))
             }
             Section {
                 LabeledContent {
@@ -295,29 +337,32 @@ struct PrivacyPane: View {
             }
         }
         .formStyle(.grouped)
-        .alert("Delete everything Samantha keeps on this Mac?", isPresented: $isDeleting) {
-            Button("Delete and quit", role: .destructive) {
-                Task { do { try await model.deleteEverything() } catch { problem = "Something couldn’t be deleted. Try again." } }
-            }
+        .alert(question.text, isPresented: $isDeleting) {
+            Button(question.yes, role: .destructive) { Task { do { try await model.deleteEverything() } catch { problem = error.explained } } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Models, keys, sign-ins, settings, history, memories, what was learned, the characters you made, your passkeys and the Mac’s password.\nThis can’t be undone.\nExport a character first if you want to keep it.")
-        }
+        } message: { Text(question.detail ?? "") }
     }
+
+    private var question: Question { .deletingEverything(from: .mac) }
 }
 
 struct SentList: View {
+    static let title = "What is sent", never = ["Your voice", "Password fields", "Password managers, and apps you exclude"]
+    static let sent = [
+        "What is heard while awake, as text, with the date and time, and when you last talked", "The character in use, and what it calls you", "Its settings, whether Face to Face is up, and the browser you use through Remote", "The name of the app and window in front, and in a task those of its other windows and tabs", "A picture of the screen, in a task or when you ask about it", "The control with the cursor, the ones looked up by name, and the items of a list or menu",
+        "The text of a page or box, when a task needs it read", "The answer of an AI tool, after a message was sent to it", "What a terminal command prints, if you turned those on", "The goal of a task in progress, and what is left",
+        "Each conversation as it ends, and notes from past ones, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request",
+    ]
+
+    static func throughRemote(_ name: String) -> String { "With Remote on, the conversation, \(name)’s voice, pictures of the screen, these settings, and the history and notes you open there also go to the browser you connect, encrypted." }
+
     let company: String
     init(to company: String) { self.company = company }
 
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
-            list("Sent to \(company)", [
-                "What is heard while awake, as text, with the date and time, and when you last talked", "The character in use, and what it calls you", "Its settings, whether Face to Face is up, and the browser you use through Remote", "The name of the app and window in front, and in a task those of its other windows and tabs", "A picture of the screen, in a task or when you ask about it", "The control with the cursor, the ones looked up by name, and the items of a list or menu",
-                "The text of a page or box, when a task needs it read", "The answer of an AI tool, after a message was sent to it", "What a terminal command prints, if you turned those on", "The goal of a task in progress, and what is left",
-                "Each conversation as it ends, and notes from past ones, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request",
-            ])
-            list("Never sent", ["Your voice", "Password fields", "Password managers, and apps you exclude"])
+            list("Sent to \(company)", Self.sent)
+            list("Never sent", Self.never)
         }
     }
 

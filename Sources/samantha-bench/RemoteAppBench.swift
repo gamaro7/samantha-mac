@@ -42,7 +42,7 @@ enum RemoteAppBench {
             try await phone.when("document.querySelectorAll('#layer .group > *').length > 0")
             try await phone.shoot("app-\(pane.lowercased())", to: shots)
             rows.append("\(pane) \(try await phone.evaluate("({n: document.querySelectorAll('#layer .group > *').length})")["n"] as? Int ?? 0)")
-            if pane == "Remote" { try await phone.when("document.querySelectorAll('[data-forget]').length === 1 && document.getElementById('layer').textContent.includes('This device, connected now')") }
+            if pane == "Remote" { try await phone.when("document.querySelectorAll('[data-forget]').length === 1 && document.getElementById('layer').textContent.includes('Connected now')") }
             try await phone.click("#back")
         }
         try await phone.click("#back")
@@ -146,21 +146,45 @@ enum RemoteAppBench {
         try await phone.click("#back")
         try await phone.click("[data-pane=Control]")
         try await timed("Safari removed from the apps she never looks at, after Face ID") {
-            try await phone.click("[data-item=Safari]")
+            try await phone.click("[data-row=\"Control/com.apple.Safari\"]")
             try await phone.when("(() => { const yes = document.getElementById('yes')?.getBoundingClientRect(); return yes && document.elementFromPoint(yes.x + yes.width / 2, yes.y + yes.height / 2)?.id === 'yes' })()", seconds: 5)
             try await phone.shoot("app-question", to: shots)
             try await Task.sleep(for: .milliseconds(700))
             try await phone.click("#yes")
-            try await phone.when("!document.querySelector('[data-item=Safari]')", seconds: 5)
+            try await phone.when("!document.querySelector('[data-row=\"Control/com.apple.Safari\"]')", seconds: 5)
         }
         try await phone.click("#back")
         try await phone.click("[data-pane=Characters]")
         try await timed("what Jarvis calls you saved from the device") {
-            try await phone.click("[data-edit=Jarvis]")
-            _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony, the “boss”'; document.getElementById('save').click(); return {} })()")
-            try await phone.when("(() => { document.getElementById('back2')?.click(); document.querySelector('[data-edit=Jarvis]')?.click(); return document.querySelector('[data-field=\"Calls you\"]')?.value === 'Tony, the “boss”' })()", seconds: 5)
+            let edit = "[data-row=\"Characters/jarvis\"][data-press=Edit]", field = "document.querySelector('[data-field=\"Calls you\"]')"
+            try await phone.click(edit)
+            try await phone.when(field, seconds: 5)
+            _ = try await phone.evaluate("(() => { \(field).value = 'Tony, the “boss”'; \(field).dispatchEvent(new Event('input', {bubbles: true})); return {} })()")
+            try await phone.click("[data-press=Save]")
+            try await phone.when("document.querySelector('.layer .ptop b').textContent === 'Characters' && document.querySelector('\(edit)')", seconds: 5)
+            try await phone.click(edit)
+            try await phone.when("\(field)?.value === 'Tony, the “boss”'", seconds: 5)
         }
         for _ in 1...3 { try await phone.click("#back") }
+        try await opensPages(phone, shots: shots)
+    }
+
+    private static func opensPages(_ phone: ChromePhone, shots: String) async throws {
+        try await phone.click("#gear")
+        var times: [String] = []
+        for (pane, button, waiting) in [
+            ("AI", "Set up", "[data-field=Server]"), ("Control", "Add app…", "[data-press=Add]"), ("Learned", "Add", "[data-press=Save]"), ("Privacy", "Show History…", "[type=search]"), ("Privacy", "Show Memories…", ".sub"), ("Privacy", "What is sent", ".sh"),
+        ] {
+            try await phone.click("[data-pane=\(pane)]")
+            let start = ContinuousClock.now
+            try await phone.click("[data-press=\"\(button)\"]")
+            try await phone.when("document.querySelector('.layer .ptop b').textContent !== '' && document.querySelector('.layer \(waiting)')", seconds: 5)
+            times.append("\(button) in \(ms(start.duration(to: .now)))")
+            try await phone.shoot("app-\(button.lowercased().filter(\.isLetter))", to: shots)
+            for _ in 1...2 { try await phone.click("#back") }
+        }
+        try await phone.click("#back")
+        report("remote app: pages of her settings open on the device", true, times.joined(separator: ", "))
     }
 
     private static func pair(_ built: URL, version: String, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL, password: String?) async throws -> ChromePhone {

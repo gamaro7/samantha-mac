@@ -21,7 +21,6 @@ struct LearnedPane: View {
     @State private var resetting: List?
     private let isPicture: Bool
     private var she: String { model.status.profile.pronouns.subject }
-    private var her: String { model.status.profile.pronouns.object }
 
     init(model: AppModel, preferences: Preferences, lessons: [Lesson]? = nil, troubles: [History.Trouble]? = nil) {
         (self.model, self.preferences, isPicture) = (model, preferences, lessons != nil)
@@ -33,23 +32,23 @@ struct LearnedPane: View {
             Section {
                 Toggle(isOn: $preferences.values.learns) { rowTitle(.learns(preferences.values.learns, she)) }
             }
-            Section(PhoneSetting.knows([], she).label) {
+            Section(PhoneSetting.known(she)) {
                 EditedList(
-                    items: lessons ?? [], empty: "Nothing yet. Say “Remember that my list is the Shopping note in Notes”, or add one here", open: edit, add: { _ in draft = Draft(when: "", how: "") },
+                    items: lessons ?? [], empty: PhoneSetting.nothingLearned, open: edit, add: { _ in draft = Draft(when: "", how: "") },
                     remove: { lesson in Task { await model.forget(lesson: lesson.id) } }, reset: { resetting = .lessons }
                 ) { lesson in
                     Text("“\(lesson.when)”")
                     Text(lesson.how)
-                    Text("\(lesson.isTaught ? "Taught" : "Learned") \(lesson.at.formatted(date: .abbreviated, time: .omitted))").font(.callout).foregroundStyle(.secondary)
+                    Text(lesson.origin).font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Section(PhoneSetting.troubles([]).label) {
+            Section(PhoneSetting.failed) {
                 EditedList(
-                    items: troubles ?? [], empty: "Nothing failed in the last week", open: teach, add: teach,
+                    items: troubles ?? [], empty: PhoneSetting.nothingFailed, open: teach, add: teach,
                     remove: { trouble in Task { await model.setAside(trouble.id) } }, reset: { resetting = .troubles }
                 ) { trouble in
                     Text("“\(trouble.said)”")
-                    Text(trouble.problem.isEmpty ? trouble.step : "\(trouble.step): \(trouble.problem)").font(.callout).foregroundStyle(.secondary)
+                    Text(trouble.what).font(.callout).foregroundStyle(.secondary)
                     Text(trouble.at.formatted(date: .abbreviated, time: .shortened)).font(.callout).foregroundStyle(.secondary)
                 }
             }
@@ -62,17 +61,31 @@ struct LearnedPane: View {
         .sheet(item: $draft) { draft in
             LessonEditor(draft: draft, pronouns: model.status.profile.pronouns) { when, how in Task { await model.teach(draft.lesson, when: when, how: how) } }
         }
-        .alert(resetting == .troubles ? "Clear what didn’t work lately?" : "Forget everything \(she) learned?", isPresented: Binding { resetting != nil } set: { if !$0 { resetting = nil } }, presenting: resetting) { list in
-            Button("Reset", role: .destructive) { Task { if list == .lessons { await model.forget(lesson: nil) } else { await model.setAside(nil) } } }
+        .alert(question.text, isPresented: Binding { resetting != nil } set: { if !$0 { resetting = nil } }, presenting: resetting) { list in
+            Button(question.yes, role: .destructive) { Task { if list == .lessons { await model.forget(lesson: nil) } else { await model.setAside(nil) } } }
             Button("Cancel", role: .cancel) {}
-        } message: { list in
-            Text(list == .lessons ? "What you taught \(her) and the ways \(she) learned are deleted.\nYour history stays." : "Your history stays.")
-        }
+        } message: { _ in Text(question.detail ?? "") }
     }
+
+    private var question: Question { resetting == .troubles ? .clearingTroubles : .forgettingLessons(model.status.profile.pronouns) }
 
     private func edit(_ lesson: Lesson) { draft = Draft(lesson: lesson.id, when: lesson.when, how: lesson.how) }
 
     private func teach(_ trouble: History.Trouble?) { draft = Draft(when: trouble?.said ?? "", how: "") }
+}
+
+extension Lesson {
+    static let whenLabel = "When you say", whenHint = "text Amy", howHint = "use WhatsApp"
+    static func howLabel(_ she: Pronouns) -> String { "\(she.subject.capitalized) does" }
+    static func title(isNew: Bool, _ she: Pronouns) -> String { isNew ? "Teach \(she.object.capitalized)" : "Edit What \(she.subject.capitalized) Knows" }
+    static func limits(_ she: Pronouns) -> String { "A hint for finding the right app and steps. It never changes what \(she.subject) asks you first" }
+    static func isFilled(_ when: String, _ how: String) -> Bool { [when, how].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
+
+    var origin: String { "\(isTaught ? "Taught" : "Learned") \(at.formatted(date: .abbreviated, time: .omitted))" }
+}
+
+extension History.Trouble {
+    var what: String { problem.isEmpty ? step : "\(step): \(problem)" }
 }
 
 private struct LessonEditor: View {
@@ -87,16 +100,14 @@ private struct LessonEditor: View {
         (_when, _how, isNew, self.pronouns, self.save) = (State(initialValue: draft.when), State(initialValue: draft.how), draft.lesson == nil, pronouns, save)
     }
 
-    private var isFilled: Bool { [when, how].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(isNew ? "Teach \(pronouns.object.capitalized)" : "Edit What \(pronouns.subject.capitalized) Knows").font(.headline)
+            Text(Lesson.title(isNew: isNew, pronouns)).font(.headline)
             Form {
-                TextField("When you say", text: $when, prompt: Text("text Amy"))
-                TextField("\(pronouns.subject.capitalized) does", text: $how, prompt: Text("use WhatsApp"), axis: .vertical).lineLimit(2...4)
+                TextField(Lesson.whenLabel, text: $when, prompt: Text(Lesson.whenHint))
+                TextField(Lesson.howLabel(pronouns), text: $how, prompt: Text(Lesson.howHint), axis: .vertical).lineLimit(2...4)
             }
-            Text("A hint for finding the right app and steps. It never changes what \(pronouns.subject) asks you first").font(.callout).foregroundStyle(.secondary)
+            Text(Lesson.limits(pronouns)).font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -105,7 +116,7 @@ private struct LessonEditor: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!isFilled)
+                .disabled(!Lesson.isFilled(when, how))
             }
         }
         .padding(20)

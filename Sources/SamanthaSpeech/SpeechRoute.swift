@@ -8,6 +8,8 @@ public actor SpeechRoute: SpeechOutput {
         case silence
     }
 
+    public static let sample = 0
+
     private let mac: any SpeechOutput
     private var phone: (@Sendable (ToPhone) -> Void)?
     private var count = 0

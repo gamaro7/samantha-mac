@@ -110,10 +110,8 @@ private let numbers = Atomic<Int>(0)
         let device = try paired(&visits, phone)
         visits.notReady = "Samantha is getting ready"
         #expect(opened(&visits, device, &phone, as: "2").contains(.visit(device.id)))
-        var edit = PhoneMessage(.edit, name: "Jarvis")
-        edit.fields = ["Voice": "George, British"]
-        #expect(visits.heard("2", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")])
-        #expect(visits.heard("2", text(edit)) == [.edit("Jarvis", ["Voice": "George, British"])])
+        #expect(visits.heard("2", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes", id: "1"))) == [.setting(.init(id: "1", setting: "General/Chimes", wanted: "Off", fields: [:]))])
+        #expect(visits.heard("2", text(PhoneMessage(.page, name: "Characters/edit/jarvis"))) == [.page("Characters/edit/jarvis", [:])])
         for request in [PhoneMessage(.ask, text: "Open Safari"), PhoneMessage(.talk, on: true)] {
             let effects = visits.heard("2", text(request))
             guard case .send("2", let answer) = effects.first, effects.count == 1 else { Issue.record("\(request.type): \(effects)"); continue }
@@ -246,13 +244,19 @@ private let numbers = Atomic<Int>(0)
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         _ = opened(&visits, device, &phone, as: "3")
-        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")], "A tap in Settings covers nothing")
+        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes", id: "1"))) == [.setting(.init(id: "1", setting: "General/Chimes", wanted: "Off", fields: [:]))], "A tap in Settings covers nothing")
         #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off"))).isEmpty)
-        var edit = PhoneMessage(.edit, name: "Jarvis")
-        edit.fields = ["Calls you": "Tony"]
-        #expect(visits.heard("3", text(edit)) == [.edit("Jarvis", ["Calls you": "Tony"])])
-        edit.fields = [:]
-        #expect(visits.heard("3", text(edit)).isEmpty)
+        var save = PhoneMessage(.setting, text: "Save", name: "Characters/edit/jarvis/save", id: "2")
+        save.fields = ["Calls you": "Tony"]
+        #expect(visits.heard("3", text(save)) == [.setting(.init(id: "2", setting: "Characters/edit/jarvis/save", wanted: "Save", fields: ["Calls you": "Tony"]))])
+        save.fields = ["File": String(repeating: "a", count: 2 * Profile.maxFileBytes)]
+        guard case .setting(let cut)? = visits.heard("3", text(save)).first else { throw CancellationError() }
+        #expect(cut.fields["File"]?.count == Profile.maxFileBytes + 1)
+        save.fields = Dictionary(uniqueKeysWithValues: (0...10).map { ("\($0)", "") })
+        #expect(visits.heard("3", text(save)).isEmpty)
+        var search = PhoneMessage(.page, name: "Privacy/history")
+        search.fields = ["Search": "trains"]
+        #expect(visits.heard("3", text(search)) == [.page("Privacy/history", ["Search": "trains"])])
         #expect(visits.heard("3", text(PhoneMessage(.talk, on: true))) == [.tookCharge, .hear("3", true), .talk(true)])
         #expect(visits.command(for: .hear("3", true), sealer: sealer) == .init(hear: .init(link: "3", on: true)))
         let sound = Data([0, 64]).base64EncodedString()

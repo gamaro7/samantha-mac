@@ -33,7 +33,7 @@ import Testing
 
     private func row(_ use: SoundUse) async throws -> SettingRow { try #require(await model.settingRows().first { $0.shown.id == "Voice/\(use.rawValue)" }) }
     private func shown() async throws -> (microphone: PhoneSetting, speaker: PhoneSetting) { (try await row(.microphone).shown, try await row(.speaker).shown) }
-    private func pick(_ choice: String, _ use: SoundUse) async throws { #expect(try await row(use).set?(choice) == nil) }
+    private func pick(_ choice: String, _ use: SoundUse) async throws { #expect(try await row(use).set?(choice, [:]) == nil) }
 
     @Test func bothStartAsTheMacsOwnAndTakeWhatIsConnected() async throws {
         await connectAll()

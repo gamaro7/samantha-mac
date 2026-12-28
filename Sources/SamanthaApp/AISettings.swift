@@ -14,6 +14,7 @@ final class AISettings {
     private(set) var isChecking = false
     private(set) var planAccount: String?
     private(set) var claudeCode = ClaudeCode.State.missing
+    private(set) var signInPage: URL?
     var isNewToPlan = false
 
     @ObservationIgnored let brain: CurrentBrain
@@ -43,6 +44,8 @@ final class AISettings {
 
     private static let localKey = "local-model", knowsPlanKey = "knows-plan"
 
+    static func receiver(_ connection: Connection?) -> String { connection?.receiver ?? "the AI you choose" }
+
     func refresh() {
         connected = Set(Connection.Provider.allCases.filter(has))
         planAccount = connected.contains(.chatGPT) ? keys.chatGPT.email : nil
@@ -70,7 +73,7 @@ final class AISettings {
 
     func cancel() {
         work?.cancel()
-        (draft, problem, isChecking) = (nil, nil, false)
+        (draft, problem, isChecking, signInPage) = (nil, nil, false, nil)
     }
 
     func use(_ provider: Connection.Provider) {
@@ -104,17 +107,38 @@ final class AISettings {
         }
     }
 
-    func signIn(open: @escaping @Sendable (URL) async throws -> Void = { address in await MainActor.run { _ = NSWorkspace.shared.open(address) } }) {
+    func signIn(from place: UserRequest.Place = .mac) {
         edit(.chatGPT)
         start { [self] in
             await leaving?.value
-            try await keys.chatGPT.connect(open: open)
+            try await keys.chatGPT.connect { [self] page in await open(page, at: place) }
             try Task.checkCancellation()
             take(with(.chatGPT))
             isNewToPlan = settings.data(forKey: Self.knowsPlanKey) == nil
             settings.set(Data([1]), forKey: Self.knowsPlanKey)
-            NSApp?.activate()
+            if place == .mac { NSApp?.activate() }
         }
+    }
+
+    private func open(_ page: URL, at place: UserRequest.Place) { if place == .mac { NSWorkspace.shared.open(page) } else { signInPage = page } }
+
+    func signInFromADevice() async throws {
+        signIn(from: .phone)
+        while isChecking, signInPage == nil { try await Task.sleep(for: .milliseconds(20)) }
+        if signInPage == nil { try await finish() }
+    }
+
+    func finishSigningIn(at address: String) async throws {
+        guard await keys.chatGPT.take(address) else { throw Problem("That isn’t the address the sign-in ended on. Copy all of it, starting with 127.0.0.1.") }
+        try await finish()
+    }
+
+    func finish() async throws {
+        await work?.value
+        guard problem != nil || draft != nil else { return }
+        let why = problem ?? "That couldn’t be connected."
+        cancel()
+        throw Problem(why)
     }
 
     func useClaudePlan() {
@@ -212,15 +236,15 @@ final class AISettings {
 
     private func start(_ what: @escaping @MainActor () async throws -> Void) {
         work?.cancel()
-        (isChecking, problem) = (true, nil)
+        (isChecking, problem, signInPage) = (true, nil, nil)
         work = Task {
             do {
                 try await what()
                 guard !Task.isCancelled else { return }
-                (draft, isChecking) = (draft.flatMap { has($0.provider) ? nil : $0 }, false)
+                (draft, isChecking, signInPage) = (draft.flatMap { has($0.provider) ? nil : $0 }, false, nil)
             } catch {
                 guard !Task.isCancelled else { return }
-                (problem, isChecking) = (Self.describe(error), false)
+                (problem, isChecking, signInPage) = (Self.describe(error), false, nil)
             }
             refresh()
         }

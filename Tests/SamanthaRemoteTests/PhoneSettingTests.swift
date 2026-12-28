@@ -1,3 +1,4 @@
+import Foundation
 import SamanthaCore
 import Testing
 
@@ -9,18 +10,30 @@ import Testing
         #expect(chimes.takes("Off") && !chimes.takes("On") && !chimes.takes("Maybe"))
         let asks = PhoneSetting(.control, "Ask before", .choice, value: "Risky actions", options: ["Risky actions", "Every action"])
         #expect(asks.takes("Every action") && !asks.takes("Some actions"))
-        let profile = PhoneSetting(.profiles, "Character", .profile, value: "Samantha", options: ["Samantha", "Jarvis", "Alfred"])
-        #expect(profile.takes("Jarvis") && !profile.takes("Friday"))
-        let unseen = PhoneSetting(.control, "Apps she never looks at", .list, value: "", options: ["Safari"], action: "Remove")
-        #expect(unseen.takes("Safari") && !unseen.takes("Mail"))
-        let calls = PhoneSetting(.profiles, "Calls you", .text, value: "Tony", group: "Jarvis")
-        #expect(calls.id == "Characters/Jarvis/Calls you" && calls.takes("The “boss”") && calls.takes("") && !calls.takes(String(repeating: "a", count: 2_001)))
+        #expect(asks.takes("Every action", with: [:], on: []) && !asks.takes("Risky actions", with: [:], on: []))
+        #expect(!PhoneSetting(.general, "Version", .info, value: "1.6.0").takes("1.7.0"))
+        #expect(!PhoneSetting(.general, "Size", .choice, value: "Large", options: ["Small", "Large"], until: "Menu bar only is off").takes("Small"))
     }
 
-    @Test func aSettingThatIsOffOrOnlyAtTheMacTakesNothing() {
-        #expect(!PhoneSetting(.general, "Version", .info, value: "1.6.0").takes("1.7.0"))
-        #expect(!PhoneSetting(.ai, "AI in use", .choice, value: "OpenAI", options: ["OpenAI", "Claude"], isAtMacOnly: true).takes("Claude"))
-        #expect(!PhoneSetting(.general, "Size", .choice, value: "Large", options: ["Small", "Large"], until: "Menu bar only is off").takes("Small"))
+    private func page() -> [PhoneSetting] {
+        var name = PhoneSetting(.profiles, "Name", .text, value: "Jarvis"), voice = PhoneSetting(.profiles, "Voice", .choice, value: "George", options: ["George", "Lewis"], buttons: [.init("Play", fields: ["Voice"])])
+        var ends = PhoneSetting(.profiles, "", .info, key: "save", buttons: [.init("Cancel", page: ""), .init("Save", fields: ["Name", "Voice"]), .init("Export…", file: "Jarvis.json"), .init("Import…", picksFile: true)])
+        (name.page, voice.page, ends.page) = ("edit/jarvis", "edit/jarvis", "edit/jarvis")
+        return [name, voice, ends]
+    }
+
+    @Test func aButtonSendsExactlyTheFieldsItNames() {
+        let page = page(), ends = page[2]
+        #expect(ends.id == "Characters/edit/jarvis/save" && page[0].id == "Characters/edit/jarvis/Name")
+        #expect(ends.takes("Save", with: ["Name": "Friday", "Voice": "George"], on: page))
+        #expect(!ends.takes("Save", with: ["Name": "Friday"], on: page) && !ends.takes("Save", with: ["Name": "Friday", "Voice": "George", "Colour": "Blue"], on: page))
+        #expect(!ends.takes("Save", with: ["Name": "Friday", "Voice": "Nobody"], on: page))
+        #expect(!ends.takes("Save", with: ["Name": String(repeating: "a", count: PhoneSetting.longest + 1), "Voice": "George"], on: page))
+        #expect(!ends.takes("Save", with: ["Name": "Friday", "Voice": "George"], on: []), "Its fields have to be on the same page")
+        #expect(page[1].takes("Play", with: ["Voice": "Lewis"], on: page) && !page[1].takes("Pause", with: [:], on: page))
+        #expect(!ends.takes("Cancel", with: [:], on: page) && !ends.takes("Export…", with: [:], on: page) && !ends.takes("Delete", with: [:], on: page))
+        #expect(ends.takes("Import…", with: ["File": "{}"], on: page) && !ends.takes("Import…", with: [:], on: page))
+        #expect(!ends.takes("Import…", with: ["File": String(repeating: "a", count: Profile.maxFileBytes + 1)], on: page))
     }
 
     @Test func theMacSendsEverySettingAndHearsAChange() {

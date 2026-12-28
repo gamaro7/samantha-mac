@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaCore
 import SamanthaSession
 import SwiftUI
 
@@ -49,7 +50,7 @@ struct HistoryView: View {
     }
 }
 
-private struct Conversations: View {
+struct Conversations: View {
     let model: AppModel
     @State private var search = ""
     @State private var days: [History.Day]?
@@ -69,7 +70,7 @@ private struct Conversations: View {
                 Empty("History is off", "clock", "Turn it on in Settings, Privacy, to see your conversations and actions, day by day.", "Privacy Settings") { model.openSettings(.privacy) }
             } else if let days, days.isEmpty {
                 if search.isEmpty {
-                    Empty("Nothing yet", "clock", "What you ask, the replies and every action will appear here, day by day.")
+                    Empty("Nothing yet", "clock", Self.empty)
                 } else {
                     ContentUnavailableView.search(text: search)
                 }
@@ -102,22 +103,20 @@ private struct Conversations: View {
             guard !Task.isCancelled, !isPicture else { return }
             days = await model.history.days(matching: search, limit: shown)
         }
-        .alert("Clear all history?", isPresented: $isClearing) {
-            Button("Clear", role: .destructive) {
+        .alert(Question.clearingHistory.text, isPresented: $isClearing) {
+            Button(Question.clearingHistory.yes, role: .destructive) {
                 Task {
                     do {
                         try await model.clearHistory()
                         problem = nil
-                    } catch {
-                        problem = "History couldn’t be cleared. Try again."
-                    }
+                    } catch { problem = error.explained }
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Every day of conversations and actions is deleted from this Mac.\nMemories stay until you forget them.")
-        }
+        } message: { Text(Question.clearingHistory.detail ?? "") }
     }
+
+    static let empty = "What you ask, the replies and every action will appear here, day by day."
 
     static func kept(_ days: Int) -> String {
         switch days {
@@ -137,6 +136,27 @@ private struct Conversations: View {
     }
 }
 
+extension Moment {
+    var who: String {
+        switch kind {
+        case .you: detail == "Typed" ? "You typed" : "You said"
+        case .overheard: "Overheard"
+        case .reply: by ?? "Reply"
+        case .did: "Done"
+        case .failed: "Didn’t work"
+        case .question: by.map { "\($0) asked" } ?? "Question"
+        }
+    }
+
+    var note: String? {
+        switch kind {
+        case .failed: detail
+        case .question: detail.map { "You answered \($0)" }
+        case .you, .overheard, .reply, .did: nil
+        }
+    }
+}
+
 private struct MomentRow: View {
     let moment: Moment
 
@@ -146,33 +166,14 @@ private struct MomentRow: View {
                 .font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 64, alignment: .trailing)
             Image(systemName: symbol).foregroundStyle(tint).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(who).font(.callout).foregroundStyle(.secondary)
+                Text(moment.who).font(.callout).foregroundStyle(.secondary)
                 Text(moment.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                if let note { Text(note).font(.callout).foregroundStyle(moment.kind == .failed ? Color.orange : .secondary) }
+                if let note = moment.note { Text(note).font(.callout).foregroundStyle(moment.kind == .failed ? Color.orange : .secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
-    }
-
-    private var who: String {
-        switch moment.kind {
-        case .you: moment.detail == "Typed" ? "You typed" : "You said"
-        case .overheard: "Overheard"
-        case .reply: moment.by ?? "Reply"
-        case .did: "Done"
-        case .failed: "Didn’t work"
-        case .question: moment.by.map { "\($0) asked" } ?? "Question"
-        }
-    }
-
-    private var note: String? {
-        switch moment.kind {
-        case .failed: moment.detail
-        case .question: moment.detail.map { "You answered \($0)" }
-        case .you, .overheard, .reply, .did: nil
-        }
     }
 
     private var symbol: String {
@@ -197,7 +198,7 @@ private struct MomentRow: View {
     }
 }
 
-private struct Memories: View {
+struct Memories: View {
     let model: AppModel
     @State private var notes: [MemoryNote]?
     private let isPicture: Bool
@@ -212,7 +213,7 @@ private struct Memories: View {
         VStack(spacing: 0) {
             if let notes, notes.isEmpty {
                 if model.preferences.values.remembers {
-                    Empty("No memories yet", "brain", "When a conversation ends, \(model.status.profile.name) keeps a short note of it here, so \(model.status.profile.pronouns.subject) can pick up where you left off.")
+                    Empty("No memories yet", "brain", Self.empty(model.status.profile))
                 } else {
                     Empty("Memory is off", "brain", "Turn it on in Settings, Privacy, so \(model.status.profile.name) remembers past conversations.", "Privacy Settings") { model.openSettings(.privacy) }
                 }
@@ -231,7 +232,7 @@ private struct Memories: View {
                             .padding(.vertical, 4)
                         }
                     } footer: {
-                        Text(model.preferences.values.remembers ? "These notes go to your AI with each request, so \(model.status.profile.name) remembers.\nForget any you’d rather keep to yourself." : "Memory is off, so these notes aren’t used.")
+                        Text(Self.use(isOn: model.preferences.values.remembers, model.status.profile))
                     }
                 }
                 .listStyle(.inset)
@@ -246,12 +247,16 @@ private struct Memories: View {
             .padding(12)
         }
         .task(id: model.pastChanged) { if !isPicture { notes = await model.recall.notes } }
-        .alert("Forget every memory?", isPresented: $isForgetting) {
-            Button("Forget All", role: .destructive) { Task { await model.forget(nil) } }
+        .alert(Question.forgettingMemories.text, isPresented: $isForgetting) {
+            Button(Question.forgettingMemories.yes, role: .destructive) { Task { await model.forget(nil) } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Notes from past conversations are deleted.\nYour history stays.")
-        }
+        } message: { Text(Question.forgettingMemories.detail ?? "") }
+    }
+
+    static func empty(_ profile: Profile) -> String { "When a conversation ends, \(profile.name) keeps a short note of it here, so \(profile.pronouns.subject) can pick up where you left off." }
+
+    static func use(isOn: Bool, _ profile: Profile) -> String {
+        isOn ? "These notes go to your AI with each request, so \(profile.name) remembers.\nForget any you’d rather keep to yourself." : "Memory is off, so these notes aren’t used."
     }
 }
 

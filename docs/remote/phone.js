@@ -4,10 +4,12 @@
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], place: [], opened: '', typed: {}, changing: null, changes: 0, live: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
   const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
   const PANES = {General: 'gear', Characters: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
-  const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000, RESTART = 300000, UPDATES_FROM_HERE = '1.10.0'
+  const MOMENTS = {you: ['person', 'var(--soft)'], overheard: ['ear', 'var(--soft)'], her: ['wave', 'var(--tint)'], did: ['check', 'var(--ok)'], failed: ['warn', 'var(--warn)'], question: ['bubble', 'var(--tint)']}
+  const LONGEST = 4000, LARGEST_FILE = 65536, PAUSED_TYPING = 300, SAMPLE = '0', CHATGPT = 'Continue with ChatGPT'
+  const SECONDS_FROM_1970_TO_2001 = 978307200, RESTART = 300000, UPDATES_FROM_HERE = '1.10.0'
   const HEARD_BEFORE_UPDATING = ['hello', 'resumed', 'signedOut', 'problem', 'question', 'update']
 
   const ua = navigator.userAgent
@@ -346,12 +348,9 @@
         return head(...state.look)
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return state.newer ? askUpdate(message) : question(message)
-      case 'answered': return message.id === state.card && asked()
-      case 'settings':
-        state.settings = message.settings ?? []
-        if (!editing()) settings(state.pane)
-        return message.text && alert(message.text)
-      case 'devices': state.phones = message.devices ?? []; return editing() || settings(state.pane)
+      case 'answered': return message.id === state.card && over()
+      case 'settings': return changed(message)
+      case 'devices': state.phones = message.devices ?? []; return settings()
       case 'locked': return locked(message)
       case 'hold': return hold(message.on === true)
       case 'silence': return hush()
@@ -364,6 +363,7 @@
 
   function talk() {
     gate.hidden = true
+    Object.assign(state, {place: [], opened: '', typed: {}, changing: null, settings: []})
     app.innerHTML = `<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
@@ -371,7 +371,7 @@
       <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
       <div class="layer" id="layer" hidden></div>`
     listen({
-      gear: () => settings(''),
+      gear: () => enter(''),
       out: () => send({type: 'signOut'}),
       mic: () => talking(!state.mic),
       voice: event => {
@@ -388,7 +388,8 @@
       },
       stop: () => send({type: 'stop'}),
     })
-    const words = document.getElementById('words'), chat = document.getElementById('chat')
+    const words = document.getElementById('words'), chat = document.getElementById('chat'), layer = document.getElementById('layer')
+    for (const [event, act] of Object.entries({click: tapped, change: chose, input: typing, keydown: entered})) layer.addEventListener(event, act)
     new ResizeObserver(() => toEnd(chat)).observe(chat)
     if (state.screen) send({type: 'screen', on: true})
     focus()
@@ -407,93 +408,242 @@
     })
   }
 
-  function settings(pane) {
-    state.pane = pane
-    const layer = document.getElementById('layer')
+  const here = () => state.place.at(-1)
+  const isPage = name => name?.includes('/') === true
+  const idOf = row => [row.pane, row.page, row.key ?? row.label].filter(part => part !== undefined).join('/')
+  const shown = () => state.settings.filter(row => (row.page ? `${row.pane}/${row.page}` : row.pane) === here()?.name)
+
+  function enter(name) {
+    state.place.push({name, title: name || 'Settings', isKnown: !isPage(name)})
+    if (isPage(name)) here().title = ''
+    arrive()
+  }
+
+  function back() {
+    state.place.pop()
+    arrive()
+  }
+
+  function arrive() {
+    clearTimeout(state.live)
+    Object.assign(state, {typed: {}, changing: null})
+    const layer = document.getElementById('layer'), name = isPage(here()?.name) ? here().name : ''
+    layer.replaceChildren()
+    layer.scrollTop = 0
+    if (name || state.opened) look(name)
+    settings()
+    if (!here()) focus()
+  }
+
+  function look(name, fields = {}) {
+    state.opened = name
+    send({type: 'page', name, fields})
+  }
+
+  function changed(message) {
+    state.settings = message.settings ?? []
+    const asked = state.changing, place = here(), isAnswer = asked !== null && message.id === asked.id
+    if (isAnswer) {
+      state.changing = null
+      if (state.visit) state.visit.outbox = state.visit.outbox.filter(sent => sent.number > asked.number)
+    }
+    if (isAnswer && message.yes && asked.next !== undefined) {
+      state.place.length = 2
+      if (asked.next) enter(`${here().name}/${asked.next}`)
+      else arrive()
+    } else if (place && isPage(place.name) && message.name === place.name) {
+      if (message.detail === undefined) back()
+      else Object.assign(place, {title: message.detail, isKnown: true})
+    }
+    settings()
+    if (message.text) alert(message.text)
+  }
+
+  function change(row, wanted, {next, fields} = {}) {
+    const id = String(++state.changes)
+    state.changing = {id, row: idOf(row), wanted, next}
+    send({type: 'setting', id, name: idOf(row), text: wanted, ...fields && {fields}})
+    state.changing.number = state.visit?.sent
+    settings()
+  }
+
+  function settings() {
+    const layer = document.getElementById('layer'), place = here()
     if (!layer) return
-    layer.hidden = pane === null
-    if (pane === null) return focus()
-    const top = (back, title) => `<div class="ptop"><button class="lnk" id="back">${back}</button><b>${html(title)}</b><span class="lnk"></span></div>`
-    const list = `<div class="group list">${Object.entries(PANES).map(([name, icon]) => `<button data-pane="${name}">${ic(icon)}<span>${name}</span><span class="chev">›</span></button>`).join('')}</div>`
-    const cut = (pane ?? '').indexOf('/'), paneName = cut < 0 ? pane : pane.slice(0, cut), group = cut < 0 ? '' : pane.slice(cut + 1)
-    const body = group ? top(`‹ ${paneName}`, group) + editor(paneName, group) : pane ? top('‹ Settings', pane) + (pane === 'Remote' ? remote() : rows(pane)) : top('Done', 'Settings') + list
-    layer.innerHTML = `<div>${body}</div>`
-    layer.querySelector('#back').addEventListener('click', () => settings(group ? paneName : pane ? '' : null))
-    for (const button of layer.querySelectorAll('[data-edit]')) button.addEventListener('click', () => settings(`${pane}/${button.dataset.edit}`))
-    layer.querySelector('#save')?.addEventListener('click', () => {
-      const fields = {}
-      for (const field of layer.querySelectorAll('[data-field]')) if (field.value !== field.dataset.was) fields[field.dataset.field] = field.value
-      if (Object.keys(fields).length) send({type: 'edit', name: group, fields})
-      settings(paneName)
-    })
-    for (const item of layer.querySelectorAll('[data-pane]')) item.addEventListener('click', () => settings(item.dataset.pane))
-    const change = (control, id, wanted) => {
-      control.setAttribute('aria-busy', 'true')
-      control.disabled = true
-      send({type: 'setting', name: id, text: wanted})
-      setTimeout(() => state.pane === pane && settings(pane), WAITING)
-    }
-    for (const control of layer.querySelectorAll('[data-id]')) {
-      if (control.tagName === 'SELECT') control.addEventListener('change', () => change(control, control.dataset.id, control.value))
-      else control.addEventListener('click', () => change(control, control.dataset.id, control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On'))
-    }
-    for (const button of layer.querySelectorAll('[data-list]')) button.addEventListener('click', () => change(button, button.dataset.list, button.dataset.item))
-    layer.querySelector('#back2')?.addEventListener('click', () => settings(paneName))
-    layer.querySelector('#remote-off')?.addEventListener('click', () => {
-      if (confirm(`Turn off Remote? This visit ends, and ${state.mac} can’t be reached any more.`)) send({type: 'remoteOff'})
-    })
-    for (const forget of layer.querySelectorAll('[data-forget]')) forget.addEventListener('click', () => {
-      if (confirm(`Forget this passkey?\n${forget.dataset.loss}`)) send({type: 'forget', id: forget.dataset.forget})
-    })
+    layer.hidden = !place
+    if (!place) return
+    const from = state.place.at(-2), list = Object.entries(PANES).map(([name, icon]) => `<button data-pane="${name}">${ic(icon)}<span>${name}</span><span class="chev">›</span></button>`)
+    const made = document.createElement('div')
+    made.innerHTML = `<div class="ptop"><button class="lnk" id="back">${from ? `‹ ${html(from.title)}` : 'Done'}</button><b>${html(place.title)}</b><span class="lnk"></span></div>`
+      + (!place.name ? `<div class="group list">${list.join('')}</div>` : place.name === 'Remote' ? remote() + rows() : rows())
+    if (layer.firstElementChild) become(layer.firstElementChild, made)
+    else layer.append(made)
+    fill(layer)
   }
 
-  const idOf = setting => html(`${setting.pane}/${setting.label}`)
-  const options = setting => (setting.options ?? []).map(option => `<option${option === setting.value ? ' selected' : ''}>${html(option)}</option>`).join('')
-
-  function rows(pane) {
-    const shown = state.settings.filter(setting => setting.pane === pane && !setting.group)
-    const groups = [...new Set(state.settings.filter(setting => setting.pane === pane && setting.group).map(setting => setting.group))]
-    if (!shown.length && !groups.length) return note(`Waiting for ${html(state.mac)}.`)
-    const row = setting => {
-      const label = html(setting.label), id = idOf(setting), sub = html(setting.note ?? (setting.isAtMacOnly ? 'Only at the Mac' : ''))
-      const off = setting.isDisabled || setting.isAtMacOnly ? ' disabled' : ''
-      if (setting.kind === 'toggle') return r(label, sub, `<button class="sw" role="switch" aria-checked="${setting.value === 'On'}" aria-label="${label}" data-id="${id}"${off}></button>`)
-      if (setting.kind === 'choice' || setting.kind === 'profile') {
-        return r(label, sub, `<select aria-label="${label}" data-id="${id}"${off}>${options(setting)}</select>`)
-      }
-      return r(label, sub, setting.value === 'Allowed' ? ok('Allowed') : val(html(setting.value || 'Only at the Mac')))
+  function become(old, now) {
+    if (old.nodeName !== now.nodeName) return old.replaceWith(now)
+    if (old.nodeType === Node.TEXT_NODE) {
+      if (old.data !== now.data) old.data = now.data
+      return
     }
-    const list = setting => {
-      const id = idOf(setting), items = setting.options ?? []
-      const item = name => r(html(name), '', `<button class="b" data-list="${id}" data-item="${html(name)}">${html(setting.action)}</button>`)
-      return sh(html(setting.label)) + g(...(setting.note ? [r(html(setting.note), '', '')] : []), ...(items.length ? items.map(item) : [r('None', '', '')]))
-    }
-    let out = '', plain = []
-    for (const setting of shown) {
-      if (setting.kind !== 'list') { plain.push(row(setting)); continue }
-      if (plain.length) out += g(...plain)
-      plain = []
-      out += list(setting)
-    }
-    if (plain.length) out += g(...plain)
-    if (groups.length) out += g(...groups.map(name => r(html(name), '', `<button class="b" data-edit="${html(name)}">Edit</button>`)))
-      + note('New character, Import, Export, Reset and Delete are only at the Mac.')
-    return out + (pane === 'Permissions' ? note('Permissions change only at the Mac, in System Settings.') : '')
+    for (const {name} of [...old.attributes]) if (!now.hasAttribute(name)) old.removeAttribute(name)
+    for (const {name, value} of now.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value)
+    const before = [...old.childNodes], after = [...now.childNodes]
+    after.forEach((child, index) => before[index] ? become(before[index], child) : old.append(child))
+    before.slice(after.length).forEach(child => child.remove())
   }
 
-  const editing = () => state.pane?.includes('/') === true
-
-  function editor(pane, group) {
-    const fields = state.settings.filter(setting => setting.pane === pane && setting.group === group)
-    if (!fields.length) return note(`${html(group)} isn’t on ${html(state.mac)} any more.`)
-    const field = setting => {
-      const label = html(setting.label), was = html(setting.value), at = `data-field="${label}" data-was="${was}" aria-label="${label}"`
-      if (setting.kind === 'paragraph') return `<div class="para"><span>${label}</span><textarea ${at} maxlength="2000" rows="6">${was}</textarea></div>`
-      if (setting.kind === 'text') return r(label, html(setting.note ?? ''), `<input ${at} value="${was}" autocomplete="off">`)
-      if (setting.kind === 'choice') return r(label, '', `<select ${at}>${options(setting)}</select>`)
-      return r(label, html(setting.note ?? ''), val(was))
+  function fill(layer) {
+    const all = shown()
+    for (const control of layer.querySelectorAll('[data-field], select[data-id]')) {
+      const row = all.find(row => control.dataset.field ? row.label === control.dataset.field : idOf(row) === control.dataset.id)
+      if (!row) continue
+      const wanted = control.dataset.field ? typedIn(row) : state.changing?.row === idOf(row) ? state.changing.wanted : row.value
+      if (control.value !== wanted && (control.tagName === 'SELECT' || control !== document.activeElement)) control.value = wanted
     }
-    return g(...fields.map(field)) + `<div class="acts"><button class="b" id="back2">Cancel</button><button class="b go" id="save">Save</button></div>`
+    allow(layer)
+  }
+
+  function allow(layer) {
+    const all = shown(), isEmpty = label => all.some(row => row.label === label && ['field', 'secret'].includes(row.kind) && !typedIn(row).trim())
+    for (const control of layer.querySelectorAll('[data-press]')) {
+      const {row, button} = pressed(control)
+      control.disabled = state.changing?.row === idOf(row) && state.changing.wanted === button.label || button.isMain === true && (button.fields ?? []).some(isEmpty)
+    }
+  }
+
+  function typedIn(row) {
+    const typed = state.typed[row.label]
+    return typed === undefined || row.options && !row.options.includes(typed) ? row.value : typed
+  }
+
+  function pressed(control) {
+    const row = shown().find(row => idOf(row) === control.dataset.row)
+    return {row, button: row.buttons.find(button => button.label === control.dataset.press)}
+  }
+
+  function tapped(event) {
+    const control = event.target.closest('#back, #remote-off, [data-pane], [data-forget], [data-press], button[data-id]')
+    if (!control || control.disabled) return
+    const {pane, forget, loss, press, id} = control.dataset
+    if (control.id === 'back') return back()
+    if (pane) return enter(pane)
+    if (control.id === 'remote-off') return confirm(`Turn off Remote? This visit ends, and ${state.mac} can’t be reached any more.`) && send({type: 'remoteOff'})
+    if (forget) return confirm(`Forget this passkey?\n${loss}`) && send({type: 'forget', id: forget})
+    if (press === undefined) return change(shown().find(row => idOf(row) === id), control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On')
+    const {row, button} = pressed(control)
+    if (button.page === '') return back()
+    if (button.page) return enter(`${row.pane}/${button.page}`)
+    if (button.file) return download(button.file, row.value)
+    if (button.picksFile) return pick(row, button)
+    const fields = button.fields && Object.fromEntries(shown().filter(row => button.fields.includes(row.label)).map(row => [row.label, typedIn(row)]))
+    change(row, button.label, {next: button.next, fields})
+  }
+
+  function chose({target}) {
+    if (target.dataset.id) change(shown().find(row => idOf(row) === target.dataset.id), target.value)
+  }
+
+  function typing({target, currentTarget}) {
+    const label = target.dataset.field
+    if (!label) return
+    state.typed[label] = target.value
+    allow(currentTarget)
+    const live = shown().filter(row => row.isLive)
+    if (!live.some(row => row.label === label)) return
+    clearTimeout(state.live)
+    state.live = setTimeout(() => look(here().name, Object.fromEntries(live.map(row => [row.label, typedIn(row)]))), target.tagName === 'SELECT' ? 0 : PAUSED_TYPING)
+  }
+
+  function entered(event) {
+    if (event.key === 'Enter' && event.target.matches('input[data-field]')) event.currentTarget.querySelector('.go[data-press]:not(:disabled)')?.click()
+  }
+
+  function pick(row, button) {
+    const input = Object.assign(document.createElement('input'), {type: 'file', accept: '.json,application/json'})
+    input.addEventListener('change', async () => {
+      const file = input.files[0]
+      if (!file) return
+      if (file.size > LARGEST_FILE) return alert('This isn’t a character’s file.')
+      change(row, button.label, {fields: {File: await file.text()}})
+    })
+    input.click()
+  }
+
+  function download(name, text) {
+    const link = Object.assign(document.createElement('a'), {href: URL.createObjectURL(new Blob([text], {type: 'application/json'})), download: name})
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  }
+
+  function rows() {
+    const all = shown()
+    if (!all.length || !here().isKnown) return note(`Waiting for ${html(state.mac)}.`)
+    let out = '', card = []
+    const close = () => {
+      if (card.length) out += g(...card)
+      card = []
+    }
+    for (const row of all) {
+      const isLoose = ['note', 'search'].includes(row.kind) || row.section === '' && !row.label
+      if (isLoose || row.section !== undefined) close()
+      if (row.section) out += sh(html(row.section))
+      if (isLoose) out += loose(row)
+      else card.push(line(row))
+    }
+    close()
+    return out
+  }
+
+  const about = row => row.note ? `<small${row.isProblem ? ' class="bad"' : ''}>${lines(html(row.note))}</small>` : ''
+  const box = (row, type) => `<input class="inp" type="${type}" data-field="${html(row.label)}" aria-label="${html(row.label)}" placeholder="${html(row.hint)}" maxlength="${LONGEST}" autocomplete="off" autocapitalize="off" spellcheck="false">`
+
+  function loose(row) {
+    if (row.kind === 'note') return row.isProblem ? `<p class="sub bad">${lines(html(row.label))}</p>` : note(html(row.label))
+    if (row.kind === 'search') return box(row, 'search')
+    const buttons = (row.buttons ?? []).map(button => press(row, button)).join('')
+    return row.note ? `<div class="lr"><span class="sub">${html(row.note)}</span>${buttons}</div>` : `<div class="acts">${buttons}</div>`
+  }
+
+  function line(row) {
+    const label = html(row.label), at = `data-id="${html(idOf(row))}" aria-label="${label}"${row.isDisabled ? ' disabled' : ''}`, number = row.symbol && !MOMENTS[row.symbol] ? `<b class="nth">${html(row.symbol)}</b>` : ''
+    const words = `<span>${row.colour ? `<i class="dot" style="background:${html(row.colour)}"></i>` : ''}${row.isProblem && !row.note ? `<span class="bad">${label}</span>` : label}${about(row)}</span>`
+    const buttons = (row.buttons ?? []).map(button => press(row, button)), isBusy = state.changing?.row === idOf(row) ? ' aria-busy="true"' : ''
+    if (row.kind === 'toggle') return `<div>${words}<button class="sw" role="switch" aria-checked="${row.value === 'On'}" ${at}${isBusy}></button></div>`
+    if (row.kind === 'choice') {
+      const options = (row.options ?? []).map(option => `<option>${html(option)}</option>`).join('')
+      const list = `<select ${row.page ? `data-field="${label}" aria-label="${label}"${row.options?.length ? '' : ' disabled'}` : at}${isBusy}>${options}</select>`
+      return `<div>${words}${buttons.length ? two(list, ...buttons) : list}</div>`
+    }
+    if (row.kind === 'text') return `<div>${words}${box(row, 'text')}</div>`
+    if (row.kind === 'paragraph') return `<div class="para"><span>${label}</span><textarea class="inp" data-field="${label}" aria-label="${label}" maxlength="${LONGEST}" rows="6"></textarea></div>`
+    if (row.kind === 'field' || row.kind === 'secret') return `<div class="para">${number ? `<div class="nths">${number}${words}</div>` : words}${box(row, row.kind === 'secret' ? 'password' : 'text')}</div>`
+    if (row.kind === 'moment') {
+      const [icon, colour] = MOMENTS[row.symbol] ?? []
+      return `<div class="moment">${icon ? `<i style="color:${colour}">${ic(icon)}</i>` : ''}<span><small>${html(row.value)}</small>${label}${about(row)}</span>${buttons.join('')}</div>`
+    }
+    const [first, second] = row.buttons ?? []
+    if (first && !second && first.label === row.label) return whole(row, words)
+    if (first?.label === CHATGPT) return `<div class="para">${words}${buttons[0]}</div>`
+    if (!row.label && first) return `<div>${first.label === 'Reset…' ? '<span></span>' : ''}${buttons.join('')}</div>`
+    const value = ['Allowed', 'Ready'].includes(row.value) ? ok(row.value) : row.value === '✓' ? '<span class="lnk" role="img" aria-label="In use">✓</span>' : row.value ? val(html(row.value)) : ''
+    return `<div${number ? ' class="nths"' : ''}>${number}${words}${value && buttons.length ? two(value, ...buttons) : value || (buttons.length > 1 ? two(...buttons) : buttons.join(''))}</div>`
+  }
+
+  const web = button => `href="${html(button.link)}" target="_blank" rel="noopener"`
+  const pressing = (row, button) => `data-row="${html(idOf(row))}" data-press="${html(button.label)}"${state.changing?.row === idOf(row) && state.changing.wanted === button.label ? ' aria-busy="true"' : ''}`
+
+  function whole(row, words) {
+    const [button] = row.buttons, end = '<span class="chev">›</span>'
+    return button.link ? `<a ${web(button)}>${words}${end}</a>` : `<button ${pressing(row, button)}>${words}${end}</button>`
+  }
+
+  function press(row, button) {
+    const name = html(button.label), about = row.label ? ` aria-label="${button.label === '⋯' ? 'More for' : name} ${html(row.label)}"` : ''
+    if (button.link) return `<a class="${row.label ? 'b' : 'lnk'}" ${web(button)}${about}>${name}</a>`
+    const look = button.isMain ? ' go' : button.label === CHATGPT ? ' black' : ''
+    return `<button class="b${look}" ${pressing(row, button)}${about}>${name}</button>`
   }
 
   const shape = name => /iPad$/.test(name) ? 'tablet' : /(Mac|Windows|Linux|Chromebook)$/.test(name) ? 'laptop' : 'phone'
@@ -507,8 +657,7 @@
     const browsers = phone => [phone, ...phone.earlier ?? []].map(browser => used(shape(browser.name), html(browser.name), browser.here ? 'Connected now' : day(browser.lastUsed)))
     const phones = state.phones.map(phone => r(browsers(phone).join(''), html(phone.reach ?? ''), `<button class="b" data-forget="${html(phone.id)}" data-loss="${html(phone.ifForgotten)}">Forget…</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
-      + sh('While you’re connected') + rows('Remote')
-      + sh('Passkeys') + (phones.length ? g(...phones) : '') + g(r('Add a passkey', 'Only at the Mac', ''))
+      + sh('Your devices') + g(...phones, r('Add a device', 'Only at the Mac', ''))
   }
 
   async function talking(on) {
@@ -603,11 +752,12 @@
   function play(bytes) {
     const id = String(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0)), round = voice.round
     voice.decoding = voice.decoding.then(async () => {
-      if (!voice.isOn) return send({type: 'played', id})
+      const isWanted = () => voice.isOn || id === SAMPLE
+      if (!isWanted()) return send({type: 'played', id})
       if (!voice.context) throw new Error('the page wasn’t tapped yet, so it may not play sound')
       const sound = await voice.context.decodeAudioData(bytes.slice(4).buffer)
       if (round !== voice.round) return
-      if (!voice.isOn) return send({type: 'played', id})
+      if (!isWanted()) return send({type: 'played', id})
       sing(id, sound)
       if (standsStill()) retry(round)
     }).catch(error => {
@@ -702,7 +852,7 @@
     drop(document.querySelector('.shot'))
   }
 
-  function asked() {
+  function over() {
     state.card = null
     document.getElementById('asked')?.replaceChildren()
     if (!state.screen) hide()
@@ -737,7 +887,7 @@
   function locked(message) {
     if (!message.on) return gate.hidden = Boolean(state.visit)
     unmic()
-    asked()
+    over()
     card('speaking', 'Your Mac is locked', message.text, message.challenge ? {main: button('unlock', 'Unlock it'), hint: 'Its password stays on your Mac', unlock: async event => {
       const pressed = event.currentTarget
       pressed.disabled = true
@@ -754,11 +904,11 @@
     if (state.asking) draw(state.asking)
     state.asking = null
     state.card = message.id
-    const shown = Date.now()
-    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your passkey checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
+    const asked = Date.now(), detail = message.detail && (state.changing ? `<span class="sub">${html(message.detail)}</span>` : `<q>${html(message.detail)}</q>`)
+    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${detail ?? ''}${message.faceID ? '<span class="hint">Your passkey checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
     const answer = async yes => {
-      if (Date.now() - shown < 600) return
-      asked()
+      if (Date.now() - asked < 600) return
+      over()
       if (!yes || !message.faceID) return send({type: 'answer', id: message.id, yes})
       send(await proof(message) ?? {type: 'answer', id: message.id, yes: false})
     }

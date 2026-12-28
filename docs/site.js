@@ -328,7 +328,7 @@ const T={
   +g(r('Turn a permission off','Under Privacy & Security in System Settings',btn('Open System Settings'))),
  Privacy:(to='Anthropic')=>{const n=P[who].n;return sh('History')+g(r('Keep history',`Your conversations and actions, day by day, on this Mac only. ${n} looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted`,pop('A month')),r(quiet('Search past days, or clear them'),'',btn('Show History…',' data-h="Conversations"')))
   +sh('Memory')+g(r('Remember past conversations',`When a conversation ends, ${n} keeps a short note of it, to pick up where you left off`,sw(true,'Remember past conversations')),r(quiet('Read the notes, or forget them'),'',btn('Show Memories…',' data-h="Memories"')))
-  +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen and these settings also go to the browser you connect, encrypted.`)
+  +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen, these settings, and the history and notes you open there also go to the browser you connect, encrypted.`)
   +g(r('Delete my data','Removes models, keys, sign-ins, settings, history, memories, what was learned, your own characters, your passkeys and the Mac’s password',btn('Delete…')))},
  Help:()=>help(true)};
 document.addEventListener('animationiteration',({target,animationName})=>animationName==='reach'&&target.parentElement.classList.toggle('wide'));

@@ -1,7 +1,7 @@
 const Link = (() => {
   const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev']
   const ICE = {iceServers: [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}]}
-  const LINKS = 4, CALLERS = 4, DIAL = 12, PATIENCE = 2000, AGAIN = 2000, PARTING = 2000, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
+  const LINKS = 4, CALLERS = 4, DIAL = 12, PATIENCE = 2000, AGAIN = 2000, PARTING = 2000, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, TEXT = 0, UNFINISHED = 16e6, FRAME = 1009
   const HOST = /^(a=candidate:\S+ \d+ udp \d+ )\S+ (\d+)( typ host.*)$/gmi
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   const latin = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096)); return text }
@@ -141,7 +141,11 @@ const Link = (() => {
 
     speak(track) { return this.connection.getTransceivers().find(each => each.sender && each.receiver.track?.kind === 'audio')?.sender.replaceTrack(track) }
 
-    send(text) { if (this.open) this.channel.send(text) }
+    send(text) {
+      const bytes = encoder.encode(text)
+      if (bytes.length > CHUNK) this.sendBytes(TEXT, bytes)
+      else if (this.open) this.channel.send(text)
+    }
 
     sendBytes(kind, bytes) {
       if (!this.open) return
@@ -171,7 +175,8 @@ const Link = (() => {
       const size = parts.reduce((total, part) => total + part.length, 0), whole = new Uint8Array(size)
       let at = 0
       for (const part of parts) { whole.set(part, at); at += part.length }
-      this.onBytes?.(frame[0], whole)
+      if (frame[0] === TEXT) this.onText?.(decoder.decode(whole))
+      else this.onBytes?.(frame[0], whole)
     }
 
     close() {

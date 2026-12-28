@@ -57,7 +57,7 @@ struct ProfileEditor: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(count.formatted()) of \(Profile.maxPersonalityCharacters.formatted()) characters").monospacedDigit()
                             .font(.callout).foregroundStyle(count > Profile.maxPersonalityCharacters ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                        Note("A character changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.")
+                        Note(Self.limits)
                     }
                 }
             }
@@ -73,16 +73,18 @@ struct ProfileEditor: View {
     private var footer: some View {
         HStack {
             if model.store.isBuiltIn(original.id) {
+                let question = Question.resetting(original)
                 Button("Reset to original…") { isResetting = true }
                     .disabled(!model.store.isEdited(original.id))
-                    .confirmationDialog("Reset \(original.name) to the original?", isPresented: $isResetting) {
-                        Button("Reset", role: .destructive) { finish { try model.delete(original.id) } }
-                    } message: { Text("Your changes to \(original.name) are lost, including what \(original.name) calls you.") }
+                    .confirmationDialog(question.text, isPresented: $isResetting) {
+                        Button(question.yes, role: .destructive) { finish { try model.delete(original.id) } }
+                    } message: { Text(question.detail ?? "") }
             } else if !isNew {
+                let question = Question.deleting(original)
                 Button("Delete…", role: .destructive) { isDeleting = true }
-                    .confirmationDialog("Delete \(original.name)?", isPresented: $isDeleting) {
-                        Button("Delete", role: .destructive) { finish { try model.delete(original.id) } }
-                    } message: { Text("Export it first if you want to keep it.") }
+                    .confirmationDialog(question.text, isPresented: $isDeleting) {
+                        Button(question.yes, role: .destructive) { finish { try model.delete(original.id) } }
+                    } message: { Text(question.detail ?? "") }
             }
             if let problem = problem ?? invalid {
                 Text(problem).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -124,6 +126,8 @@ struct ProfileEditor: View {
             dismiss()
         } catch { problem = Self.describe(error) }
     }
+
+    static let limits = "A character changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts."
 
     static func describe(_ error: any Error) -> String {
         switch error {

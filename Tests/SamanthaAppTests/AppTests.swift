@@ -32,23 +32,99 @@ private let builtIn = BuiltInProfiles.folder
 @MainActor @Test func everySettingADeviceChangesTakesEachValueItOffers() async throws {
     let store = MemorySettings()
     let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences, own: .temporary)
-    preferences.values.rules.neverSeen = ["com.apple.Safari", "com.apple.Notes"]
     func row(_ id: String) async throws -> SettingRow { try #require(await model.settingRows().first { $0.shown.id == id }) }
     var changed = Set<String>()
-    for shown in await model.settingRows().map(\.shown) where [.toggle, .choice, .profile].contains(shown.kind) && shown.group == nil && shown.label != "Open at login" {
+    for shown in await model.settingRows().map(\.shown) where [.toggle, .choice].contains(shown.kind) && shown.label != "Open at login" {
         if shown.label == "Position" { preferences.values.isMenuBarOnly = false }
         for wanted in (shown.options ?? ["On", "Off"]).filter({ $0 != shown.value }) + [shown.value] where try await row(shown.id).shown.takes(wanted) {
-            #expect(try await row(shown.id).set?(wanted) == nil)
+            #expect(try await row(shown.id).set?(wanted, [:]) == nil)
             #expect(try await row(shown.id).shown.value == wanted, "\(shown.id)")
             changed.insert(shown.label)
         }
     }
-    #expect(changed.isSuperset(of: ["Shortcut", "Face to Face", "Comes up after", "Show the work", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Character", "Wake phrase", "Stay awake for", "Daily limit"]))
+    #expect(changed.isSuperset(of: ["Shortcut", "Face to Face", "Comes up after", "Show the work", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Wake phrase", "Stay awake for", "Daily limit"]))
     #expect(changed.isSuperset(of: ["Ask before", "Work in", "Pace", "Write messages in", "Terminal commands", "Cover", "Cover shows", "Keep history", "Remember past conversations"]))
-    let never = "Control/Apps she never looks at"
-    #expect(try await row(never).shown.options == ["Notes", "Safari"])
-    _ = try await row(never).set?("Safari")
-    #expect(preferences.values.rules.neverSeen == ["com.apple.Notes"])
+    for name in ["jarvis", "samantha"] {
+        #expect(try await row("Characters/\(name)").set?("Use", [:]) == nil)
+        #expect(try await row("Characters/\(name)").shown.value == "In use" && model.status.profile.id == name)
+    }
+}
+
+@MainActor private func press(_ label: String, on row: String, _ page: String? = nil, _ fields: [String: String] = [:], of model: AppModel) async throws -> String? {
+    let shown = await model.settings(on: page.flatMap { PhonePage($0) }).rows
+    let found = try #require(shown.first { $0.shown.id == row }, "\(row)")
+    #expect(found.shown.takes(label, with: fields, on: shown.map(\.shown)), "\(label) on \(row)")
+    return try await found.set?(label, fields)
+}
+
+@MainActor @Test func aDeviceAddsAndTakesOffAppsSheNeverLooksAt() async throws {
+    let preferences = Preferences(MemorySettings()), model = AppModel(try ProfileStore(builtIn: builtIn), preferences, own: .temporary)
+    func names(_ page: String?, _ fields: [String: String] = [:]) async -> [String] {
+        let page = page.flatMap { PhonePage($0, fields) }
+        return await model.settings(on: page).rows.map(\.shown).filter { $0.pane == "Control" && $0.page == page?.place && $0.buttons?.contains { ["Add", "Remove"].contains($0.label) } == true }.map(\.label)
+    }
+    let all = await names("Control/apps"), some = await names("Control/apps", ["Search": "calc"])
+    #expect(all.count > 10 && some == ["Calculator"] && all.contains("Calculator"))
+    #expect(try await press("Add", on: "Control/apps//System/Applications/Calculator.app", "Control/apps", of: model) == nil)
+    #expect(preferences.values.rules.neverSeen == ["com.apple.calculator"])
+    #expect(await names(nil) == ["Calculator"])
+    #expect(await !names("Control/apps").contains("Calculator"))
+    #expect(try await press("Remove", on: "Control/com.apple.calculator", of: model) == nil)
+    #expect(preferences.values.rules.neverSeen.isEmpty)
+}
+
+@MainActor @Test func everyPageADeviceOpensLeadsOnAndNothingLeadsToANewDevice() async throws {
+    let own = Folder(), preferences = Preferences(MemorySettings())
+    let ai = AISettings(picture: Connection(.claudePlan), connected: [.claude, .claudePlan, .openAI], draft: nil, problem: nil, localModels: ["qwen3.5:9b"], claudeCode: .usesPlan)
+    let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), preferences, own: .temporary, ai: ai)
+    try await model.history.add(Moment(.you, "Order my usual coffee"))
+    try await model.history.add(Moment(.failed, "Pressed Order"))
+    await model.teach(nil, when: "my list", how: "the Shopping note in Notes")
+    preferences.values.rules.neverSeen = ["com.apple.Notes"]
+    var waiting = [""], opened: Set<String> = [], asked: Set<String> = [], links = 0
+    while let name = waiting.popLast() {
+        let page = PhonePage(name), shown = await model.settings(on: page), rows = shown.rows.map(\.shown)
+        #expect(name.isEmpty || shown.title != nil, "\(name) opens nothing")
+        #expect(Set(rows.map(\.id)).count == rows.count, "\(name): \(Dictionary(grouping: rows, by: \.id).filter { $0.value.count > 1 }.keys.sorted())")
+        for row in shown.rows where row.shown.page == page?.place {
+            for (label, question) in row.asks {
+                var tap = ActionContext(.user, said: "", app: "Samantha")
+                (tap.isOwn, tap.window, tap.place, tap.target) = (true, row.shown.pane, .phone, .init("button", question.yes, isWeb: false))
+                guard question.needsFaceID, case .ask = SafetyGate().decide(.press(control: 1), tap) else { Issue.record("\(label) on \(row.shown.id) isn’t asked with Face ID"); continue }
+                asked.insert(question.yes)
+            }
+        }
+        for row in rows where row.page == page?.place {
+            #expect(row.key != nil || ![row.label, row.note, row.section, row.hint].compactMap(\.self).contains { $0.lowercased().contains("this mac") }, "\(row.id) is read away from the Mac")
+            for button in row.buttons ?? [] {
+                #expect(!["Add a passkey…", "Copy link"].contains(button.label))
+                for field in button.fields ?? [] { #expect(rows.contains { $0.page == row.page && $0.label == field }, "\(row.id) sends \(field)") }
+                if button.link != nil { links += 1 }
+                if let next = button.page, !next.isEmpty, opened.insert("\(row.pane)/\(next)").inserted { waiting.append("\(row.pane)/\(next)") }
+            }
+        }
+    }
+    let kinds = Set(opened.compactMap { PhonePage($0) }.map { "\($0.pane.rawValue)/\($0.kind)" })
+    #expect(kinds == ["Characters/new", "Characters/edit", "AI/claude", "AI/openAI", "AI/connect", "Control/apps", "Learned/new", "Learned/edit", "Learned/teach", "Privacy/history", "Privacy/memories", "Privacy/sent"], "\(kinds.sorted())")
+    #expect(links > 5 && asked == ["Connect", "Remove Key", "Stop Using It", "Reset", "Clear", "Delete and quit"], "\(asked.sorted())")
+    #expect(await model.settings(on: PhonePage("Characters/edit/nobody")).title == nil && PhonePage("") == nil && PhonePage("Nowhere/new") == nil)
+}
+
+@MainActor @Test func aDeviceHasTheSameChoicesForAnAIAsTheMac() async throws {
+    let ai = AISettings(picture: Connection(.claudePlan), connected: [.claude, .claudePlan, .openAI], draft: nil, problem: nil, claudeCode: .usesPlan)
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
+    func labels(_ page: String) async -> [String] {
+        let page = PhonePage(page)
+        return await model.settings(on: page).rows.map(\.shown).filter { $0.page == page?.place }.map(\.label)
+    }
+    #expect(await labels("AI/claude") == ["Claude plan", "API key", "Manage usage", "Change key…", "Billing", "Stop using the plan…", "Remove key…"])
+    #expect(await labels("AI/openAI") == ["Connect your ChatGPT plan…", "Change key…", "Billing", "Remove key…"])
+    for page in ["AI/connect/claude", "AI/connect/deepSeek"] { #expect(await labels(page) == ["API key", ""]) }
+    #expect(await labels("AI/connect/chatGPTPlan") == ["Your ChatGPT plan"])
+    #expect(await labels("AI/chatgpt").isEmpty)
+    let rows = await model.settings(on: PhonePage("AI/claude")).rows
+    #expect(rows.first { $0.shown.label == "Remove key…" }?.asks["Remove key…"]?.yes == "Remove Key")
+    #expect(rows.first { $0.shown.label == "Claude" }?.shown.value == "In use" && rows.first { $0.shown.label == "DeepSeek" }?.shown.buttons?.map(\.label) == ["Add key"])
 }
 
 @MainActor @Test func nothingShowsThroughTheCover() throws {
@@ -107,12 +183,12 @@ private let builtIn = BuiltInProfiles.folder
         try await model.history.add(Moment(.you, said))
         try await model.history.add(Moment(.failed, step))
     }
-    func list() async -> SettingRow? { await model.settingRows().first { $0.shown.label == PhoneSetting.troubles([]).label } }
-    #expect(await list()?.shown.options == ["Order my usual coffee", "Play some jazz"])
-    #expect(await list()?.set?("Order my usual coffee") == nil)
-    #expect(await list()?.shown.options == ["Play some jazz"])
+    func list() async -> [SettingRow] { await model.settingRows().filter { $0.shown.buttons?.contains { $0.label == "Teach" } == true } }
+    #expect(await list().map(\.shown.label) == ["“Order my usual coffee”", "“Play some jazz”"])
+    #expect(try await list().first?.set?("Remove", [:]) == nil)
+    #expect(await list().map(\.shown.label) == ["“Play some jazz”"])
     await model.setAside(nil)
-    #expect(await list()?.shown.options == [])
+    #expect(await list().isEmpty)
     #expect(await model.history.days().flatMap(\.moments).count == 4)
 }
 
@@ -122,7 +198,7 @@ private let builtIn = BuiltInProfiles.folder
     preferences.values.rules.neverSeen = ["com.apple.Safari"]
     preferences.values.faceAfter = 0.25
     let told = await model.ownSettings(), shown = await model.settingRows().map(\.shown)
-    let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
+    let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) }.map(\.label)
     #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Character", "AI in use", "Version"] + Permission.allCases.map(\.name)))
     #expect(told.first { $0.label == "Comes up after" }?.value == "15 seconds")
     #expect(labels.isDisjoint(with: ["Used today", "Apps she never looks at", "What she knows", "Didn’t work lately", "Calls you", "Personality", "How it speaks"]))
@@ -145,7 +221,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     func line(_ pane: String, _ label: String, _ options: [String]) -> String {
         "\(pane), \(label): " + (others.contains(label) ? options.prefix(1).map(withoutTheMacs) : options).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
     }
-    let real = await model.settingRows().map(\.shown).filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map { line($0.pane, $0.label, $0.options ?? []) }
+    let real = await model.settingRows().map(\.shown).filter { [.toggle, .choice].contains($0.kind) }.map { line($0.pane, $0.label, $0.options ?? []) }
     let tried = SimulatedMac.Own.panes.flatMap { pane, controls in controls.map { line(pane.rawValue, $0.label, $0.options) } }
     #expect(Set(tried) == Set(real + [line("Remote", "Remote", [])]))
 }
@@ -158,7 +234,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         var own = SimulatedMac.World().own
         for other in others { own.values[other] = isOn ? "On" : "Off" }
         func held(_ settings: [OwnSetting]) -> [String] { settings.compactMap { setting in setting.until.map { "\(setting.label) until \($0)" } } }
-        let real = held(await model.settingRows().compactMap(\.told))
+        let real = held(await model.settingRows(forAI: true).compactMap(\.told))
         #expect(held(own.settings) == real && !real.isEmpty)
     }
 }
@@ -181,7 +257,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     let site = try String(contentsOf: root.appending(path: "docs/site.js"), encoding: .utf8).replacing(/\$\{(s|she\(\)\[0\])\}/, with: "she")
     let layout = try #require(site.firstMatch(of: /const layout=\{place:'([^']*)',size:'([^']*)',isBar:(true|false)\}/)).output
     let rows = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("|") }
-    for setting in await model.settingRows().map(\.shown) where [.toggle, .choice].contains(setting.kind) && setting.group == nil {
+    for setting in await model.settingRows().map(\.shown) where [.toggle, .choice].contains(setting.kind) {
         let start = withoutTheMacs(setting.value)
         let row = rows.first { $0.contains("| **\(setting.label)** |") }?.components(separatedBy: "** |").last ?? ""
         let told = (setting.options ?? ["On", "Off"]).map(withoutTheMacs).compactMap { option in row.firstRange(of: option).map { ($0.lowerBound, option) } }.min { $0.0 < $1.0 }?.1
@@ -198,17 +274,58 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 }
 
-@MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
+@MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() async throws {
     let store = MemorySettings(), own = Folder()
     let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), Preferences(store), own: .temporary)
     let voice = try #require(SpokenVoice["bm_lewis"]), before = try #require(model.profiles.first { $0.name == "Jarvis" })
-    #expect(model.edit("Jarvis", ["Calls you": "Tony, the “boss”", "Voice": ProfileEditor.name(of: voice), "Personality": "Dry \"wit\".\nShort."]) == nil)
+    func save(_ page: String, _ changes: [String: String]) async throws -> String? {
+        let place = try #require(PhonePage(page)), shown = await model.settings(on: place).rows.map(\.shown).filter { $0.page == place.place }
+        let fields = Dictionary(uniqueKeysWithValues: (shown.last { $0.key == "save" }?.buttons?.last?.fields ?? []).map { label in (label, changes[label] ?? shown.first { $0.label == label }?.value ?? "") })
+        return try await press("Save", on: "\(page)/save", page, fields, of: model)
+    }
+    #expect(try await save("Characters/edit/jarvis", ["Calls you": "Tony, the “boss”", "Voice": ProfileEditor.name(of: voice), "Personality": "Dry \"wit\".\nShort."]) == nil)
     let after = try #require(model.profiles.first { $0.name == "Jarvis" })
     #expect(after.callsYou == ["Tony", "the “boss”"] && after.voice == voice.id && after.personality == "Dry \"wit\".\nShort.")
     #expect(after.wakePhrase == before.wakePhrase && after.accentColor == before.accentColor && after.speakingRules == before.speakingRules)
-    #expect(model.edit("Jarvis", ["Name": ""]) == "Choose a name that isn’t an everyday word.")
-    #expect(model.edit("Nobody", ["Name": "Amy"]) == "This character is gone.")
+    await #expect(throws: SamanthaCore.Problem("Choose a name that isn’t an everyday word.")) { try await save("Characters/edit/jarvis", ["Name": ""]) }
     #expect(model.profiles.first { $0.name == "Jarvis" } == after)
+
+    #expect(try await save("Characters/new", ["Name": "Friday"]) == nil)
+    let friday = try #require(model.profiles.first { $0.name == "Friday" })
+    #expect(friday.wakePhrase == "Hey Friday" && friday.wakeVariants.isEmpty)
+    #expect(try await save("Characters/edit/\(friday.id)", ["Wake phrase": "Hello Friday"]) == nil)
+    #expect(model.profiles.first { $0.name == "Friday" }?.wakePhrase == "Hello Friday")
+    let file = try #require(await model.settings(on: PhonePage("Characters/edit/\(friday.id)")).rows.first { $0.shown.label == "Export…" }?.shown.value)
+    #expect(try await press("Delete…", on: "Characters/edit/\(friday.id)/Delete…", "Characters/edit/\(friday.id)", of: model) == nil)
+    #expect(!model.profiles.contains { $0.name == "Friday" })
+    #expect(try await press("Import…", on: "Characters/new", nil, [PhoneSetting.fileField: file], of: model) == "Friday was added.")
+    await #expect(throws: SamanthaCore.Problem("This isn’t a character’s file.")) { try await press("Import…", on: "Characters/new", nil, [PhoneSetting.fileField: "{}"], of: model) }
+    #expect(try await press("Reset to original…", on: "Characters/edit/jarvis/Reset to original…", "Characters/edit/jarvis", of: model) == nil)
+    #expect(model.profiles.first { $0.name == "Jarvis" } == before)
+}
+
+@MainActor @Test func aDeviceTeachesHerAndReadsAndClearsWhatSheKept() async throws {
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary)
+    let lesson = "Learned/new", when = Lesson.whenLabel, how = Lesson.howLabel(model.status.profile.pronouns)
+    #expect(try await press("Save", on: "\(lesson)/save", lesson, [when: "text Amy", how: "use WhatsApp"], of: model) == nil)
+    await #expect(throws: SamanthaCore.Problem("Fill in both.")) { try await press("Save", on: "\(lesson)/save", lesson, [when: "text Amy", how: " "], of: model) }
+    let known = try #require(await model.lessons.all.first), edit = "Learned/edit/\(known.id.uuidString)"
+    #expect(try await press("Save", on: "\(edit)/save", edit, [when: "write to Amy", how: "use Messages"], of: model) == nil)
+    #expect(await model.lessons.all.map(\.when) == ["write to Amy"])
+    #expect(try await press("Forget", on: "Learned/\(known.id.uuidString)", of: model) == nil)
+    #expect(await model.lessons.all.isEmpty)
+
+    for day in 0..<20 { try await model.history.add(Moment(.you, "Trains on day \(day)", at: .now.addingTimeInterval(-86_400 * Double(day)))) }
+    func moments(_ page: PhonePage?) async -> [PhoneSetting] { await model.settings(on: page).rows.map(\.shown).filter { $0.kind == .moment } }
+    var page = try #require(PhonePage("Privacy/history"))
+    #expect(await moments(page).count == 7)
+    #expect(await moments(nil).isEmpty)
+    page.more = 2
+    #expect(await moments(page).count == 20)
+    page.fields = ["Search": "day 19"]
+    #expect(await moments(page).map(\.label) == ["Trains on day 19"])
+    #expect(try await press("Clear…", on: "Privacy/history/clear", "Privacy/history", of: model) == nil)
+    #expect(await model.history.days().isEmpty)
 }
 
 @MainActor @Test func thinkingOffersTheLevelsOfTheAIInUse() async throws {
@@ -227,7 +344,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
     let ai = try aiSettings(Connection(.deepSeek), in: store), model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
     let thinking = try #require(await model.settingRows().first { $0.shown.label == "Thinking" })
-    #expect(await thinking.set?("Max") == nil && ai.connection?.level == "max")
+    #expect(try await thinking.set?("Max", [:]) == nil && ai.connection?.level == "max")
     #expect(AISettings(settings: store, folder: Folder().url).connection?.level == "max")
     ai.use(.claude)
     #expect(ai.connection?.level == "max", "Claude has it too")
@@ -447,7 +564,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     @Test func aProfileIsMadeChangedExportedDeletedAndBroughtBack() throws {
         forget()
         defer { forget() }
-        let folder = Folder(), file = folder.url.appending(path: "Friday.json")
+        let folder = Folder()
         let model = AppModel(try ProfileStore(builtIn: builtIn, own: folder.url.appending(path: "Profiles")), in: OwnData.temporary.folder)
         let others = model.profiles
         var new = model.store.copy(of: others[1])
@@ -458,11 +575,10 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         #expect(model.status.profile == new)
         #expect(model.profiles == others + [new])
 
-        try ProfileStore.data(new).write(to: file)
         try model.delete(new.id)
         #expect(model.status.profile.id == "samantha")
         #expect(model.profiles == others)
-        #expect(try model.add(file) == new)
+        #expect(try model.add(ProfileStore.data(new)) == new)
         #expect(model.profiles == others + [new])
     }
 

@@ -4,7 +4,7 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, edit, talk, played, update
+        case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, page, talk, played, update
         case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, answered, devices, problem, settings, hold, silence, locked
     }
 
@@ -58,6 +58,10 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
 }
 
 public struct Visits: Sendable {
+    public struct Change: Equatable, Sendable {
+        public let id: String, setting: String, wanted: String, fields: [String: String]
+    }
+
     public enum Effect: Equatable, Sendable {
         case send(String, PhoneMessage)
         case picture(String, Data)
@@ -77,8 +81,8 @@ public struct Visits: Sendable {
         case leftCharge
         case stop, remoteOff, update
         case screen(Bool)
-        case setting(String, String)
-        case edit(String, [String: String])
+        case setting(Change)
+        case page(String, [String: String])
         case talk(Bool)
         case hear(String, Bool)
         case sound(rate: Int, [Float])
@@ -254,17 +258,22 @@ public struct Visits: Sendable {
         case .remoteOff: return [.remoteOff]
         case .update: return [.update]
         case .setting:
-            guard let name = message.name, let wanted = message.text else { return [] }
-            return [.setting(String(name.prefix(200)), String(wanted.prefix(200)))]
+            guard let name = message.name, let wanted = message.text, let fields = Self.cut(message.fields) else { return [] }
+            return [.setting(.init(id: String((message.id ?? "").prefix(40)), setting: String(name.prefix(200)), wanted: String(wanted.prefix(200)), fields: fields))]
+        case .page:
+            guard let name = message.name, let fields = Self.cut(message.fields) else { return [] }
+            return [.page(String(name.prefix(200)), fields)]
         case .talk: return [.hear(link, message.on == true), .talk(message.on == true)]
-        case .edit:
-            guard let name = message.name, let fields = message.fields, (1...10).contains(fields.count) else { return [] }
-            return [.edit(String(name.prefix(200)), fields.mapValues { String($0.prefix(PhoneSetting.longest + 1)) })]
         case .forget:
             guard let id = message.id.flatMap(UUID.init(uuidString:)) else { return [] }
             return forget(id)
         default: return []
         }
+    }
+
+    private static func cut(_ fields: [String: String]?) -> [String: String]? {
+        let fields = fields ?? [:]
+        return fields.count > 10 ? nil : fields.mapValues { String($0.prefix(Profile.maxFileBytes + 1)) }
     }
 
     private var invited: [String] { links.filter { $0.value == Self.invitationRoom }.map(\.key).sorted() }
