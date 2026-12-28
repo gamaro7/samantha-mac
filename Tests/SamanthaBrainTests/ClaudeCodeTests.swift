@@ -37,9 +37,17 @@ private final class SoftClaude: Sendable {
         try "\(version) (Claude Code)\n".write(to: folder.appending(path: "version"), atomically: true, encoding: .utf8)
         try status.write(to: folder.appending(path: "status"), atomically: true, encoding: .utf8)
         if ends { try "".write(to: folder.appending(path: "ends"), atomically: true, encoding: .utf8) }
+        try startOnceAsMacOSChecksNewPrograms()
     }
 
     deinit { try? FileManager.default.removeItem(at: folder) }
+
+    private func startOnceAsMacOSChecksNewPrograms() throws {
+        let first = Process()
+        (first.executableURL, first.arguments, first.standardOutput) = (program, ["--version"], FileHandle.nullDevice)
+        try first.run()
+        first.waitUntilExit()
+    }
 
     func text(_ name: String) -> String { (try? String(contentsOf: folder.appending(path: name), encoding: .utf8)) ?? "" }
     var starts: Int { text("arguments").split(separator: "\n").count }
@@ -136,10 +144,10 @@ private let plain = [start, words] + end
     }
 
     @Test func oneThatWaitsTooLongLeaves() async throws {
-        let claude = try SoftClaude(plain), brain = ClaudeCodeBrain(program: claude.program, patience: .milliseconds(200))
+        let claude = try SoftClaude(plain), brain = ClaudeCodeBrain(program: claude.program, patience: .seconds(1))
         try await brain.prepare(instructions: "fixed", tools: .mac)
         try await claude.started(1)
-        try await Task.sleep(for: .milliseconds(600))
+        try await Task.sleep(for: .milliseconds(1_500))
         #expect(await collect(brain, TurnInput(instructions: "fixed", text: "go", tools: .mac)).error == nil)
         #expect(claude.starts >= 2)
     }
