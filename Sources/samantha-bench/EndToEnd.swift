@@ -208,6 +208,12 @@ enum EndToEnd {
             await MainActor.run { badges = marks.compactMap { if case .number(let number, let frame) = $0 { (number, frame) } else { nil } } }
         }
 
+        let start = ContinuousClock.now
+        while (try? await computer.look())?.controls.contains(where: { $0.label == "About us" }) != true {
+            guard start.millisecondsToNow < 10_000 else { throw BenchError("The dummy app's web page can't be read") }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
         var last: InstantCommand?
         func say(_ text: String, _ expected: String?) async throws {
             guard let command = InstantCommand.parse(text)?.resolved(after: last) else { return check(text, false, "isn't a command") }
