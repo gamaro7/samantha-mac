@@ -2542,8 +2542,9 @@ private struct Stage {
                 await stage.until("she works") { await isInstant ? stage.log.commands.count == 1 : stage.hands.lines.count == 1 }
                 if end == "stop" { await stage.session.stop() } else { await stage.session.typed("How are you?") }
                 await stage.until("it stopped") { await stage.hands.done == ["stopped"] }
-                try? await Task.sleep(for: .milliseconds(100))
-                let moments = await stage.log.moments.filter { $0.hasPrefix("did ") || $0.hasPrefix("failed ") }
+                func written() async -> [String] { await stage.log.moments.filter { $0.hasPrefix("did ") || $0.hasPrefix("failed ") } }
+                if isBegun { await stage.until("it is in History") { await !written().isEmpty } } else { try? await Task.sleep(for: .milliseconds(100)) }
+                let moments = await written()
                 #expect(moments.count == (isBegun ? 1 : 0) && moments.allSatisfy { $0.hasPrefix("failed ") && $0.contains(Session.cutOff) }, "\(end) \(moments)")
             }
         }
