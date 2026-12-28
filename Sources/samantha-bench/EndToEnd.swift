@@ -268,11 +268,12 @@ enum EndToEnd {
 
         await section("A search box that opens late") {
             await fixture.tell("find late")
-            for (place, word) in [("name", "garden"), ("comment", "lamp"), (nil, "shade")] {
+            for (place, word) in [("name", "lamp"), ("comment", "shade"), (nil, "river")] {
                 if let place { try await say("Click \(place).", nil) }
                 try await say("Find the word \(word).", "search \(word)")
                 check("the word from \(place ?? "the search box") lands nowhere else", !fixture.news().contains { $0.hasPrefix("name ") })
             }
+            try await say("Find the word river.", nil)
             await fixture.tell("clear")
         }
 

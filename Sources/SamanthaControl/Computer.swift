@@ -1248,8 +1248,8 @@ public actor Computer: Hands {
         if let field, Self.fieldRoles.contains(field.role) { typed = Typed(box: field, request: request) }
         let isReadable = aim.context.terminalProgram == nil && field?.text != nil
         var before = isReadable ? field?.text ?? "" : ""
+        if !before.isEmpty, before == text, replacing || field?.string(kAXSelectedTextAttribute) == text { return }
         if replacing, !before.isEmpty {
-            guard before != text else { return }
             try await key(KeyCombo([.cmd], "a"))
             if text.isEmpty { return try await key(KeyCombo([], "delete")) }
             before = ""
