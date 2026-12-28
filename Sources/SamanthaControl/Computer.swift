@@ -980,6 +980,7 @@ public actor Computer: Hands {
         case .key(let combo):
             try isStillThere(aim)
             try await key(combo)
+            if combo == .find, let box = aim.element, aim.context.focus?.isText == true { await leaves(box, in: aim.app) }
         case .copy:
             try isStillThere(aim)
             let before = await Clipboard.count
@@ -1079,6 +1080,11 @@ public actor Computer: Hands {
     private func isStillThere(_ aim: Aim) throws {
         let focus = aim.app.element.element(kAXFocusedUIElementAttribute)
         guard focus == aim.element || keyboard(focus, for: aim.action) == aim.element else { throw Problem("The screen just changed, so I stopped.") }
+    }
+
+    private func leaves(_ box: AXElement, in app: App) async {
+        let end = ContinuousClock.now + .milliseconds(700)
+        while .now < end, app.element.element(kAXFocusedUIElementAttribute) == box, (try? await Task.sleep(for: .milliseconds(25))) != nil {}
     }
 
     private func keyboard(_ focus: AXElement?, for action: Action) -> AXElement? {

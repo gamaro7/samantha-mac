@@ -53,6 +53,8 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
         ]
     }
 
+    public static let find = KeyCombo([.cmd], "f")
+
     public let modifiers: Set<Modifier>
     public let key: String
 

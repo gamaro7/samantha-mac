@@ -266,6 +266,16 @@ enum EndToEnd {
             try await say("Press down twice.", "selected 5")
         }
 
+        await section("A search box that opens late") {
+            await fixture.tell("find late")
+            for (place, word) in [("name", "garden"), ("comment", "lamp"), (nil, "shade")] {
+                if let place { try await say("Click \(place).", nil) }
+                try await say("Find the word \(word).", "search \(word)")
+                check("the word from \(place ?? "the search box") lands nowhere else", !fixture.news().contains { $0.hasPrefix("name ") })
+            }
+            await fixture.tell("clear")
+        }
+
         await section("Scrolling") {
             let row = try await number("Row 5")
             _ = await computer.perform([.hover(control: row)], for: UserRequest(""))

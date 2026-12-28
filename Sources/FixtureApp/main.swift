@@ -27,6 +27,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private var page: WKWebView!
     private var rows = (1...300).map { "Row \($0)" }
     private let message = NSTextView(), search = NSSearchField()
+    private var findsLate: Duration?
     private let chat = NSTextField(wrappingLabelWithString: "Ask me anything")
     private var isChat = false
     private var crowd: Crowd?
@@ -330,7 +331,12 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     @objc private func chosen(_ menu: NSPopUpButton) { note("chose \(menu.titleOfSelectedItem ?? "")") }
     @objc private func ticked(_ box: NSButton) { note("agree \(box.state == .on)") }
     @objc private func slid(_ slider: NSSlider) { note("\(slider.accessibilityLabel()?.lowercased() ?? "slider") \(slider.integerValue)") }
-    @objc private func find() { window.makeFirstResponder(search) }
+    @objc private func find() {
+        Task {
+            if let findsLate { try? await Task.sleep(for: findsLate) }
+            window.makeFirstResponder(search)
+        }
+    }
     @objc private func scrolled(_ change: Notification) { note("scrolled \(Int((change.object as? NSView)?.bounds.minY ?? 0))") }
     @objc private func movedAcross(_ change: Notification) { note("across \(Int((change.object as? NSView)?.bounds.minX ?? 0))") }
     func controlTextDidChange(_ change: Notification) {
@@ -387,6 +393,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             other.makeKeyAndOrderFront(nil)
         case "chat": isChat = true
         case let order where order.hasPrefix("late "): window.late = Int(order.dropFirst(5)).map { .milliseconds($0) }
+        case "find late": findsLate = .milliseconds(300)
         case "insert": window.contentView?.addSubview(button("Inserted", 20, 344), positioned: .below, relativeTo: nil)
         case let order where order.hasPrefix("crowd "):
             self.crowd?.removeFromSuperview()
@@ -409,7 +416,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             sleep(6)
             return note("thawed")
         case "clear":
-            window.late = nil
+            (window.late, findsLate) = (nil, nil)
             for control in greyable { control.isEnabled = true }
             message.string = ""
             list.deselectAll(nil)
