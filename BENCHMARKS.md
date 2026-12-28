@@ -746,6 +746,8 @@ So everything goes as plain text, and a version that doesn't know it isn't used.
 
 So each waits until Claude Code has taken the one before.
 
+**An answer that is cut off:** Claude Code still ends it like a whole one, but without a reason to stop, and asks for it again in one piece. So a reply without that reason counts as cut off, and the second request is turned off. Samantha asks again herself.
+
 ## 3. Comparisons that set defaults
 
 **Finding an app by the sound of its name,** 2026-12-24, `appnames`: 77 app names, "Open …", each in 3 voices, one of the three with noise 20 dB quieter. Parakeet often writes another word that sounds the same, like "Ghostie" for Ghostty. The rules were chosen on the usual and `mac` voices, and the other two sets only checked the chosen one. The last column says "Open the …" with each of 9,894 common English words, on a Mac with 341 apps, and counts the words that open an app only by their sound.
