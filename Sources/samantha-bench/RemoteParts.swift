@@ -174,11 +174,11 @@ final class ChromePhone: @unchecked Sendable {
         guard !folder.isEmpty else { return }
         let pictures = URL(fileURLWithPath: folder)
         try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
-        try await picture(isDark: isDark, isWide: isWide).write(to: pictures.appending(path: "\(name).png"))
+        try await picture(isDark: isDark, window: isWide ? CGSize(width: 1_280, height: 800) : nil).write(to: pictures.appending(path: "\(name).png"))
     }
 
-    func picture(isDark: Bool, isWide: Bool, clip: [String: Any]? = nil) async throws -> Data {
-        _ = try await command("Emulation.setDeviceMetricsOverride", ["width": isWide ? 1_280 : 390, "height": isWide ? 800 : 844, "deviceScaleFactor": 2, "mobile": !isWide])
+    func picture(isDark: Bool, window: CGSize?, clip: [String: Any]? = nil) async throws -> Data {
+        _ = try await command("Emulation.setDeviceMetricsOverride", ["width": window?.width ?? 390, "height": window?.height ?? 844, "deviceScaleFactor": 2, "mobile": window == nil])
         _ = try await command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": isDark ? "dark" : "light"]]])
         try await Task.sleep(for: .milliseconds(500))
         let shot = try await command("Page.captureScreenshot", ["format": "png"].merging(clip.map { ["clip": $0] } ?? [:]) { $1 })

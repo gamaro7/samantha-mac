@@ -88,9 +88,10 @@ func drawWebsitePictures(to folder: URL) async throws {
     _ = try await website.evaluate(
         "(() => { Object.defineProperty(still, 'matches', {value: true}); for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
     )
+    let roomyWindow = CGSize(width: 1_280, height: 900)
     func shoot(_ name: String, width: Double, height: Double, isDark: Bool = false) async throws {
         let clip: [String: Any] = ["x": 0, "y": 0, "width": width, "height": height, "scale": 1]
-        try await website.picture(isDark: isDark, isWide: true, clip: clip).write(to: folder.appending(path: "\(name).png"))
+        try await website.picture(isDark: isDark, window: roomyWindow, clip: clip).write(to: folder.appending(path: "\(name).png"))
     }
     _ = try await website.evaluate(
         "(() => { const face = show('.face', 'top:0;left:0;width:960px'), desk = face.querySelector('.desk'); desk.dataset.v = 'work'; desk.style.cssText = 'margin:0;width:960px;box-shadow:none'; for (const line of face.querySelectorAll('.strip, .her')) { line.querySelector('canvas').dataset.l = 'speaking'; line.querySelector('p').textContent = 'Two meetings, then dinner with Amy' } return {} })()"
