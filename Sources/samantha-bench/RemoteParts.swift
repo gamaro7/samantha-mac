@@ -155,10 +155,15 @@ final class ChromePhone: @unchecked Sendable {
     }
 
     func when(_ test: String, seconds: Int = 30) async throws {
+        var refusal: (any Error)?
         for _ in 0..<(seconds * 10) {
-            if try await evaluate("(() => ({ok: !!(\(test))}))()")["ok"] as? Bool == true { return }
+            do {
+                if try await evaluate("(() => ({ok: !!(\(test))}))()")["ok"] as? Bool == true { return }
+                refusal = nil
+            } catch { refusal = error }
             try await Task.sleep(for: .milliseconds(100))
         }
+        if let refusal { throw refusal }
         throw BenchError("the page never showed \(test): \(try await evaluate("({text: document.body.innerText.slice(0, 300)})")["text"] ?? "")")
     }
 
