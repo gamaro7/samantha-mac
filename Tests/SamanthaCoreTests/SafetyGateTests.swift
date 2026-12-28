@@ -854,7 +854,10 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         c.place = .phone
         #expect(gate.decide(.press(control: 1), c) == .refuse("that can only be changed at the Mac"))
         #expect(press(button("Add"), c) == .refuse("that can only be changed at the Mac"))
-        #expect(press(button("Change…", nearby: "Mac’s password"), c) == .refuse("that can only be changed at the Mac"))
+        let change = button("Change…", nearby: "Mac’s password"), fromThePhone = press(change, c)
+        c.place = .mac
+        #expect(fromThePhone == press(change, c))
+        c.place = .phone
         var off = context(.ai, "Turn off remote and forget the Android device in your remote settings", app: "Samantha", on: Target("switch", "Remote"))
         (off.isOwn, off.window, off.place) = (true, "Remote", .phone)
         #expect(gate.decide(.press(control: 1), off) == .allow)
@@ -931,6 +934,30 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(tap(button("Add a passkey…"), .remote) == .refuse("that can only be changed at the Mac"))
     }
 
+    @Test func aTapOnADeviceThatConnectsOrDeletesNeedsFaceID() {
+        func tap(_ label: String, _ pane: SettingsPane, from place: UserRequest.Place = .phone) -> (Decision, ActionContext) {
+            var c = context(.user, "", app: "Samantha", on: button(label))
+            (c.isOwn, c.window, c.place) = (true, pane.rawValue, place)
+            return (gate.decide(.press(control: 1), c), c)
+        }
+        for (label, pane, risk) in [
+            ("Connect", .ai, .password), ("Use this plan", .ai, .password), ("Continue", .remote, .password), ("Remove Key", .ai, .erase), ("Remove", .ai, .erase), ("Sign Out", .ai, .erase),
+            ("Stop Using It", .ai, .erase), ("Reset", .profiles, .erase), ("Delete", .profiles, .erase), ("Reset", .learned, .erase), ("Clear", .privacy, .erase), ("Forget All", .privacy, .erase), ("Delete and quit", .privacy, .erase),
+        ] as [(String, SettingsPane, Risk)] {
+            let (decision, c) = tap(label, pane)
+            #expect(decision == .ask(risk) && Question(about: .press(control: 1), risk, c).needsFaceID, "\(label) in \(pane)")
+        }
+        for (label, pane) in [("Connect", .ai), ("Use this plan", .ai), ("Stop Using It", .ai), ("Continue", .remote), ("Forget All", .privacy)] as [(String, SettingsPane)] {
+            #expect(tap(label, pane, from: .mac).0 == .allow, "\(label) in \(pane) at the Mac")
+        }
+        for (label, pane) in [
+            ("Use", .ai), ("Continue with ChatGPT", .ai), ("Cancel", .ai), ("Use", .profiles), ("Play", .profiles), ("Import…", .profiles), ("Save", .profiles), ("Save", .learned), ("Forget", .learned), ("Forget", .privacy),
+            ("Show older days", .privacy), ("Add", .control), ("Check now", .general), ("Cancel", .general), ("Update", .general), ("Try again", .voice),
+        ] as [(String, SettingsPane)] {
+            #expect(tap(label, pane).0 == .allow, "\(label) in \(pane)")
+        }
+    }
+
     @Test func aProfileEditedOnThePhoneChangesOnlyTheFieldsItsWordsName() {
         var c = context(.ai, "Edit Jarvis in your Settings, Characters. Set Calls you to “Tony”, the Voice to Lewis British, the Colour to Blue, then press Save.", app: "Samantha")
         (c.isOwn, c.window, c.place) = (true, "Characters", .phone)
@@ -985,6 +1012,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                     for place in [UserRequest.Place.mac, .phone] {
                         var c = context(origin, "Connect my ChatGPT plan, press \(label)", app: "Samantha")
                         (c.isOwn, c.window, c.place) = (true, window, place)
+                        let decision = (origin, window, label, place) == (.user, "AI", "Use this plan", .phone) ? .ask(.password) : decision
                         #expect(press(button(label), c) == decision, "\(label) in \(window) by \(origin) at \(place)")
                         c.focus = button(label)
                         #expect(key("space", c) == decision, "space on \(label) in \(window) by \(origin) at \(place)")
@@ -997,8 +1025,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func theAIIsChangedFromThePhoneAsAtTheMac() {
-        for origin in [ActionContext.Origin.ai, .user] {
-            for label in ["Connect", "Set up", "Add key", "Change key…", "Change model…", "Add an API key…", "Use", "API key", "Claude plan", "ChatGPT plan", "Remove key…", "Remove Key", "Sign out…", "Stop using the plan…"] {
+        for (origin, more) in [(.ai, ["Connect"]), (.user, [])] as [(ActionContext.Origin, [String])] {
+            for label in more + ["Set up", "Add key", "Change key…", "Change model…", "Add an API key…", "Use", "API key", "Claude plan", "ChatGPT plan", "Remove key…", "Remove Key", "Sign out…", "Stop using the plan…"] {
                 var mac = context(origin, "Press \(label)", app: "Samantha")
                 (mac.isOwn, mac.window) = (true, "AI")
                 var phone = mac

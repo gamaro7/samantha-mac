@@ -15,6 +15,7 @@ public struct SafetyGate: Sendable {
         if c.isMacPrompt, action.touchesTheAppInFront { return .refuse(Self.yoursToAnswer) }
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
+        if c.place == .phone, c.isOwn, c.origin == .user, let risk = riskOfATap(action, c) { return .ask(risk) }
         if c.origin == .ai, c.isOwn, isPairing(action, c) { return .refuse("only you can copy the link or confirm the number that adds a passkey") }
         if c.origin == .ai, c.isOwn, isLinking(action, c) { return .refuse("only you can connect your own plan") }
         let decision = judge(action, c)
@@ -49,8 +50,7 @@ public struct SafetyGate: Sendable {
     private func isOnlyAtTheMac(_ action: Action, _ c: ActionContext) -> Bool {
         let control = acted(action, c)
         if c.window == SettingsPane.permissions.rawValue { return action.changes && control.map { Self.isMoving(action, $0) } != true }
-        if Self.pairing.contains(c.window) { return control.flatMap { Words.normalized($0.label).first }.map(["add", "copy", "change"].contains) == true }
-        return false
+        return isPairing(action, c) || Self.pairing.contains(c.window) && control.map { Words.normalized($0.label) == ["add", "a", "passkey"] } == true
     }
 
     private func isPairing(_ action: Action, _ c: ActionContext) -> Bool {
@@ -61,6 +61,14 @@ public struct SafetyGate: Sendable {
         acted(action, c).map { Self.linking.contains(Words.normalized($0.label)) } == true
     }
 
+    private func riskOfATap(_ action: Action, _ c: ActionContext) -> Risk? {
+        guard let label = acted(action, c).map({ Words.normalized($0.label) }) else { return nil }
+        return Self.checkedOnADevice.first { $0.pane.rawValue == c.window && Words.normalized($0.label) == label }?.risk
+    }
+
+    private static let checkedOnADevice: [(pane: SettingsPane, label: String, risk: Risk)] = [
+        (.ai, "Connect", .password), (.ai, "Use this plan", .password), (.ai, "Stop Using It", .erase), (.remote, "Continue", .password), (.privacy, "Forget All", .erase),
+    ]
     private static let pairing: Set<String> = [SettingsPane.remote.rawValue, Samantha.setupWindow]
     private static let linking = ["Continue with ChatGPT", "Use this plan", "Sign in"].map(Words.normalized)
 
