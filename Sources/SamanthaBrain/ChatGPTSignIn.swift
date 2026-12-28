@@ -7,6 +7,7 @@ final class ChatGPTSignIn: Sendable {
     var returning: String { "http://127.0.0.1:\(loopback.port)\(Self.path)" }
 
     private let state = Data.unguessable().base64URL, loopback: Loopback
+    private let answers = AsyncStream.makeStream(of: [String: String].self)
     private let host: String, client: String?, mustAskAgain: Bool
 
     private static let path = "/auth/callback", scopes = ["openid", "profile", "email", "offline_access", "resource.invoke", ChatGPTPlan.planUse]
@@ -17,24 +18,26 @@ final class ChatGPTSignIn: Sendable {
     }
 
     func answer(within limit: Duration, open: @Sendable (URL) async throws -> Void) async throws -> [String: String] {
-        let (answers, heard) = AsyncStream.makeStream(of: [String: String].self)
-        try await loopback.open { [state] connection, request in
-            guard let answer = Self.fields(in: Loopback.path(in: request)), answer["state"] == state else {
-                return Loopback.send(Self.page("Nothing to see here"), status: "404 Not Found", on: connection)
-            }
+        try await loopback.open { [self] connection, request in
+            guard take(Loopback.path(in: request)) else { return Loopback.send(Self.page("Nothing to see here"), status: "404 Not Found", on: connection) }
             Loopback.send(Self.page("You can close this page and go back to Samantha"), on: connection)
-            heard.yield(answer)
         }
         defer { loopback.close() }
         try await open(address)
-        let timer = Task {
+        let timer = Task { [answers] in
             try await Task.sleep(for: limit)
-            heard.finish()
+            answers.continuation.finish()
         }
         defer { timer.cancel() }
-        for await answer in answers { return answer }
+        for await answer in answers.stream { return answer }
         try Task.checkCancellation()
         throw ChatGPTPlan.Problem.timedOut
+    }
+
+    func take(_ address: String) -> Bool {
+        guard let answer = Self.fields(in: address), answer["state"] == state else { return false }
+        answers.continuation.yield(answer)
+        return true
     }
 
     private var address: URL {

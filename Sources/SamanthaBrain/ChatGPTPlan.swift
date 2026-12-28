@@ -32,6 +32,7 @@ package actor ChatGPTPlan {
 
     private let store: Store, events: EventStream, now: @Sendable () -> Date
     private var refreshing: Task<String, any Error>?
+    private var attempt: ChatGPTSignIn?
 
     package init(store: Store) { self.init(store: store, events: EventStream(silence: 30)) }
 
@@ -118,6 +119,8 @@ package actor ChatGPTPlan {
         var kept = account
         try save(kept)
         let attempt = try ChatGPTSignIn(host: kept.host, client: kept.client, mustAskAgain: kept.mustAskAgain)
+        self.attempt = attempt
+        defer { if self.attempt === attempt { self.attempt = nil } }
         let answer = try await attempt.answer(within: limit, open: open)
         guard answer["error"] == nil, let code = answer["code"] else { throw Problem.turnedDown }
         guard let client = answer["client_id"] ?? kept.client, kept.client == nil || kept.client == client else { throw Problem.notGenuine }
@@ -139,6 +142,11 @@ package actor ChatGPTPlan {
         kept.session = given.sharesPlan ? given.session(after: nil, now: now()) : nil
         try save(kept)
         guard kept.session != nil else { throw Problem.noPlanUse }
+    }
+
+    package func take(_ pasted: String) -> Bool {
+        let address = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        return attempt?.take(address.contains("://") ? address : "http://\(address)") == true
     }
 
     @discardableResult

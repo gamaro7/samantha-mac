@@ -40,6 +40,22 @@ import Testing
         #expect(openAI.given.withLock { $0.exchanges.map { $0["code"] } } == ["code-1"])
     }
 
+    @Test func aSignInInAPhonesBrowserIsFinishedWithTheAddressPastedFromIt() async throws {
+        let plan = openAI.plan, pasted = Mutex("")
+        try await plan.signIn { [openAI] page in
+            let asked = SoftOpenAI.fields(page.query(percentEncoded: true) ?? ""), back = asked["redirect_uri"] ?? ""
+            openAI.given.withLock { $0.nonce = asked["nonce"] ?? "" }
+            for wrong in ["", "hello", back, "\(back)?code=stolen&state=guessed", "\(back.replacing("callback", with: "elsewhere"))?\(EventStream.encoded(SoftOpenAI.agreed(asked)))"] {
+                #expect(await !plan.take(wrong), "\(wrong)")
+            }
+            let address = "\(back)?\(EventStream.encoded(SoftOpenAI.agreed(asked)))"
+            pasted.withLock { $0 = address }
+            #expect(await plan.take(" \(address.dropFirst("http://".count))\n"))
+        }
+        #expect(plan.isSignedIn && openAI.given.withLock { $0.exchanges.map { $0["code"] } } == ["code-1"])
+        #expect(await !plan.take(pasted.withLock { $0 }), "The sign-in is over")
+    }
+
     @Test func aSignInThatIsTurnedDownOrNeverAnsweredConnectsNothing() async throws {
         let plan = openAI.plan
         await #expect(throws: ChatGPTPlan.Problem.turnedDown) {
