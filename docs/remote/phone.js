@@ -657,7 +657,7 @@
     const browsers = phone => [phone, ...phone.earlier ?? []].map(browser => used(shape(browser.name), html(browser.name), browser.here ? 'Connected now' : day(browser.lastUsed)))
     const phones = state.phones.map(phone => r(browsers(phone).join(''), html(phone.reach ?? ''), `<button class="b" data-forget="${html(phone.id)}" data-loss="${html(phone.ifForgotten)}">Forget…</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
-      + sh('Your devices') + g(...phones, r('Add a device', 'Only at the Mac', ''))
+      + sh('Passkeys') + g(...phones, r('Add a passkey', 'Only at the Mac', ''))
   }
 
   async function talking(on) {

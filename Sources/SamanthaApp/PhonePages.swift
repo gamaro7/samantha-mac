@@ -129,7 +129,7 @@ extension AppModel {
             ])
         }
         let file = (try? ProfileStore.data(original)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        let export = SettingRow(PhoneSetting(.profiles, "Export…", note: "Saves a copy on this device", .info, value: file), [.init(button: .init("Export…", file: "\(original.name).json"))]).section()
+        let export = SettingRow(PhoneSetting(.profiles, "Export…", note: "Downloads a copy", .info, value: file), [.init(button: .init("Export…", file: "\(original.name).json"))]).section()
         let ends = !store.isBuiltIn(original.id) ? [ending("Delete…", nil, .deleting(original))] : store.isEdited(original.id) ? [ending("Reset to original…", "Your changes are lost", .resetting(original))] : []
         return rows + [limits, save, export] + ends
     }
