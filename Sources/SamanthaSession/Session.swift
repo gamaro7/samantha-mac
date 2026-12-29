@@ -1267,7 +1267,7 @@ public actor Session {
         work = now
 
         saidBeforeRound = reply?.sentences.count ?? 0
-        var reader = CommandStream(), lines: [String] = [], next: Next?, isLastSpeech = true
+        var reader = CommandStream(), lines: [String] = [], thoughts: [Thought] = [], next: Next?, isLastSpeech = true
         var letters: Int?, isCounted = false
         defer { if let letters, !isCounted { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
         do {
@@ -1280,6 +1280,7 @@ public actor Session {
                 guard reply?.id == id else { return .gone }
                 switch event {
                 case .usage, .thinking: break
+                case .thought(let thought): thoughts.append(thought)
                 case .refused(let refusal):
                     next = await handle(.refused(refusal), id, &lines, &isLastSpeech, &failure)
                     if next != nil { break answer }
@@ -1311,7 +1312,7 @@ public actor Session {
         if lines.isEmpty { return .problem(Self.noAnswer) }
         work?.forgetPictures()
         work?.lastSeen = seen
-        work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"))]
+        work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"), thoughts: thoughts)]
         work?.limits.ended(failure, took: clock.now() - started - waited)
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }

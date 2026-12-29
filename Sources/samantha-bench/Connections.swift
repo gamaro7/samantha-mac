@@ -184,7 +184,7 @@ struct WatchedBrain: Brain {
                 if replies[replies.count - 1].isEmpty, let asked = turns.last?.asked { waits.append(asked.millisecondsToNow) }
                 replies[replies.count - 1] += text
                 add(reader.add(text))
-            case .thinking: break
+            case .thinking, .thought: break
             }
         }
         var hasStep: Bool { events.contains { if case .action(let action) = $0 { action.line != "look" && !action.line.hasPrefix("say ") } else { false } } }

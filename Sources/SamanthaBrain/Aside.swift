@@ -23,7 +23,7 @@ extension Brain {
                 case .text(let text): answer += text
                 case .usage(let usage): counted = usage
                 case .refused: isWhole = false
-                case .thinking: break
+                case .thinking, .thought: break
                 }
             }
         } catch { isWhole = false }

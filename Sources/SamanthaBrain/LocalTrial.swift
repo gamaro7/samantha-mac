@@ -137,28 +137,28 @@ public enum LocalTrial {
 
     static func check(_ brain: any Brain, typing word: String) async throws {
         let answered = try await answer(of: brain, showing: word)
-        try judge(answered.heard, word: word)
+        try judge(answered.last.heard, word: word)
         var next = answered.input
-        next.goOn(after: answered.heard.compactMap { if case .action(let action) = $0 { (action.line, "Typed") } else { nil } })
+        next.goOn(after: answered.last.heard.compactMap { if case .action(let action) = $0 { (action.line, "Typed") } else { nil } }, answered.last.thoughts)
         _ = try await reply(of: brain, to: next)
     }
 
     private struct Answer {
-        var heard: [CommandStream.Event] = []
+        var heard: [CommandStream.Event] = [], thoughts: [Thought] = []
         var read: Int?
     }
 
-    private static func answer(of brain: any Brain, showing word: String) async throws -> (heard: [CommandStream.Event], read: Int?, sent: Int, input: TurnInput) {
+    private static func answer(of brain: any Brain, showing word: String) async throws -> (last: Answer, read: Int?, sent: Int, input: TurnInput) {
         var input = TurnInput(instructions: Instructions.rules, text: Snapshot.turn(request, on: screen.text), screenshot: .init(jpeg: try picture(showing: word)), tools: .mac)
         let sent = size(of: input), first = try await reply(of: brain, to: input)
         var last = first
         for _ in 0..<mostLookups {
             let looked = lookups(in: last.heard)
             guard !looked.isEmpty else { break }
-            input.goOn(after: looked)
+            input.goOn(after: looked, last.thoughts)
             last = try await reply(of: brain, to: input)
         }
-        return (last.heard, first.read, sent, input)
+        return (last, first.read, sent, input)
     }
 
     private static func lookups(in heard: [CommandStream.Event]) -> [(line: String, found: String)] {
@@ -180,6 +180,7 @@ public enum LocalTrial {
             case .text(let text): answer.heard += reader.add(text)
             case .usage(let usage): answer.read = usage.input
             case .refused(let refusal): answer.heard.append(.refused(refusal))
+            case .thought(let thought): answer.thoughts.append(thought)
             case .thinking: break
             }
         }
@@ -189,9 +190,9 @@ public enum LocalTrial {
 
     static func run(_ brain: CompatibleBrain, word: String, isCloud: Bool = false) async throws -> Passed {
         do {
-            let (heard, read, sent, _) = try await answer(of: brain, showing: word)
+            let (last, read, sent, _) = try await answer(of: brain, showing: word)
             if let read, Double(read) < 0.75 * Double(sent) { throw Problem.contextTooSmall(nil) }
-            try judge(heard, word: word)
+            try judge(last.heard, word: word)
             return Passed(read: read, sent: sent)
         } catch let error as BrainError { throw problem(error, isCloud: isCloud) }
     }
@@ -270,8 +271,8 @@ public enum LocalTrial {
 }
 
 private extension TurnInput {
-    mutating func goOn(after steps: [(line: String, found: String)]) {
-        history += [.init(.user, text), .init(.assistant, steps.map(\.line).joined(separator: "\n"))]
+    mutating func goOn(after steps: [(line: String, found: String)], _ thoughts: [Thought]) {
+        history += [.init(.user, text), .init(.assistant, steps.map(\.line).joined(separator: "\n"), thoughts: thoughts)]
         text = Snapshot.turn(LocalTrial.request, on: LocalTrial.screen.text, results: steps.map { Snapshot.result(of: $0.line, $0.found) })
     }
 }

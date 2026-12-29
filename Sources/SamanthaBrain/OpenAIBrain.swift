@@ -83,6 +83,7 @@ struct OpenAIBrain: Brain {
                     guard let words = event["delta"] as? String, !words.isEmpty else { break }
                     continuation.yield(reply.speak(words))
                 case "response.output_item.done":
+                    if item["type"] as? String == "reasoning" { continuation.yield(.thought(.openAI(Tools.json(item)))) }
                     let isWholeCall = item["type"] as? String == "function_call" && item["status"] as? String != "incomplete"
                     let call = Tools.Call(name: item["name"] as? String ?? "", arguments: item["arguments"] as? String ?? "")
                     continuation.yield(isWholeCall ? reply.act(call) : reply.pause())
@@ -141,7 +142,8 @@ struct OpenAIBrain: Brain {
         }
         for turn in Tools.turns(asked) {
             switch turn {
-            case .assistant(let spoken, let uses):
+            case .assistant(let spoken, let uses, let thoughts):
+                input += thoughts.compactMap { if case .openAI(let item) = $0 { Tools.fields(item) } else { nil } }
                 if !spoken.isEmpty { input.append(["role": "assistant", "content": spoken]) }
                 input += uses.map { ["type": "function_call", "call_id": $0.id, "name": $0.name, "arguments": Tools.json($0.input)] }
             case .user(let text, let answers, let screenshot):

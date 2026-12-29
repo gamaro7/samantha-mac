@@ -56,6 +56,20 @@ private let end = event(#"{"type":"message_stop"}"#)
         ])
     }
 
+    @Test func aThoughtKeepsItsSignatureAndComesBeforeTheStepItLedTo() async {
+        func delta(_ json: String) -> String { event(#"{"type":"content_block_delta","index":0,"delta":\#(json)}"#) }
+        let chunks = [
+            start, event(#"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}"#), delta(#"{"type":"thinking_delta","thinking":"Amy "}"#),
+            delta(#"{"type":"thinking_delta","thinking":"is a friend"}"#), delta(#"{"type":"signature_delta","signature":"c2ln"}"#), event(#"{"type":"content_block_stop","index":0}"#),
+            event(#"{"type":"content_block_start","index":1,"content_block":{"type":"redacted_thinking","data":"ZGF0YQ"}}"#), event(#"{"type":"content_block_stop","index":1}"#),
+            event(#"{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"t","name":"look","input":{}}}"#), event(#"{"type":"content_block_stop","index":2}"#), stop("tool_use"), end,
+        ]
+        let result = await collect(brain(.init(chunks: chunks)), actingInput)
+        #expect(result.events.dropLast() == [
+            .thinking, .thought(.claude(#"{"signature":"c2ln","thinking":"Amy is a friend","type":"thinking"}"#)), .thinking, .thought(.claude(#"{"data":"ZGF0YQ","type":"redacted_thinking"}"#)), .text("look\n"),
+        ])
+    }
+
     @Test func aReplyThatDidNotEndNormallyThrows() async {
         #expect(await collect(brain(.init(chunks: [start, text("press"), stop("refusal"), end]))).error == .declined)
         #expect(await collect(brain(.init(chunks: [start, text("press"), stop("max_tokens"), end]))).error == .cutOff)

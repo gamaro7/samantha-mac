@@ -110,7 +110,7 @@ import Testing
     }
 
     private func assistant(_ turn: Tools.Turn) -> (spoken: String, uses: [Tools.Use])? {
-        if case .assistant(let spoken, let uses) = turn { (spoken, uses) } else { nil }
+        if case .assistant(let spoken, let uses, _) = turn { (spoken, uses) } else { nil }
     }
 
     @Test func thePictureOfThePageSheLeftGoesWithItsOwnTurnToEveryAI() throws {
@@ -129,6 +129,22 @@ import Testing
         #expect(try pictures(CompatibleBrain(.deepSeek, key: nil).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
         #expect(try pictures(ClaudeBrain(key: nil).body(input)) == ["CQ==", "AQ=="])
         #expect(Usage(brokenOff: input, after: 0).input > 2_400, "Both pictures count towards the daily limit")
+    }
+
+    @Test func whatSheThoughtGoesBackWithHerStepToTheAIThatThoughtIt() throws {
+        let block = #"{"signature":"c2ln","thinking":"hm","type":"thinking"}"#, item = #"{"encrypted_content":"ZW5j","id":"rs_1","summary":[],"type":"reasoning"}"#
+        func body(_ brain: (TurnInput) -> [String: Any], _ thoughts: Thought...) -> [[String: Any]] {
+            let input = TurnInput(instructions: "fixed", history: [.init(.user, "a"), .init(.assistant, "press #3", thoughts: thoughts)], text: "now", tools: .mac), body = brain(input)
+            return (body["messages"] ?? body["input"]) as? [[String: Any]] ?? []
+        }
+        let all: [Thought] = [.words("first", field: "reasoning_content"), .claude(block), .openAI(item)]
+        let deepSeek = body(CompatibleBrain(.deepSeek, key: nil).body, all[0], all[1], all[2])[2]
+        #expect(deepSeek["reasoning_content"] as? String == "first" && deepSeek["tool_calls"] != nil)
+        #expect(body(CompatibleBrain(.deepSeek, key: nil).body, .words("one", field: "reasoning"), .words("two", field: "reasoning"))[2]["reasoning"] as? String == "onetwo")
+        let claude = try #require(body(ClaudeBrain(key: nil).body, all[0], all[1], all[2])[1]["content"] as? [[String: Any]])
+        #expect(claude.map { $0["type"] as? String } == ["thinking", "tool_use"] && Tools.json(claude[0]) == block)
+        let openAI = body(OpenAIBrain(access: .key(nil)).body, all[0], all[1], all[2])
+        #expect(openAI.map { $0["type"] as? String } == [nil, nil, "reasoning", "function_call", "function_call_output", nil] && Tools.json(openAI[2]) == item)
     }
 
     @Test func pastRoundsBecomeToolCallsAndTheirResultsLeaveTheText() throws {

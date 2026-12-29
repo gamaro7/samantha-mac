@@ -133,7 +133,7 @@ public actor Recall {
             switch event {
             case .text(let piece): reply += piece
             case .usage(let spent): usage = spent
-            case .thinking, .refused: break
+            case .thinking, .thought, .refused: break
             }
         }
         return (reply.trimmingCharacters(in: .whitespacesAndNewlines), usage)

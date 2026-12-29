@@ -16,7 +16,7 @@ enum Tools {
 
     enum Turn {
         case user(String, answers: [Answer], screenshot: TurnInput.Screenshot?)
-        case assistant(spoken: String, uses: [Use])
+        case assistant(spoken: String, uses: [Use], thoughts: [Thought])
     }
 
     private enum Kind {
@@ -174,8 +174,10 @@ enum Tools {
         (try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
 
+    static func fields(_ json: String) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] }
+
     static func action(_ call: Call) -> Result<Action, CommandParser.Refusal> {
-        let given = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any]
+        let given = fields(call.arguments)
         let shown = given.map(json) ?? String(call.arguments.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(300))
         let line = shown.isEmpty ? call.name : "\(call.name) \(shown)"
         guard let tool = (all + [run]).first(where: { $0.name == call.name }) else {
@@ -304,7 +306,7 @@ enum Tools {
     private static func use(forRefused line: String) -> (name: String, input: [String: Any])? {
         let name = String(line.prefix { $0 != " " })
         guard (all + [run]).contains(where: { $0.name == name }) else { return nil }
-        return (name, (try? JSONSerialization.jsonObject(with: Data(line.dropFirst(name.count).utf8))) as? [String: Any] ?? [:])
+        return (name, fields(String(line.dropFirst(name.count))) ?? [:])
     }
 
     static func turns(_ input: TurnInput) -> [Turn] {
@@ -312,7 +314,7 @@ enum Tools {
     }
 
     private static func plain(_ messages: [TurnInput.Message]) -> [Turn] {
-        messages.map { $0.role == .user ? .user($0.text, answers: [], screenshot: $0.screenshot) : .assistant(spoken: $0.text, uses: []) }
+        messages.map { $0.role == .user ? .user($0.text, answers: [], screenshot: $0.screenshot) : .assistant(spoken: $0.text, uses: [], thoughts: []) }
     }
 
     static func turns(_ messages: [TurnInput.Message], offering tools: Toolset) -> [Turn] {
@@ -351,7 +353,7 @@ enum Tools {
                 waiting.append(Waiting(id: id, line: Snapshot.did(steps), result: "Your steps on the Mac: \(steps)"))
                 spoken = []
             }
-            if !spoken.isEmpty || !uses.isEmpty { turns.append(.assistant(spoken: spoken.joined(separator: " "), uses: uses)) }
+            if !spoken.isEmpty || !uses.isEmpty { turns.append(.assistant(spoken: spoken.joined(separator: " "), uses: uses, thoughts: message.thoughts)) }
         }
         return turns
     }

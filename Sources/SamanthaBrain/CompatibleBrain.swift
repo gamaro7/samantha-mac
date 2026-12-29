@@ -45,10 +45,14 @@ struct CompatibleBrain: Brain {
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream(isAside: input.isAside) { continuation in
-            var usage: Usage?, ending: String?, calls: [Int: Tools.Call] = [:], current: Int?, reply = Tools.Reply(usesTools: input.tools != nil)
+            var usage: Usage?, ending: String?, calls: [Int: Tools.Call] = [:], current: Int?, reply = Tools.Reply(usesTools: input.tools != nil), thought = (field: "", words: "")
             func endCall() {
                 if let current, let call = calls[current] { continuation.yield(reply.act(call)) }
                 current = nil
+            }
+            func endThought() {
+                if !thought.words.isEmpty { continuation.yield(.thought(.words(thought.words, field: thought.field))) }
+                thought = ("", "")
             }
             defer { continuation.yield(reply.pause()) }
             do {
@@ -59,12 +63,17 @@ struct CompatibleBrain: Brain {
                     guard let choice = (event["choices"] as? [[String: Any]])?.first else { return false }
                     let delta = choice["delta"] as? [String: Any] ?? [:]
                     func text(_ name: String) -> String? { (delta[name] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-                    if text("reasoning_content") ?? text("reasoning") != nil { continuation.yield(.thinking) }
+                    if let field = ["reasoning_content", "reasoning"].first(where: { text($0) != nil }) {
+                        thought = (field, thought.words + text(field)!)
+                        continuation.yield(.thinking)
+                    }
                     if let words = text("content") {
+                        endThought()
                         endCall()
                         continuation.yield(reply.speak(words))
                     }
                     for piece in delta["tool_calls"] as? [[String: Any]] ?? [] {
+                        endThought()
                         continuation.yield(reply.pause())
                         let index = piece["index"] as? Int ?? 0
                         if current != index { endCall() }
@@ -107,8 +116,9 @@ struct CompatibleBrain: Brain {
         var messages: [[String: Any]] = [["role": "system", "content": input.instructions]]
         for turn in Tools.turns(input) {
             switch turn {
-            case .assistant(let spoken, let uses):
+            case .assistant(let spoken, let uses, let thoughts):
                 var reply: [String: Any] = ["role": "assistant", "content": spoken.isEmpty ? NSNull() : spoken as Any]
+                for case .words(let words, let field) in thoughts { reply[field] = (reply[field] as? String ?? "") + words }
                 if !uses.isEmpty {
                     reply["tool_calls"] = uses.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": Tools.json($0.input)]] }
                 }

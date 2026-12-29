@@ -22,7 +22,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
 
 @Suite struct LocalTrialTests {
     @Test func aModelThatTypesTheWordFromTheScreenPasses() async {
-        #expect(await trial(typing("PELICAN", read: 7_000)) == nil)
+        #expect(await trial(typing("PELICAN", read: 20_000)) == nil)
     }
 
     @Test func aModelThatLooksUpTheBoxFirstGetsAnAnswerAndPasses() async throws {
@@ -33,7 +33,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
                 asked.append(String(decoding: SoftOpenAI.body(request), as: UTF8.self))
                 return asked.count
             }
-            return round == 1 ? calling("find", looking, read: 7_000) : typing("PELICAN", read: 7_100)
+            return round == 1 ? calling("find", looking, read: 20_000) : typing("PELICAN", read: 20_100)
         }
         _ = try await LocalTrial.run(CompatibleBrain(.local(model), events: EventStream(session: session), key: nil, temperature: 0), word: "PELICAN")
         #expect(asked.withLock { $0.count } == 2 && asked.withLock { $0[1] }.contains("#1 search field"))
@@ -43,7 +43,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         let looking = #"{\"words\":\"sticker\"}"#, asked = Mutex(0)
         let session = FakeServer.session { _ in
             asked.withLock { $0 += 1 }
-            return calling("find", looking, read: 7_000)
+            return calling("find", looking, read: 20_000)
         }
         let brain = CompatibleBrain(.local(model), events: EventStream(session: session), key: nil, temperature: 0)
         await #expect(throws: LocalTrial.Problem.misread(word: "PELICAN", answer: "")) { try await LocalTrial.run(brain, word: "PELICAN") }
@@ -54,7 +54,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         let asked = Mutex(0)
         func check(second: FakeServer.Reply) async throws {
             asked.withLock { $0 = 0 }
-            let session = FakeServer.session { _ in asked.withLock { asked in asked += 1; return asked == 1 } ? typing("PELICAN", read: 7_000) : second }
+            let session = FakeServer.session { _ in asked.withLock { asked in asked += 1; return asked == 1 } ? typing("PELICAN", read: 20_000) : second }
             try await LocalTrial.check(CompatibleBrain(.deepSeek, events: EventStream(session: session), key: "test"), typing: "PELICAN")
         }
         try await check(second: .init(chunks: [chunk(#""content":"Done.""#, #""stop""#)]))

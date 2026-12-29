@@ -18,11 +18,10 @@ public struct TurnInput: Sendable {
         public let role: Role
         public let text: String
         public var screenshot: Screenshot?
+        public let thoughts: [Thought]
 
-        public init(_ role: Role, _ text: String, screenshot: Screenshot? = nil) {
-            self.role = role
-            self.text = text
-            self.screenshot = screenshot
+        public init(_ role: Role, _ text: String, screenshot: Screenshot? = nil, thoughts: [Thought] = []) {
+            (self.role, self.text, self.screenshot, self.thoughts) = (role, text, screenshot, thoughts)
         }
     }
 
@@ -84,8 +83,15 @@ extension Usage {
     }
 }
 
+public enum Thought: Equatable, Sendable {
+    case words(String, field: String)
+    case claude(String)
+    case openAI(String)
+}
+
 public enum BrainEvent: Equatable, Sendable {
     case thinking
+    case thought(Thought)
     case text(String)
     case refused(CommandParser.Refusal)
     case usage(Usage)

@@ -97,7 +97,7 @@ enum CommandBench {
                     if word == nil { word = start.millisecondsToNow }
                     take(reader.add(text))
                 case .refused(let refusal): problems.append(refusal)
-                case .thinking: break
+                case .thinking, .thought: break
                 case .usage(let used): usage.add(used)
                 }
             }

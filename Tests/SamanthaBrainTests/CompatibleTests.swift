@@ -29,7 +29,14 @@ private let done = "data: [DONE]\n\n"
         let thought = chunk(#""content":null,"reasoning_content":"hm""#)
         let result = await collect(brain(.init(chunks: [thought, word("press"), word(" #1\\n"), chunk(#""content":"""#, #""stop""#, usage: spent), done])))
         #expect(result.error == nil)
-        #expect(result.events == [.thinking, .text("press"), .text(" #1\n"), .usage(Usage(input: 900, cachedInput: 832, output: 7))])
+        #expect(result.events == [.thinking, .thought(.words("hm", field: "reasoning_content")), .text("press"), .text(" #1\n"), .usage(Usage(input: 900, cachedInput: 832, output: 7))])
+    }
+
+    @Test(arguments: ["reasoning_content", "reasoning"]) func aThoughtIsWholeBeforeTheStepItLedTo(_ field: String) async {
+        let thoughts = ["Amy ", "is a friend"].map { chunk(#""\#(field)":"\#($0)""#) }
+        let call = chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"press","arguments":"{\"control\": 3}"}}]"#)
+        let result = await collect(brain(.init(chunks: thoughts + [call, chunk("", #""tool_calls""#), done])), actingInput)
+        #expect(result.events == [.thinking, .thinking, .thought(.words("Amy is a friend", field: field)), .text("press #3\n")])
     }
 
     @Test func otherServersSayItInAChunkOfItsOwn() async {

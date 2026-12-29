@@ -30,11 +30,11 @@ private func incomplete(_ reason: String) -> String {
 
 @Suite struct OpenAIBrainTests {
     @Test func wordsArriveInOrderAfterTheThinking() async {
-        let thought = #"{"type":"reasoning","id":"rs_1","summary":[]}"#, message = #"{"type":"message","id":"msg_1","role":"assistant","content":[]}"#
+        let thought = #"{"encrypted_content":"ZW5j","id":"rs_1","summary":[],"type":"reasoning"}"#, message = #"{"type":"message","id":"msg_1","role":"assistant","content":[]}"#
         let result = await collect(brain(
             created, item("added", thought), item("done", thought), item("added", message), word("press"), word(" #1\\n"), item("done", message), completed))
         #expect(result.error == nil)
-        #expect(result.events == [.thinking, .text("press"), .text(" #1\n"), usage])
+        #expect(result.events == [.thinking, .thought(.openAI(thought)), .text("press"), .text(" #1\n"), usage])
     }
 
     @Test func toolCallsArriveAsActionsAndWordsAsSpeech() async {

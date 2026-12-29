@@ -60,9 +60,9 @@ struct ClaudeBrain: Brain {
     static func messages(_ input: TurnInput, prefix: String = "", checksSize: Bool = true) -> [[String: Any]] {
         Tools.turns(input).map { turn in
             switch turn {
-            case .assistant(let spoken, let uses):
-                let said: [[String: Any]] = spoken.isEmpty ? [] : [["type": "text", "text": spoken]]
-                return ["role": "assistant", "content": said + uses.map { ["type": "tool_use", "id": $0.id, "name": prefix + $0.name, "input": $0.input] }]
+            case .assistant(let spoken, let uses, let thoughts):
+                let thought = thoughts.compactMap { if case .claude(let block) = $0 { Tools.fields(block) } else { nil } }, said: [[String: Any]] = spoken.isEmpty ? [] : [["type": "text", "text": spoken]]
+                return ["role": "assistant", "content": thought + said + uses.map { ["type": "tool_use", "id": $0.id, "name": prefix + $0.name, "input": $0.input] }]
             case .user(let text, let answers, let screenshot):
                 var content: [[String: Any]] = answers.map { ["type": "tool_result", "tool_use_id": $0.id, "content": $0.result] }
                 content.append(["type": "text", "text": text])
@@ -139,7 +139,7 @@ extension ClaudeBrain {
 
     struct Reply {
         private let prefix: String
-        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:], held = "", isWhole = false
+        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:], thoughts: [Int: [String: Any]] = [:], held = "", isWhole = false
 
         init(usesTools: Bool, prefix: String = "") { (reply, self.prefix) = (Tools.Reply(usesTools: usesTools), prefix) }
 
@@ -176,7 +176,9 @@ extension ClaudeBrain {
             case "content_block_start":
                 let block = event["content_block"] as? [String: Any] ?? [:]
                 switch block["type"] as? String {
-                case "thinking": continuation.yield(.thinking)
+                case "thinking", "redacted_thinking":
+                    thoughts[index] = block
+                    continuation.yield(.thinking)
                 case "tool_use":
                     let name = block["name"] as? String ?? ""
                     calls[index] = Tools.Call(name: name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : name)
@@ -190,9 +192,14 @@ extension ClaudeBrain {
                     continuation.yield(speak(text))
                 case "input_json_delta":
                     calls[index]?.arguments += delta["partial_json"] as? String ?? ""
+                case "thinking_delta":
+                    let words = thoughts[index]?["thinking"] as? String ?? ""
+                    thoughts[index]?["thinking"] = words + (delta["thinking"] as? String ?? "")
+                case "signature_delta": thoughts[index]?["signature"] = delta["signature"]
                 default: break
                 }
             case "content_block_stop":
+                if let thought = thoughts.removeValue(forKey: index) { continuation.yield(.thought(.claude(Tools.json(thought)))) }
                 continuation.yield(calls.removeValue(forKey: index).map { reply.act($0) } ?? finish())
             case "message_delta":
                 usage.output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int ?? usage.output
