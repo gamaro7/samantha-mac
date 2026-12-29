@@ -626,7 +626,7 @@ The first choice listed is the one she starts with.
 | **Privacy** | **Keep history** | A month, a week, a year or Off |
 | | **Remember past conversations** | On or off. Keeps a short note of each conversation |
 | | **Delete my data** | Removes everything she keeps, then quits |
-| **Help** | | How to talk to her, and **Open the guide** |
+| **Help** | | What she can do and how to ask, with links to this README and the website |
 
 </details>
 

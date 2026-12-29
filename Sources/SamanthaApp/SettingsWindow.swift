@@ -74,7 +74,7 @@ struct SettingsView: View {
                 case .learned: LearnedPane(model: model, preferences: model.preferences)
                 case .permissions: PermissionList(model: model, bringForward: place.bringForward, isInSettings: true)
                 case .privacy: PrivacyPane(model: model, preferences: model.preferences)
-                case .help: HowItWorks(model: model, isInSettings: true)
+                case .help: HowItWorks(model: model) { place.pane = $0 }
                 }
             }
             .navigationTitle(place.pane.rawValue)

@@ -19,6 +19,7 @@ final class RemoteService {
     }
 
     static let page = (Bundle.main.object(forInfoDictionaryKey: "SamanthaPage") as? String).flatMap { URL(string: $0) }
+    static let website = page?.deletingLastPathComponent()
 
     private(set) var pairing = Pairing.idle
     private(set) var devices: [PairedDevice] = []
