@@ -13,7 +13,7 @@ private final class SoftClaude: Sendable {
         cd "$(dirname "$0")"
         if [ "$1" = --version ]; then cat version; exit; fi
         if [ "$1" = auth ]; then cat status; exit; fi
-        env > environment
+        env > environment.$$ && mv environment.$$ environment
         echo "$*" >> arguments
         while IFS= read -r line; do
           printf '%s\n' "$line" >> heard
