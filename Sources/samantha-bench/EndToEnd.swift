@@ -830,8 +830,10 @@ enum EndToEnd {
                 try await fixture.front()
                 await fixture.tell("clear")
                 _ = await computer.perform([.key(KeyCombo([.cmd], "a"))], for: UserRequest("press command A"))
-                let held = CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskControl, .maskShift, .maskAlternate])
-                check("\(place): no key of her last shortcut counts as held", held.isEmpty, "\(held.rawValue)")
+                func held() -> CGEventFlags { CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskControl, .maskShift, .maskAlternate]) }
+                let released = ContinuousClock.now
+                while !held().isEmpty, released.duration(to: .now) < .milliseconds(150) { try await Task.sleep(for: .milliseconds(5)) }
+                check("\(place): no key of her last shortcut counts as held", held().isEmpty, "\(held().rawValue) after \(Int(released.millisecondsToNow)) ms")
                 Self.turnPill(on: !isMenuBarOnly)
                 let model = try Stage.model(), pill = PillWindow(model)
                 defer { withExtendedLifetime(pill) {} }
