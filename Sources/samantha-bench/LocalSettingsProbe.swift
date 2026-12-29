@@ -36,8 +36,9 @@ enum LocalSettingsProbe {
         let now = saved()
         report("Connect in Settings, AI saves \(model)", outcome == "connected" && now?.provider == .local && now?.local?.name == model,
                "\(Int(start.millisecondsToNow)) ms, \(outcome), in use: \(now.map { $0.local?.name ?? $0.provider.rawValue } ?? "none")")
-        let line = try? await waitFor("the line under On this Mac", seconds: 5) { texts(in: window).first { $0.hasPrefix(model) } }
-        report("The row says what a smaller model does best", line == (note == nil ? model : "\(model), \(LocalModel.strengths)"), line ?? "none")
+        let found = "Found on your server"
+        let line = try? await waitFor("the line under Model", seconds: 5) { texts(in: window).first { $0.hasPrefix(found) } }
+        report("The Model row says what a smaller model does best", line == (note == nil ? found : "\(found), \(LocalModel.strengths)"), line ?? "none")
         guard let before, before.provider != .local else { return }
         let use = try await waitFor("Use for \(before.provider.name)", seconds: 5) { button("Use", in: window, beside: before.provider.name) }
         _ = use.perform(kAXPressAction)
