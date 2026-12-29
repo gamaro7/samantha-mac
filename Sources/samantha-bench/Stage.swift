@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import SamanthaApp
 import SamanthaBrain
 import SamanthaCore
@@ -43,6 +43,11 @@ struct Stage {
             throw BenchError("The profiles are missing")
         }
         return store
+    }
+
+    static func samantha() throws -> Profile {
+        guard let samantha = try store().profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
+        return samantha
     }
 
     @MainActor static func model() throws -> AppModel { AppModel(try store(), in: .temporaryDirectory.appending(path: "samantha bench \(UUID().uuidString)")) }
@@ -161,4 +166,10 @@ actor SilentOutput: SpeechOutput {
             clock = nil
         }
     }
+}
+
+enum Calculator {
+    static let bundle = "com.apple.calculator"
+    static var running: NSRunningApplication? { NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first }
+    static var isOpen: Bool { running != nil }
 }

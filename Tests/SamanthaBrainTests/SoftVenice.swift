@@ -36,15 +36,9 @@ final class SoftVenice: Sendable {
     }
 
     private static func answer(to sent: [String: Any]) -> FakeServer.Reply {
-        func calling(_ tool: String, _ arguments: String) -> FakeServer.Reply {
-            .init(chunks: [
-                chunk(#""reasoning_content":"hm""#), chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"\#(tool)","arguments":"\#(arguments)"}}]"#),
-                chunk("", #""tool_calls""#, usage: #"{"prompt_tokens":7000,"completion_tokens":9,"prompt_tokens_details":{"cached_tokens":0}}"#), "data: [DONE]\n\n",
-            ])
-        }
-        let answers = (sent["messages"] as? [[String: Any]] ?? []).filter { $0["role"] as? String == "tool" }.count
-        if sent["tools"] != nil, sent["tool_choice"] == nil, answers == 0 { return calling("find", #"{\"words\":\"search\"}"#) }
-        if sent["tools"] != nil, sent["tool_choice"] == nil, answers == 1 { return calling("type", #"{\"control\":1,\"text\":\"\#(word)\"}"#) }
+        let thought = chunk(#""reasoning_content":"hm""#), answers = (sent["messages"] as? [[String: Any]] ?? []).filter { $0["role"] as? String == "tool" }.count
+        if sent["tools"] != nil, sent["tool_choice"] == nil, answers == 0 { return calling("find", #"{\"words\":\"search\"}"#, after: thought) }
+        if sent["tools"] != nil, sent["tool_choice"] == nil, answers == 1 { return calling("type", #"{\"control\":1,\"text\":\"\#(word)\"}"#, after: thought) }
         return .init(chunks: [chunk(#""content":"Done.""#), chunk("", #""stop""#), "data: [DONE]\n\n"])
     }
 

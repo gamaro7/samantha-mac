@@ -165,7 +165,7 @@ enum TabBench {
         report("\(browser.name), a page that is a picture, scrolled by 80 points and back", told == [0, 2, 0, 2, 0, 1, 2, 3], "counted in vain: \(told)")
     }
 
-    private static let small = ["Calculator": "com.apple.calculator", "Chess": "com.apple.Chess", "Digital Color Meter": "com.apple.DigitalColorMeter"]
+    private static let small = ["Calculator": Calculator.bundle, "Chess": "com.apple.Chess", "Digital Color Meter": "com.apple.DigitalColorMeter"]
 
     private static func withSmallApps(_ work: () async throws -> Void) async throws {
         func running() -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { small.values.contains($0.bundleIdentifier ?? "") } }

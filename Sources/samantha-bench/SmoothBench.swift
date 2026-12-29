@@ -45,8 +45,8 @@ enum SmoothBench {
     }
 
     private static func aroundAWindow(_ runs: Int) async throws {
-        guard let samantha = try Stage.store().profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
-        let app = try await FaceBench.launch("com.apple.calculator"), pill = Pill(.speaking, "Here is Calculator")
+        let samantha = try Stage.samantha()
+        let app = try await FaceBench.launch(Calculator.bundle), pill = Pill(.speaking, "Here is Calculator")
         defer { app.terminate() }
         let window = try await FaceBench.shown(app), face = FaceToFace(samantha.accentColor) { FaceView($0, pill: { pill }) }
         let heart = Heartbeat()

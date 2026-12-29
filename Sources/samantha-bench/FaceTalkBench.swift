@@ -10,7 +10,6 @@ import Synchronization
 enum FaceTalkBench {
     private typealias Step = (said: String?, what: String, seconds: Double, isSo: () async -> Bool)
 
-    private static let calculator = "com.apple.calculator"
     static let voices = ["Daniel", "Karen", "Samantha"]
 
     static func run(_ options: Options) async throws {
@@ -25,7 +24,7 @@ enum FaceTalkBench {
         }
         own.use(#"{"isRemoteOn":false,"hasChimes":false,"wakesByName":true,"faceAfter":300}"#)
         try own.use(Connections.hers(options))
-        let app = try await FaceBench.launch(calculator), about = options.string("talk", "")
+        let app = try await FaceBench.launch(Calculator.bundle), about = options.string("talk", "")
         defer { app.terminate() }
         let window = try await FaceBench.shown(app)
         let samantha = try await own.launch(Bundle.main.bundleURL, ["face", "--talking", about, "--step", options.string("step", ""), "--runs", "\(runs)", "--log", log.path])
@@ -63,7 +62,7 @@ enum FaceTalkBench {
             let all: [Step] = film.map { film in watching(film, with: model, face) } ?? [
                 ("Hey Samantha, show yourself.", "she comes up", 10, { face.showing == .her }),
                 ("Open Calculator.", "its window is in the middle", 15, { await showsCalculator(face) }),
-                ("Stop showing it.", "only she is left, and Calculator stays open", 10, { face.showing == .her && isOpen }),
+                ("Stop showing it.", "only she is left, and Calculator stays open", 10, { face.showing == .her && Calculator.isOpen }),
                 ("Show my screen.", "the screen is back, and she still listens", 10, { face.showing == .nothing && model.status.state == .listening }),
                 ("Can you show yourself?", "she is back", 10, { face.showing == .her }),
                 ("Can I have my own screen back now?", "her AI gives the screen back", 20, { face.showing == .nothing }),
@@ -156,10 +155,8 @@ enum FaceTalkBench {
         UserDefaults.standard.data(forKey: "preferences").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["faceAfter"] as? Double
     }
 
-    private static var isOpen: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: calculator).isEmpty }
-
     private static func showsCalculator(_ face: FaceKeeper) async -> Bool {
-        guard face.showing == .window, let app = NSRunningApplication.runningApplications(withBundleIdentifier: calculator).first, let frame = await ShownWindow.now(of: app, neverSeen: [])?.home else { return false }
+        guard face.showing == .window, let app = Calculator.running, let frame = await ShownWindow.now(of: app, neverSeen: [])?.home else { return false }
         return abs(frame.midX - NSScreen.screens[0].frame.width / 2) <= 1
     }
 }

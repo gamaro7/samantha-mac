@@ -246,7 +246,7 @@ private struct PageWriter {
     }
 
     private mutating func visit(_ index: Int, _ depth: Int) -> [Step] {
-        let node = tree.nodes[index], role = tree.role(index)
+        let node = tree.nodes[index]
         func inside() -> [Step] { node.children.map { .visit($0, depth: depth) } }
         switch node.role {
         case "AXHeading":

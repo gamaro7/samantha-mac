@@ -599,7 +599,7 @@ extension SimulatedMac.World {
         case KeyCombo([.cmd], "t") where front == "Safari": isNewTabStuck ? aimAtAddress() : openTab()
         case KeyCombo([.cmd], "w") where front == "Safari": closeTab()
         case KeyCombo([.cmd], "l") where front == "Safari": aimAtAddress()
-        case KeyCombo([.cmd], "["), KeyCombo([.cmd], "left") where front == "Safari": goBack()
+        case KeyCombo([.cmd], "[") where front == "Safari", KeyCombo([.cmd], "left") where front == "Safari": goBack()
         case KeyCombo([.cmd], "c"): copy(all: all)
         case KeyCombo([.cmd], "v"): paste(replacing: all)
         case KeyCombo([.cmd], "n"): newThing()

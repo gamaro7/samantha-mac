@@ -12,13 +12,6 @@ private func server(_ reply: FakeServer.Reply) -> EventStream { EventStream(sess
 
 private func typing(_ text: String, read: Int) -> FakeServer.Reply { calling("type", #"{\"control\":1,\"text\":\"\#(text)\"}"#, read: read) }
 
-private func calling(_ tool: String, _ arguments: String, read: Int) -> FakeServer.Reply {
-    .init(chunks: [
-        chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"\#(tool)","arguments":"\#(arguments)"}}]"#),
-        chunk("", #""tool_calls""#, usage: #"{"prompt_tokens":\#(read),"completion_tokens":9}"#), "data: [DONE]\n\n",
-    ])
-}
-
 private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
     let brain = CompatibleBrain(.local(model), events: server(reply), key: nil, temperature: 0)
     do {

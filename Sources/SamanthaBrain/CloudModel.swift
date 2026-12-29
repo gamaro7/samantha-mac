@@ -29,6 +29,8 @@ public struct CloudModel: Codable, Hashable, Sendable {
         kind.contains(" ") && other.kind.hasPrefix(kind + " ") && other.version.lexicographicallyPrecedes(version)
     }
 
+    static func fields(in listed: Data) -> [[String: Any]] { (try? JSONSerialization.jsonObject(with: listed) as? [String: Any])?["data"] as? [[String: Any]] ?? [] }
+
     func isBefore(_ other: CloudModel) -> Bool { name.compare(other.name, options: .numeric) == .orderedAscending }
 
     static func newestOfEachKind(_ all: [CloudModel], isOlder: (CloudModel, CloudModel) -> Bool = { $0.isBefore($1) }) -> [CloudModel] {

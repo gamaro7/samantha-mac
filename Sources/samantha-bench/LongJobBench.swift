@@ -66,7 +66,7 @@ enum LongJobBench {
         let isStandIn = options.string("connection", "") == "fake"
         let connected = isStandIn ? nil : Optional(try await Connections.brain(options))
         let profiles = try Stage.store().profiles
-        guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
+        let samantha = try Stage.samantha()
         let wanted = options.string("cases", "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         guard wanted.allSatisfy({ id in LongJob.all.contains { $0.id == id } }) else {
             throw BenchError("Use --cases with letters from \(LongJob.all.map(\.id).joined(separator: ","))")

@@ -5,8 +5,6 @@ import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
 
-private func events(_ reply: String, status: Int = 200) -> EventStream { EventStream(session: FakeServer.session(.init(status: status, chunks: [reply]))) }
-
 private func listed(
     _ name: String, id: String? = nil, _ created: Int = 1, isPrivate: Bool = true, sees: Bool = true, acts: Bool = true, context: Int = 256_000,
     efforts: [String] = ["none", "low", "high"], extra: [String: Any] = [:], can: [String: Any] = [:]

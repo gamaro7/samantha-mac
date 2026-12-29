@@ -13,7 +13,7 @@ enum FaceBench {
         try EndToEnd.needScreenRecording()
         guard !ScreenLock.isLocked else { throw BenchError("Unlock this Mac first") }
         let runs = options.int("runs", 3), full = options.string("film", ""), isJob = !options.string("job", "").isEmpty
-        guard let samantha = try Stage.store().profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
+        let samantha = try Stage.samantha()
         let folder = URL.temporaryDirectory.appending(path: "samantha-face-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -108,7 +108,7 @@ enum FaceBench {
             screen.look(at: whole)
             await watched.face.comeUp(with: film)
             try await Task.sleep(for: .seconds(1))
-            let kept = screen.watched.bare, other = try await launch("com.apple.calculator")
+            let kept = screen.watched.bare, other = try await launch(Calculator.bundle)
             try await Task.sleep(for: .seconds(2.5))
             let bare = screen.watched.bare
             await watched.face.leave()
@@ -178,7 +178,7 @@ enum FaceBench {
         do {
             let watched = try await Watched(accent), face = watched.face
             var guests = [("a page", try await shown(page))]
-            for (name, bundle) in [("Calculator", "com.apple.calculator"), ("System Settings", "com.apple.systempreferences")] {
+            for (name, bundle) in [("Calculator", Calculator.bundle), ("System Settings", "com.apple.systempreferences")] {
                 let app = try await open(bundle)
                 opened.append(app)
                 guests.append((name, try await shown(app)))
@@ -289,7 +289,7 @@ enum FaceBench {
                 check("a window that was asked for comes up and stays", isShown && shows(windows[0]), "\(face.showing) of \(face.window?.app.localizedName ?? "nothing")")
                 let opening = UserRequest("Open Calculator")
                 await kept.beforeActing(for: opening)
-                calculator = try await launch("com.apple.calculator")
+                calculator = try await launch(Calculator.bundle)
                 let launched = ContinuousClock.now
                 kept.acted(for: opening)
                 let isOpen = await until(seconds: 10) { face.showing == .window && face.window?.app == calculator }

@@ -6,8 +6,6 @@ import Testing
 
 private let quick = TurnInput(instructions: "fixed", text: "now"), hard = TurnInput(instructions: "fixed", text: "now", needsThinking: true)
 
-private func events(_ reply: String, status: Int = 200) -> EventStream { EventStream(session: FakeServer.session(.init(status: status, chunks: [reply]))) }
-
 private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { CloudModel(id: id, name: ClaudeBrain.name(of: id), levels: ClaudeBrain.levels, alwaysThinks: alwaysThinks) }
 
 @Suite struct CloudModelTests {
@@ -36,7 +34,7 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
         func sent(_ model: CloudModel?, _ input: TurnInput, level: String? = nil) -> [String] {
             let body = ClaudeBrain(level: level, model: model, key: nil).body(input)
             let thinking = (body["thinking"] as? [String: Any])?["type"] as? String, effort = (body["output_config"] as? [String: Any])?["effort"] as? String
-            return [body["model"], thinking, effort, body["fallbacks"] ?? "none"].map { $0 as? String ?? "?" }
+            return [body["model"] as? String, thinking, effort, body["fallbacks"] as? String ?? "none"].map { $0 ?? "?" }
         }
         let opus = model("claude-opus-5-6"), haiku = model(ClaudeBrain.haiku, alwaysThinks: false), sonnet = model(ClaudeBrain.sonnet, alwaysThinks: false)
         #expect(sent(nil, quick) == [ClaudeBrain.haiku, "disabled", "low", "none"] && sent(nil, hard) == [ClaudeBrain.sonnet, "adaptive", "low", "default"])

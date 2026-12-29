@@ -29,8 +29,7 @@ struct ClaudeBrain: Brain {
     }
 
     static func models(in listed: Data) -> [CloudModel] {
-        let all = (try? JSONSerialization.jsonObject(with: listed) as? [String: Any])?["data"] as? [[String: Any]] ?? []
-        return CloudModel.newestOfEachKind(all.compactMap { model in
+        return CloudModel.newestOfEachKind(CloudModel.fields(in: listed).compactMap { model in
             func can(_ path: String...) -> Bool {
                 let found = path.dropLast().reduce(model["capabilities"] as? [String: Any]) { $0?[$1] as? [String: Any] }?[path.last ?? ""] as? [String: Any]
                 return found?["supported"] as? Bool == true

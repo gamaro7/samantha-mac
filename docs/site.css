@@ -265,7 +265,6 @@ figure{margin:0}
 .handset[data-v=ring] .moved{box-shadow:0 0 0 1cqw var(--acc)}
 .handset .tools{display:flex;gap:5px}.handset .tools span{flex:1;text-align:center;font-size:11px;font-weight:600;padding:5px 0;border-radius:9px;background:var(--glass);border:1px solid var(--glassline);opacity:.45}.handset .tools .on{opacity:1}.handset .tools .on:nth-child(-n+2){background:var(--acc);color:#fff;border-color:transparent}
 .handset[data-v=ask] :is(.shot,.chat .her),.handset:is([data-v=open],[data-v=ring]) .chat .her{display:none}
-.needs{margin:clamp(28px,3vw,40px) auto 0;font-size:15px;color:var(--soft);text-align:center;max-width:none}
 @media(max-width:560px){.away{padding:0 0 420px}.covered{padding:26px 0 0;align-content:start}.covered canvas{height:56px}.handset{left:50%;margin-left:-136px;height:500px}}
 .copy h2,.duo h2{font-size:clamp(30px,3.6vw,44px);line-height:1.08;letter-spacing:-.028em;margin:0 0 20px;max-width:18ch}
 .copy p,.duo p{font-size:17.5px;max-width:58ch}

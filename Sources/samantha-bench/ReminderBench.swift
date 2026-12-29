@@ -6,7 +6,7 @@ import UserNotifications
 
 @MainActor
 enum ReminderBench {
-    private static let bread = "Take the bread out", calculator = "com.apple.calculator"
+    private static let bread = "Take the bread out"
     private static let center = UNUserNotificationCenter.current()
 
     static func run(_ options: Options) async throws {
@@ -90,16 +90,16 @@ enum ReminderBench {
     }
 
     private static func aRoutine(_ play: Play) async throws {
-        let wasOpen = isOpen, due = Date.now.addingTimeInterval(10)
+        let wasOpen = Calculator.isOpen, due = Date.now.addingTimeInterval(10)
         try await play.schedule.add(.act, "Open Calculator.", Timing(from: due, .daily))
         _ = await until(seconds: 15) { due.timeIntervalSinceNow < -1 }
         let wasUsed = FaceKeeper.idle < 60
         if wasUsed { report("it waits while the Mac is in use", play.model.status.routine != nil && !play.model.status.isWorking, "last touched \(Int(FaceKeeper.idle)) s ago") }
         let ran = await until(seconds: 240, every: .milliseconds(200)) { await play.schedule.entries.first?.runs.first != nil }, run = await play.schedule.entries.first?.runs.first
-        report("it runs once nobody uses the Mac", ran && run?.went == true && isOpen, run.map { "“\($0.words)” \($0.note)" } ?? "it never ran, last touched \(Int(FaceKeeper.idle)) s ago")
+        report("it runs once nobody uses the Mac", ran && run?.went == true && Calculator.isOpen, run.map { "“\($0.words)” \($0.note)" } ?? "it never ran, last touched \(Int(FaceKeeper.idle)) s ago")
         _ = await until(seconds: 20) { play.model.status.state == .asleep }
         report("she sleeps again afterwards", play.model.status.state == .asleep, "\(play.model.status.state)")
-        if !wasOpen { NSRunningApplication.runningApplications(withBundleIdentifier: calculator).first?.terminate() }
+        if !wasOpen { Calculator.running?.terminate() }
         for entry in await play.schedule.entries { try await play.schedule.delete(entry.id) }
     }
 
@@ -126,8 +126,6 @@ enum ReminderBench {
         report("nothing is left to ring", await center.pendingNotificationRequests().isEmpty, "\(await center.pendingNotificationRequests().count) planned")
         for entry in await play.schedule.entries { try await play.schedule.delete(entry.id) }
     }
-
-    private static var isOpen: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: calculator).isEmpty }
 
     private static func notice() async -> Date? { await center.deliveredNotifications().first { $0.request.content.body == bread }?.date }
 

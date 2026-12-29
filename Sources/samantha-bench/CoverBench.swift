@@ -50,7 +50,7 @@ enum CoverBench {
         try EndToEnd.needScreenRecording()
         guard !ScreenLock.isLocked else { throw BenchError("Unlock this Mac first") }
         let runs = options.int("runs", 3), count = options.int("pictures", 50), shots = options.string("shots", "")
-        guard let accent = try Stage.store().profiles.first(where: { $0.id == "samantha" })?.accentColor else { throw BenchError("The Samantha profile is missing") }
+        let accent = try Stage.samantha().accentColor
         if !options.string("full", "").isEmpty { return try await overFullScreen(runs, accent) }
         if options.string("worn", "") == "true" { return try await worn(accent) }
         let isOffOnly = options.string("off", "") == "yes"

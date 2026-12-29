@@ -242,8 +242,7 @@ struct Stage {
 @Suite struct SessionTests {
     @Test func waitsWhenTheUserGoesOnWhileSheThinks() async {
         let stage = Stage([#"say "Of what?""#, #"say "Canberra.""#], delay: .milliseconds(20))
-        await stage.session.listen()
-        await stage.hear("What's the capital.")
+        await stage.wakeAndHear("What's the capital.")
         await stage.session.heard(.started)
         #expect(await stage.mouth.isHeld)
         await stage.until("her answer is ready") { await stage.mouth.said.count == 1 }
@@ -260,8 +259,7 @@ struct Stage {
 
     @Test func aNoiseWhileSheThinksOnlyDelaysHer() async {
         let stage = Stage([#"say "Canberra.""#])
-        await stage.session.listen()
-        await stage.hear("What's the capital of Australia?")
+        await stage.wakeAndHear("What's the capital of Australia?")
         await stage.session.heard(.started)
         await stage.until("her answer is ready") { await stage.mouth.said.count == 1 }
         await stage.session.voice(.began("Canberra."))
@@ -273,8 +271,7 @@ struct Stage {
 
     @Test func whenHerVoiceFailsSheShowsItsErrorOnce() async {
         let stage = Stage([#"say "One. Two.""#])
-        await stage.session.listen()
-        await stage.hear("Count to two.")
+        await stage.wakeAndHear("Count to two.")
         await stage.until("both sentences") { await stage.mouth.said.count == 2 }
         await stage.session.voice(.failed("No model here"))
         await stage.session.voice(.failed("No model here"))
@@ -300,8 +297,7 @@ struct Stage {
 
     @Test func aSentenceOnItsWayKeepsTheReplyGoing() async {
         let stage = Stage([#"say "One. Two.""#])
-        await stage.session.listen()
-        await stage.hear("Count to two.")
+        await stage.wakeAndHear("Count to two.")
         await stage.until("both sentences") { await stage.mouth.said.count == 2 }
         await stage.session.voice(.began("One."))
         await stage.session.voice(.finished(count: 1))
@@ -313,8 +309,7 @@ struct Stage {
 
     @Test func speakingJustAsSheEndsDoesNotPauseTheNextAnswer() async {
         let stage = Stage([#"say "One.""#])
-        await stage.session.listen()
-        await stage.hear("Count to one.")
+        await stage.wakeAndHear("Count to one.")
         await stage.until("the sentence") { await stage.mouth.said.count == 1 }
         await stage.session.voice(.began("One."))
         await stage.session.heard(.started)
@@ -347,8 +342,7 @@ struct Stage {
 
     @Test func typedControlsWorkWhileSheSpeaks() async {
         let stage = Stage([#"say "One. Two.""#])
-        await stage.session.listen()
-        await stage.hear("Count to two.")
+        await stage.wakeAndHear("Count to two.")
         await stage.until("both sentences") { await stage.mouth.said.count == 2 }
         await stage.session.voice(.began("One."))
         await stage.session.typed("skip")
@@ -358,8 +352,7 @@ struct Stage {
 
     @Test func aShortAnswerToHerQuestionIsNoEcho() async {
         let stage = Stage([#"say "The red one or the blue one?""#, #"say "Good choice.""#])
-        await stage.session.listen()
-        await stage.hear("Which one should I take?")
+        await stage.wakeAndHear("Which one should I take?")
         await stage.until("her question") { await stage.mouth.said.count == 1 }
         await stage.session.voice(.began("The red one or the blue one?"))
         await stage.hear("The blue one.")
@@ -853,8 +846,7 @@ struct Stage {
     @Test(arguments: ["Okay, bye Mum.", "Goodnight.", "That's all, thanks.", "Never mind.", "Stop."])
     func aGoodbyeOrStopSaidToSomeoneElseGoesToTheAI(_ said: String) async {
         let stage = Stage(["ignore"], waits: longAfter)
-        await stage.session.listen()
-        await stage.hear(said)
+        await stage.wakeAndHear(said)
         await stage.until("the AI hears it") { await stage.log.moments == ["overheard \(said)"] }
         await stage.state(.listening)
         #expect(await stage.log.chimes.isEmpty)
@@ -863,16 +855,14 @@ struct Stage {
     @Test(arguments: ["Samantha, bye.", "Goodbye Samantha.", "Thanks Samantha, bye.", "Hey Samantha, go to sleep."])
     func aGoodbyeWithHerNameAlwaysWorks(_ said: String) async {
         let stage = Stage(waits: longAfter)
-        await stage.session.listen()
-        await stage.hear(said)
+        await stage.wakeAndHear(said)
         await stage.until("she sleeps") { await stage.log.chimes == [.asleep] }
         #expect(await stage.script.asked.isEmpty)
     }
 
     @Test func aGoodbyeRightAfterHerAnswerWorksButNotAfterSpeechMeantForSomeoneElse() async {
         let stage = Stage([#"say "Canberra.""#, "ignore", "ignore", #"say "Rome.""#])
-        await stage.session.listen()
-        await stage.hear("What's the capital of Australia?")
+        await stage.wakeAndHear("What's the capital of Australia?")
         await stage.speakAll(1)
         await stage.state(.listening)
         await stage.hear("Hi Mum, how was the trip?")
@@ -892,8 +882,7 @@ struct Stage {
     @Test(arguments: [true, false]) func stopAlwaysStopsHerWork(isSpoken: Bool) async {
         let stage = Stage(["press #1\npress #2"], waits: longAfter)
         await stage.hands.take(unhurried)
-        await stage.session.listen()
-        await stage.hear("Make a note")
+        await stage.wakeAndHear("Make a note")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         if isSpoken { await stage.hear("Stop.") } else { await stage.session.stop() }
         await stage.until("she stopped") { await stage.log.chimes == [.stopped] }
@@ -1690,8 +1679,7 @@ struct Stage {
             await hands.add("did it")
             return .done
         })
-        await stage.session.listen()
-        await stage.hear("Click send.")
+        await stage.wakeAndHear("Click send.")
         await stage.until("a question") { await stage.log.questions == ["Really?"] }
         await stage.until("a chime") { await stage.log.chimes.contains(.question) }
         #expect(await stage.log.status?.isAskingAloud == false, "A question about the user's own instant command only shows")
@@ -1724,8 +1712,7 @@ struct Stage {
 
     @Test func aQuickCommandNeverShowsThatSheWorks() async {
         let stage = Stage()
-        await stage.session.listen()
-        await stage.hear("Scroll down.")
+        await stage.wakeAndHear("Scroll down.")
         #expect(await stage.log.status?.state == .listening)
         #expect(await stage.log.commands.count == 1)
         await stage.session.userTookOver()
@@ -1862,8 +1849,7 @@ struct Stage {
             await hands.add("sent")
             return .done
         })
-        await stage.session.listen()
-        await stage.hear("Click send.")
+        await stage.wakeAndHear("Click send.")
         await stage.until("a question") { await stage.log.questions == ["Press “Send” in Mail?"] }
         await stage.hear("No, it isn't out yet. Click send.")
         await stage.state(.listening)
@@ -1904,8 +1890,7 @@ struct Stage {
             do { try await Task.sleep(for: unhurried) } catch { await hands.add("stopped") }
             return .problem("too late")
         })
-        await stage.session.listen()
-        await stage.hear("Click send.")
+        await stage.wakeAndHear("Click send.")
         let answering = Task { await stage.answer(true) }
         await stage.until("it goes on") { await hands.done == ["started"] }
         await stage.session.stop()
@@ -2098,8 +2083,7 @@ struct Stage {
     @Test func aQuestionAboutAnInstantCommandOnlyShows() async {
         let stage = Stage()
         await stage.hands.will(Self.choice)
-        await stage.session.listen()
-        await stage.hear("Scroll down.")
+        await stage.wakeAndHear("Scroll down.")
         await stage.until("the question") { await stage.log.status?.question != nil }
         #expect(await stage.log.status?.answerBy != nil, "The countdown starts at once")
         #expect(await stage.mouth.said.isEmpty)
@@ -3294,8 +3278,7 @@ struct Stage {
 
     @Test func speechMeantForSomeoneElseGetsNoWordNoStepAndNoChime() async {
         let stage = Stage(["ignore", #"say "Canberra.""#, "ignore"])
-        await stage.session.listen()
-        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.wakeAndHear("Leo, shoes on, we're leaving.")
         await stage.until("she is quiet again") { await stage.log.states.suffix(2) == [.thinking, .listening] }
         #expect(await stage.mouth.said.isEmpty)
         #expect(await stage.hands.lines.isEmpty)
@@ -3334,8 +3317,7 @@ struct Stage {
 
     @Test func speechMeantForSomeoneElseIsKeptInHistoryAsOverheard() async {
         let stage = Stage(["ignore", #"say "Canberra.""#, "press #1", "ignore"], delay: .milliseconds(100))
-        await stage.session.listen()
-        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.wakeAndHear("Leo, shoes on, we're leaving.")
         await stage.until("the overheard line") { await stage.log.moments == ["overheard Leo, shoes on, we're leaving."] }
         await stage.hear("What's the capital of Australia?")
         await stage.speakAll(1)
@@ -3352,8 +3334,7 @@ struct Stage {
 
     @Test func ignoreWrittenAsWordsIsNeverSpoken() async {
         let stage = Stage([#"say "ignore""#, #"say "Ignore.""#])
-        await stage.session.listen()
-        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.wakeAndHear("Leo, shoes on, we're leaving.")
         await stage.until("she ignored it") { await stage.log.moments == ["overheard Leo, shoes on, we're leaving."] }
         #expect(await stage.mouth.said.isEmpty)
         await stage.hear("Should I press Update or Ignore?")
@@ -3759,8 +3740,7 @@ struct Stage {
         let stage = Stage(habits: habits)
         await stage.hear("Hey Samantha, scroll down.")
         #expect(await stage.log.commands.isEmpty)
-        await stage.session.listen()
-        await stage.hear("Scroll down.")
+        await stage.wakeAndHear("Scroll down.")
         await stage.until("a command") { await stage.log.commands.count == 1 }
         habits.wakesByName = true
         await stage.session.use(habits)

@@ -14,9 +14,8 @@ enum Venice {
     }
 
     static func models(in listed: Data) -> [CloudModel] {
-        let all = (try? JSONSerialization.jsonObject(with: listed) as? [String: Any])?["data"] as? [[String: Any]] ?? []
         var dates: [String: Double] = [:]
-        let fitting = all.compactMap { listed -> CloudModel? in
+        let fitting = CloudModel.fields(in: listed).compactMap { listed -> CloudModel? in
             guard let model = model(in: listed) else { return nil }
             dates[model.id] = listed["created"] as? Double
             return model

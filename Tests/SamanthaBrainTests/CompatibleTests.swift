@@ -13,6 +13,13 @@ private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deep
 func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
     "data: {\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\(delta)},\"finish_reason\":\(ending)}],\"usage\":\(usage)}\n\n"
 }
+func calling(_ tool: String, _ arguments: String, read: Int = 7_000, after thought: String? = nil) -> FakeServer.Reply {
+    .init(chunks: [thought].compactMap(\.self) + [
+        chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"\#(tool)","arguments":"\#(arguments)"}}]"#),
+        chunk("", #""tool_calls""#, usage: #"{"prompt_tokens":\#(read),"completion_tokens":9}"#), done,
+    ])
+}
+func events(_ reply: String, status: Int = 200) -> EventStream { EventStream(session: FakeServer.session(.init(status: status, chunks: [reply]))) }
 private func word(_ text: String) -> String { chunk("\"content\":\"\(text)\"") }
 private let done = "data: [DONE]\n\n"
 

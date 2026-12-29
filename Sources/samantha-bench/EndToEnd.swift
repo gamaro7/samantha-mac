@@ -180,7 +180,7 @@ enum EndToEnd {
         let instant = requests.filter { InstantCommand.parse($0) != nil }
         guard instant.isEmpty else { throw BenchError("These would skip the AI as instant commands: \(instant.joined(separator: ", "))") }
         let profiles = try Stage.store().profiles
-        guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
+        let samantha = try Stage.samantha()
         return (profiles, samantha)
     }
 
