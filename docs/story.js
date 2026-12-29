@@ -42,17 +42,18 @@ whenSeen($('[data-scene^="type|"]'),async el=>{const pill=el.querySelector('.pil
  pill.style.visibility='hidden';mic.dataset.bar='thinking';await wait(1300);mic.dataset.bar='speaking';await wait(2600);
  input.value='';send.disabled=true;pill.style.visibility='';mic.dataset.bar='type'});
 
-const facing=$('.face .desk'),lines=[...facing.querySelectorAll('.her,.strip')],clock=facing.querySelector('time');
+const facing=$('.face .desk'),lines=[...facing.querySelectorAll('.her,.strip')],shownTime=facing.querySelector('time');
 const POINTER='<svg class="pointer" viewBox="0 0 22 30"><path d="M2 2v22l6-6 4 9 4-2-4-9h8Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 facing.insertAdjacentHTML('beforeend',POINTER);
 const line=(form,words='')=>lines.forEach(e=>{e.querySelector('canvas').dataset.l=form;e.querySelector('p').innerHTML=words});
+const later=minutes=>{shownTime.dataset.ahead=minutes;setClocks()};
 const view=(name,ms)=>{facing.dataset.v=name;return wait(ms)};
 const hear=async text=>{const words=text.split(' ');for(let i=1;i<=words.length;i++){const at=Math.max(0,i-2);line('listening',`${esc(words.slice(0,at).join(' '))} <span class="un">${esc(words.slice(at,i).join(' '))}</span>`);await wait(210)}
  line('listening',esc(text));await wait(600)};
 const tell=async text=>{line('speaking',esc(text));await wait(900+text.length*46)};
 if(still.matches){facing.dataset.v='work';line('speaking','Two meetings, then dinner with Amy')}else facing.dataset.v='desk';
 whenSeen(facing,async el=>{const hand=el.querySelector('.pointer');
- line('thinking');clock.textContent='14:20';await wait(1100);clock.textContent='14:25';await wait(700);await view('her',2200);
+ line('thinking');later(0);await wait(1100);later(5);await wait(700);await view('her',2200);
  await hear('What’s on tomorrow?');line('thinking','Thinking');await wait(900);line('acting','Opening Calendar');await view('work',1500);
  await tell('Two meetings, then dinner with Amy');line('thinking');await view('her',1300);
  await hear('Play our film');line('acting','Pressing Full Screen');await view('film',2200);line('thinking');await wait(1500);

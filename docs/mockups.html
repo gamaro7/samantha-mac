@@ -28,7 +28,7 @@
 <div class="desk" id="desk" data-s="listening">
   <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
   <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
-    <div class="r"><span class="mic" id="mic"></span><span>Sat 14:20</span></div></div>
+    <div class="r"><span class="mic" id="mic"></span><time data-day="short"></time></div></div>
   <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
     <div class="page"><h3>Where to?</h3>
       <div class="srch"><span>Rome to Florence, Friday</span><em>Search<b class="ring"></b></em></div>
@@ -253,7 +253,7 @@ const menuItems=(s,update='',isOpen)=>{const p=P[who],off=s.notReady||s.broken;
 const UNLOCKED='This Mac didn’t lock with ⌃⌘Q after 10 tries.';
 const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a visit'],['Black','','Black, the other look in Settings, Remote'],
  ['Her animation',UNLOCKED,'After a touch, if macOS doesn’t lock. The cover stays, with the error in place of its words, and she keeps trying'],['Black',UNLOCKED,'Black shows words only then, and keeps trying too']];
-function drawCover(){const s=S.listening,wall=(k,menu,also='')=>`<div class="wall" style="min-height:300px;gap:10px"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${menu}</div>${also}</div>`,
+function drawCover(){const s=S.listening,wall=(k,menu,also='')=>`<div class="wall" style="min-height:300px;gap:10px"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}${clock()}</div><div class="menu">${menu}</div>${also}</div>`,
  byVoice=(said,asks,yes,note)=>{const question=row(asks)+more('','Not now',yes);
   return `<div class="update"><h3>By voice: “${said}”</h3>${wall('needs',headOf(question,true)+'<hr>'+menuStatus(S.needs)+menuItems(S.needs),`<div class="pill small">${question}</div>`)}<p class="sub">${note}</p></div>`};
  $('#coverasks').innerHTML=`<div class="update"><h3>By hand</h3>${wall('listening',menuStatus(s)+menuItems(s))}<p class="sub">Activate cover hides the screens, and Activate lock locks the Mac. Each has its own key and happens at once, without a question.</p></div>`
@@ -278,7 +278,7 @@ function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed'
   ?`<div class="hl" tabindex="0" role="group" aria-label="History">${DAYS.map(([d,ms])=>`<p class="day">${d}</p>`+ms.map(([at,k,by,t,n])=>`<div class="mo"><time>${at}</time>${ic(...KIND[k])}<span><small>${by}</small>${t}${n?`<small${k==='failed'?' style="color:var(--warn)"':''}>${n}</small>`:''}</span></div>`).join('')).join('')}</div><div class="lr hf"><span class="sub">Kept for a month, on this Mac only</span>${btn('Clear History…')}</div>`
   :`<div class="hl" tabindex="0" role="group" aria-label="Memories">${NOTES.map(([d,t])=>`<div class="mo mm"><span><small>${d}</small>${t}</span>${btn('Forget')}</div>`).join('')}<p class="sub" style="padding:8px 16px">These notes go to your AI with each request, so ${P[who].n} remembers. Forget any you’d rather keep to yourself.</p></div><div class="lr hf"><span></span>${btn('Forget All…')}</div>`}
 
-function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${menuStatus(S.asleep)+menuItems(S.asleep,k)}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
+function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}${clock()}</div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${menuStatus(S.asleep)+menuItems(S.asleep,k)}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
 function drawPhone(){const n=P[who].n,[s,o]=she();
  const screen=(label,back,title,body,{card='',why=''}={})=>`<div><h3>${label}</h3><div style="position:relative;margin-top:16px;padding:20px 14px ${card?'0':'22px'};border-radius:36px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow),0 0 0 6px #1c1b1a,0 0 0 7px #6d6a66;display:grid;gap:14px;align-content:start;font-size:15px"><div class="lr"><span class="lnk" style="min-width:86px">${back}</span><b style="font-size:17px;white-space:nowrap">${title}</b><span style="min-width:86px"></span></div>${body}${card}</div>${why?`<p class="sub" style="margin:18px 6px 0">${lines(why)}</p>`:''}</div>`;
@@ -350,14 +350,14 @@ function drawPlans(){
   aiWindow('Claude’s ⋯, with a plan and a key',pane({claude:claudeInUse+menuUnder('Claude plan','Claude plan','API key','','Manage usage','Change key…','Billing','','Stop using the plan…','Remove key…')+modelRows(AUTOMATIC,pop('Automatic')),open:r('OpenAI','ChatGPT plan, amy@example.com',two(btn('Use'),btn('⋯',' aria-label="More for OpenAI"')))}))].join('');
  const drop=(isSmall,words,small,fix)=>`<div class="pill${isSmall?' small':''}"><div class="top"><canvas data-l="problem" aria-hidden="true"></canvas><div class="txt">${words}<small>${small}</small></div>${b(fix)}</div></div>`;
  $('#plandrops').innerHTML=[['The plan’s limit','Your ChatGPT plan’s limit is reached','Instant commands still work','Manage usage'],['Signed out','ChatGPT needs you to sign in again','Instant commands still work','Sign in']]
-  .map(([title,...words])=>`<div class="update"><h3>${title}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon('problem')}</span>${BATTERY}<span>14:20</span></div>${drop(true,...words)}<span style="justify-self:center;margin-top:8px">${drop(false,...words)}</span></div></div>`).join('')}
+  .map(([title,...words])=>`<div class="update"><h3>${title}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon('problem')}</span>${BATTERY}${clock()}</div>${drop(true,...words)}<span style="justify-self:center;margin-top:8px">${drop(false,...words)}</span></div></div>`).join('')}
 
 const SOUND={Microphone:{macs:'MacBook Pro Microphone',chosen:'AirPods Pro',all:['MacBook Pro Microphone','AirPods Pro'],icon:'silent',words:'I can’t hear you until it’s back',row:s=>`Not connected, so ${s} can’t hear you`},
  Speaker:{macs:'MacBook Pro Speakers',chosen:'Living Room',all:['MacBook Pro Speakers','AirPods Pro','Living Room'],icon:'problem',words:'My answers show as words',row:s=>`Not connected, so ${s} answers in words`}};
 function drawSound(){const[s]=she(),rows=Object.entries(SOUND),warn=t=>`<span style="color:var(--warn)">${t}</span>`;
  const lost=(d,isSmall)=>`<div class="pill${isSmall?' small':''}"><div class="top"><canvas data-l="${BAR[d.icon].f}" aria-hidden="true"></canvas><div class="txt">Can’t find ${d.chosen}<small>${d.words}</small></div>${b('Use the Mac’s')}</div></div>`;
  $('#soundmenus').innerHTML=rows.map(([k,d])=>`<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Voice</span></header><div class="body">${g(r(k,'',pop(d.chosen)))}<div class="menu" style="justify-self:end;max-width:none">${[`Same as the Mac (${d.macs})`,'',...d.all].map(x=>x?`<div><span><b class="ck">${x===d.chosen?'✓':''}</b>${x}</span></div>`:'<hr>').join('')}</div></div></div>`).join('');
- $('#soundaway').innerHTML=rows.map(([k,d])=>`<div class="update"><h3>${k}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon(d.icon)}</span>${BATTERY}<span>14:20</span></div>${lost(d,true)}<span style="justify-self:center;margin-top:8px">${lost(d)}</span></div>${g(r(k,warn(d.row(s)),pop(d.chosen)))}<p class="sub">After Use the Mac’s</p>${g(r(k,`Not connected, so ${s} uses the Mac’s for now`,pop(d.chosen)))}</div>`).join('')}
+ $('#soundaway').innerHTML=rows.map(([k,d])=>`<div class="update"><h3>${k}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon(d.icon)}</span>${BATTERY}${clock()}</div>${lost(d,true)}<span style="justify-self:center;margin-top:8px">${lost(d)}</span></div>${g(r(k,warn(d.row(s)),pop(d.chosen)))}<p class="sub">After Use the Mac’s</p>${g(r(k,`Not connected, so ${s} uses the Mac’s for now`,pop(d.chosen)))}</div>`).join('')}
 
 function trial(){const phrase=$('#f-wake').value,changed=phrase!==P[who].w,box=$('#trial');box.hidden=!changed;
  box.querySelector('.three').innerHTML=heard<0?'<button class="b" id="start">Start</button>':[0,1,2].map(i=>`<i class="${i<heard?'on':''}">${i<heard?'✓':i+1}</i>`).join('');
@@ -384,7 +384,7 @@ $('#lines').innerHTML=shapes();
 const FACES=[['her','thinking','','Waiting, with nobody at the Mac'],['her','listening','What’s on <span class="un">tomorrow?</span>','Listening'],['work','speaking','Two meetings, then dinner with Amy','The window she works in, or one that was asked for'],['film','thinking','','A film in full screen, with her line in a strip below it'],['her','needs','Send this to Amy in Messages?<br><small>Say yes or no</small>','A question, answered by voice'],['black','thinking','','After a goodbye. Her name brings her back']];
 $('#faces').innerHTML=FACES.map(([view,form,words,about])=>`<div>${faceDesk(view,form,words)}<p>${about}</p></div>`).join('');
 $$('[data-places]').forEach(e=>{e.innerHTML=places(e.dataset.places)});
-$('#icons').innerHTML=Object.keys(S).map(k=>`<div><div class="plate"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div>${icon(k)}</div><b>${S[k].l}</b><p>${ICONS[k]}</p></div>`).join('');
+$('#icons').innerHTML=Object.keys(S).map(k=>`<div><div class="plate"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}${clock()}</div>${icon(k)}</div><b>${S[k].l}</b><p>${ICONS[k]}</p></div>`).join('');
 $('#perms').innerHTML=setupPermissions();
 $('#sent4').innerHTML=sent('Anthropic');
 $('#hsearch').innerHTML=ic('search')+'Search history';

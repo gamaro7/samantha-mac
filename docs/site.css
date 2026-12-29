@@ -36,7 +36,7 @@ button{cursor:pointer}
 .desk{position:relative;height:clamp(500px,60vw,640px);border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 70%);box-shadow:var(--shadow);margin-top:22px}
 .desk>svg.hills{position:absolute;inset:0;width:100%;height:100%}
 .menubar{position:absolute;inset:0 0 auto;height:30px;background:var(--glass);backdrop-filter:blur(18px);color:var(--glassink);display:flex;align-items:center;gap:16px;padding:0 14px;font-size:13.5px;z-index:3}
-.menubar b{font-weight:650}.menubar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
+.menubar b{font-weight:650}.menubar .r{margin-left:auto;display:flex;gap:14px;align-items:center}.menubar time{white-space:nowrap}
 .mic{display:inline-flex;margin:0 -2px}
 .mic canvas{width:28px;height:22px}
 .app{position:absolute;left:50%;top:54px;width:min(760px,86%);height:62%;transform:translateX(-50%);background:var(--win);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}

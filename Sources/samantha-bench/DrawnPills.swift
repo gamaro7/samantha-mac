@@ -85,6 +85,8 @@ func drawWebsitePictures(to folder: URL) async throws {
     }
     try await website.when("document.querySelector('.away') && document.getElementById('hills')")
     _ = try await website.command("Emulation.setDefaultBackgroundColorOverride", ["color": ["r": 0, "g": 0, "b": 0, "a": 0]])
+    _ = try await website.command("Emulation.setLocaleOverride", ["locale": "en-GB"])
+    _ = try await website.evaluate("(() => { Date.now = () => new Date(2026, 11, 19, 14, 20).getTime(); setClocks(); return {} })()")
     _ = try await website.evaluate(
         "(() => { Object.defineProperty(still, 'matches', {value: true}); for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
     )
