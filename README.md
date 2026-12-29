@@ -131,7 +131,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Characters.** Samantha, Jarvis and Alfred, or your own.
 - **Safety.** Deleting and paying need a click or a typed yes.
-- **Local or cloud AI.** Switch any time in Settings, **AI**.
+- **Local or cloud AI.** Switch any time in Settings, **AI**, and choose the model.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
 - **Scrolling as you read.** “Scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
 - **Memory.** Past conversations, your history, and how you like things done.
@@ -383,16 +383,20 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 
 ## AI
 
-| AI | Thinking off | Thinking on | Levels | Get a key |
-|---|---|---|---|---|
-| On this Mac | The model you choose | The same model | The ones it has | No key. [ollama.com](https://ollama.com/download) |
-| Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
-| DeepSeek | DeepSeek Flash | DeepSeek Flash | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
-| OpenAI | GPT-6 Luna | GPT-6.1 Terra | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
+In Settings, **AI**, your own model is under **On this Mac**, and the others are under **Cloud**. **Model** and **Thinking** are right under the one in use.
 
-Claude and OpenAI also take a plan, in place of a key. A ChatGPT plan that doesn't list one of these models gets the first one it lists.
+| AI | Automatic, thinking off | Automatic, thinking on | Models you can choose | Thinking levels | Get a key |
+|---|---|---|---|---|---|
+| Your own model | | | Any on your server that passes the test | The ones it has | No key. [ollama.com](https://ollama.com/download) |
+| Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| DeepSeek | DeepSeek Flash | DeepSeek Flash | None, as only this one reads pictures | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| OpenAI | GPT-6 Luna | GPT-6.1 Terra | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra, if your account has them | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
 
-Thinking off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the AI can think. You can choose a level for everything in Settings, **AI**; Claude then moves up to Claude Opus 5.5 after two failed steps.
+Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatGPT plan that doesn't list one of these models gets the first one it lists.
+
+**Model.** **Automatic** suits most people. A model you choose does everything, with thinking on or off. She tries it first, and keeps it only if it can type a code word from a screenshot into a search field. Otherwise she says why, and the one before stays in use. A Claude plan offers the models your version of Claude Code supports.
+
+**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to Claude Opus 5.5 after two failed steps. Some models always think, such as Claude Opus 5.5 and GPT-6.2 Sol. For them it starts at Low.
 
 **Your ChatGPT plan**
 
@@ -407,22 +411,22 @@ Claude Code and its use with other apps follow [Anthropic's terms](https://code.
 **A model on your Mac**
 
 1. Start Ollama, LM Studio or llama.cpp's server with a model that reads pictures and uses tools, and a context length of at least 32,768 tokens. Longer tasks go best from about 20B parameters. Smaller models are quick for chat and simple steps.
-2. In Settings, **AI**, choose **Set up** next to **On this Mac**. The address starts as Ollama's, `http://localhost:11434/v1`. LM Studio's is usually `http://localhost:1234/v1`, and llama.cpp's `http://localhost:8080/v1`.
-3. Pick a model and choose **Connect**.
+2. In Settings, **AI**, choose **Set up** next to **Your own model**. The address starts as Ollama's, `http://localhost:11434/v1`. LM Studio's is usually `http://localhost:1234/v1`, and llama.cpp's `http://localhost:8080/v1`.
+3. Pick a model and choose **Connect**. Later, **Model** switches to another one on the same server.
 
 <details>
 <summary><strong>The test, speed and limits of a model on your Mac</strong></summary>
 
-- **The test.** **Connect** saves a model only if it can type a code word from a screenshot into a search field. This can take a few minutes with a large one. Otherwise she says why.
+- **The test.** It is the same as for any model you choose, and can take a few minutes with a large one.
 - **Speed.** It costs nothing per use, but takes memory and starts slower: the first request can take half a minute, or minutes when memory is short.
 - **Limits.** Each request keeps the newest part of the conversation that fits. A request that is too long, such as a long page, keeps its start and end.
-- **Ollama's cloud models,** whose names end in `cloud`, need you signed in to Ollama, and what she sends then goes to its cloud.
+- **Ollama's cloud models,** whose names end in `cloud`, need you signed in to Ollama, and what she sends then goes to its cloud. **Model** never switches between one of these and a model on your server. **⋯**, **Change server…** does.
 
 </details>
 
 **Keys and cost**
 
-**Use** switches between the AIs you connected, and with both a plan and a key, **⋯** chooses which one. **⋯** also changes or removes a key or a model, signs out of a plan, and opens **Billing** or **Manage usage**. Removing the key or model in use switches to another you connected, a model on your Mac first. A plan never moves on to a key by itself, not at its limit and not when you leave it.
+**Use** switches between the AIs you connected, and with both a plan and a key, **⋯** chooses which one. **⋯** also changes or removes a key or your own model's server, signs out of a plan, and opens **Billing** or **Manage usage**. Removing the key or model in use switches to another you connected, a model on your Mac first. A plan never moves on to a key by itself, not at its limit and not when you leave it.
 
 With a key, you pay your provider for what you use. A plan's limit is shared with your other apps, and what the provider may do with what you say follows your account's settings there. Settings, **AI** shows today's tokens and can set a **Daily limit**. When you reach it, **Raise limit** adds the same amount again for today, and instant commands still work.
 
@@ -559,7 +563,8 @@ The first choice listed is the one she starts with.
 | | **Speaker** | **Same as the Mac**, or one you connected. When yours is gone she answers in words |
 | **AI** | **Set up**, **Connect**, **Add key** and **Use** | Connects a model on your Mac, a plan or a key, as in [AI](#ai) |
 | | **Manage usage** | Opens your plan's usage, while a plan is in use |
-| | **Thinking** | Off, or a level the AI in use has, like Low, High or Max. She turns it on by herself after two failed steps |
+| | **Model** | **Automatic**, or a model of the AI in use, as in [AI](#ai) |
+| | **Thinking** | Off, or a level the model in use has, like Low, High or Max. She turns it on by herself after two failed steps |
 | | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action |

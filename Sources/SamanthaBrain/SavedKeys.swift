@@ -20,6 +20,10 @@ public struct SavedKeys {
         connection.brain(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
     }
 
+    nonisolated(nonsending) package func models(for connection: Connection) async throws -> [CloudModel] {
+        try await connection.models(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
+    }
+
     public func save(_ key: String, for connection: Connection) throws {
         settings.set(try sealer.seal(Data(key.utf8), for: connection.keyAccount), forKey: connection.keyAccount)
     }

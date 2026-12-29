@@ -301,7 +301,10 @@ package final class AppModel {
         remote.phoneChanged = { [weak self] name in
             self?.phone = name.map { Pill.phone($0, since: .now) }
             Task { await self?.updateMicrophone() }
-            if name != nil { self?.lookAtLogin() }
+            if name != nil {
+                self?.lookAtLogin()
+                self?.ai.forgetModels()
+            }
             guard let session = self?.parts?.session else { return }
             Task { await session.isUsed(from: name) }
         }

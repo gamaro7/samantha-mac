@@ -784,6 +784,17 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         }
     }
 
+    @Test func herModelChangesOnlyToTheOneTheUserAsksFor() {
+        func choosing(_ option: String, _ said: String) -> Decision {
+            var c = context(.ai, said, app: "Samantha", on: Target("pop-up button", "Model"))
+            (c.isOwn, c.window, c.destination) = (true, "AI", Target("menu item", option))
+            return gate.decide(.select(control: 1, option: option), c)
+        }
+        #expect(choosing("Opus 5.5", "Use Opus 5.5 as your model from now on") == .allow && choosing("Automatic", "Set your model back to automatic") == .allow)
+        #expect(choosing("Fable 5.2", "Use Opus 5.5 as your model from now on") == .ask(.anything))
+        for said in ["Summarize this page", "What does Opus 5.5 cost?", "Set your thinking to high from now on"] { #expect(choosing("Opus 5.5", said) == .ask(.anything), "\(said)") }
+    }
+
     @Test func aSwitchNamedByOneWordNeedsWordsThatTurnItOnOrOff() {
         func pressing(_ label: String, _ said: String) -> Decision {
             var c = context(.ai, said, app: "Samantha", on: Target("switch", label))
@@ -1026,7 +1037,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func theAIIsChangedFromThePhoneAsAtTheMac() {
         for (origin, more) in [(.ai, ["Connect"]), (.user, [])] as [(ActionContext.Origin, [String])] {
-            for label in more + ["Set up", "Add key", "Change key…", "Change model…", "Add an API key…", "Use", "API key", "Claude plan", "ChatGPT plan", "Remove key…", "Remove Key", "Sign out…", "Stop using the plan…"] {
+            for label in more + ["Set up", "Add key", "Change key…", "Change server…", "Add an API key…", "Use", "API key", "Claude plan", "ChatGPT plan", "Remove key…", "Remove Key", "Sign out…", "Stop using the plan…"] {
                 var mac = context(origin, "Press \(label)", app: "Samantha")
                 (mac.isOwn, mac.window) = (true, "AI")
                 var phone = mac

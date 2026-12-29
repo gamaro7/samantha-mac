@@ -27,7 +27,8 @@ public struct Connection: Codable, Equatable, Sendable {
     public enum Provider: String, Codable, CaseIterable, Sendable {
         case local, claude, claudePlan, deepSeek, openAI, chatGPT = "chatGPTPlan"
 
-        public static let rows: [[Provider]] = [[.local], [.claude, .claudePlan], [.deepSeek], [.openAI, .chatGPT]]
+        public static let cloud: [[Provider]] = [[.claude, .claudePlan], [.deepSeek], [.openAI, .chatGPT]]
+        public static let rows = [[.local]] + cloud
 
         public var plan: Plan? {
             switch self {
@@ -36,29 +37,38 @@ public struct Connection: Codable, Equatable, Sendable {
             case .local, .claude, .deepSeek, .openAI: nil
             }
         }
+
+        public var usual: String? {
+            switch self {
+            case .claude, .claudePlan: "\(ClaudeBrain.name(of: ClaudeBrain.haiku)), and \(ClaudeBrain.name(of: ClaudeBrain.sonnet)) when thinking"
+            case .openAI, .chatGPT: "\(OpenAIBrain.models[0].name), and \(OpenAIBrain.models[1].name) when thinking"
+            case .local, .deepSeek: nil
+            }
+        }
     }
 
     public let provider: Provider
-    private let chosen: String?
-    public var local: LocalModel?
+    private let asked: String?
+    public var local: LocalModel?, model: CloudModel?
 
-    private enum CodingKeys: String, CodingKey { case provider, chosen = "level", local }
+    private enum CodingKeys: String, CodingKey { case provider, asked = "level", local, model }
     private enum OldKeys: String, CodingKey { case isSmart }
 
-    public init(_ provider: Provider, level: String? = nil, local: LocalModel? = nil) {
-        (self.provider, chosen, self.local) = (provider, level, provider == .local ? local : nil)
+    public init(_ provider: Provider, level: String? = nil, local: LocalModel? = nil, model: CloudModel? = nil) {
+        (self.provider, asked, self.local, self.model) = (provider, level, provider == .local ? local : nil, provider.usual == nil ? nil : model)
     }
 
     public init(from decoder: any Decoder) throws {
         let saved = try decoder.container(keyedBy: CodingKeys.self), old = try decoder.container(keyedBy: OldKeys.self)
         let wasSmart = try old.decodeIfPresent(Bool.self, forKey: .isSmart) == true
         self.init(
-            try saved.decode(Provider.self, forKey: .provider), level: try saved.decodeIfPresent(String.self, forKey: .chosen) ?? (wasSmart ? "low" : nil),
-            local: try saved.decodeIfPresent(LocalModel.self, forKey: .local))
+            try saved.decode(Provider.self, forKey: .provider), level: try saved.decodeIfPresent(String.self, forKey: .asked) ?? (wasSmart ? "low" : nil),
+            local: try saved.decodeIfPresent(LocalModel.self, forKey: .local), model: try saved.decodeIfPresent(CloudModel.self, forKey: .model))
     }
 
     public var levels: [String] {
-        switch provider {
+        if let model { return model.levels }
+        return switch provider {
         case .claude, .claudePlan: ClaudeBrain.levels
         case .deepSeek: CompatibleBrain.Server.deepSeek.levels
         case .openAI, .chatGPT: OpenAIBrain.levels
@@ -66,7 +76,9 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
-    public var level: String? { chosen.flatMap { levels.contains($0) ? $0 : nil } }
+    public var alwaysThinks: Bool { model?.alwaysThinks == true }
+    public var chosen: String? { asked.flatMap { levels.contains($0) ? $0 : nil } }
+    public var level: String? { chosen ?? (alwaysThinks ? levels.first : nil) }
 
     public var keyAccount: String {
         switch provider {
@@ -88,13 +100,23 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
+    package func models(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil) async throws -> [CloudModel] {
+        switch provider {
+        case .claude: try await ClaudeBrain(key: key).models()
+        case .claudePlan: try await ClaudeCode.models(of: claudeCode)
+        case .openAI: try await OpenAIBrain(access: .key(key)).models()
+        case .chatGPT: try await chatGPT?.cloudModels() ?? []
+        case .deepSeek, .local: []
+        }
+    }
+
     package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil, temperature: Double? = nil) -> any Brain {
         switch provider {
-        case .claude: ClaudeBrain(level: level, key: key)
-        case .claudePlan: ClaudeCodeBrain(level: level, program: claudeCode)
+        case .claude: ClaudeBrain(level: level, model: model, key: key)
+        case .claudePlan: ClaudeCodeBrain(level: level, model: model, program: claudeCode)
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
-        case .openAI: OpenAIBrain(level: level, access: .key(key))
-        case .chatGPT: chatGPT?.brain(level: level) ?? NoAI()
+        case .openAI: OpenAIBrain(level: level, model: model, access: .key(key))
+        case .chatGPT: chatGPT?.brain(level: level, model: model) ?? NoAI()
         case .local: local.map { CompatibleBrain(.local($0), level: level, key: nil) } ?? NoAI()
         }
     }

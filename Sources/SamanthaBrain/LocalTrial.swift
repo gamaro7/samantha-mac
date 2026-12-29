@@ -131,6 +131,11 @@ public enum LocalTrial {
         return passed
     }
 
+    package static func check(_ brain: any Brain) async throws {
+        let word = words.randomElement()!
+        try judge(try await answer(of: brain, showing: word).heard, word: word)
+    }
+
     private struct Answer {
         var heard: [CommandStream.Event] = []
         var read: Int?

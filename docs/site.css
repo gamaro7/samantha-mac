@@ -346,6 +346,7 @@ figure{margin:0}
 @media(max-height:860px){.setup{row-gap:20px;margin-top:28px}}
 .setup>li{counter-increment:step;display:grid;align-content:start;gap:6px}
 .setup figure{width:216px}
+.setup .ais{gap:9px}.setup .ais .sh{margin-block:0 -3px}.setup .ais .group>div{padding-block:7px;min-height:0}
 .setup .win{width:360px;height:350px;zoom:.6;display:flex;flex-direction:column}.setup .win.wide{width:420px;height:408px;zoom:.514}
 .setup .body{flex:1;min-height:0;overflow:hidden}
 .setup>li>h3{margin-top:16px;font-size:17px}
@@ -388,6 +389,7 @@ html:has(.site){scroll-behavior:smooth}
 .asking{transition:opacity .3s}
 .story .desk{container-type:size}
 @container (max-height:560px){.story .app{height:72%}.trains div{padding:6px 10px;font-size:13.5px}}
+.group>.under{padding-left:34px}
 .group>.local{display:grid;gap:10px;justify-content:stretch}
 .local .inp{flex:1;max-width:72%}
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--fieldline);border-top-color:var(--soft);animation:spin .8s linear infinite}

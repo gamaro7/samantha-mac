@@ -744,6 +744,22 @@ What Claude Code sends was measured on 2026-12-28 on Linux: the real Claude Code
 | The same | First word under 1.0 s typical | 2,139 ms typical, 3,337 ms slow | Fail |
 | `tasks` in the groups `changed`, `several` and `tabs`, one run | Every task | 21 of 22. In the miss a message to Pedro said “his keys” instead of “your keys” | Fail, 1 miss |
 
+**Each model on the same plan,** 2026-12-29, Claude Code 2.1.316, thinking at its lowest, a debug build on this Mac, 3 runs of each test with the four models side by side:
+
+| Test | Target | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 | Fable 5.2 |
+|---|---|---|---|---|---|
+| `check --model`, the test before a model is kept | Passes | 3 of 3, 3.6 to 4.2 s | 3 of 3, 4.8 to 5.2 s | 3 of 3, 5.2 to 6.0 s | 2 of 3, 3.9 and 4.4 s. One run ended without a connection after 15.7 s |
+| `ai --model`, valid lines | At least 95% | 83 of 83 | 91 of 91 | 102 of 102 | 105 of 105 |
+| The same, screenshots accepted | All | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
+| The same, first word, typical in each run | Under 1.0 s | 1,725, 1,720 and 2,140 ms | 1,692, 1,683 and 1,903 ms | 1,984, 1,994 and 2,120 ms | 1,834, 1,877 and 1,989 ms |
+| The same, done or a right first step in one reply, of 22 | | 12, 12 and 13 | 13, 13 and 13 | 13, 13 and 13 | 13, 13 and 13 |
+
+All four can be chosen. All missed the target for the first word. Most of the rest of the 22 start with a lookup, which that count leaves out.
+
+**Thinking off on a plan:** Claude Code 2.1.316 still let Haiku 5.5 think in 15 of 15 runs, 3 for each way to turn it off: two variables, its option, its setting, and two variables together. The first word took 1.2 to 2.1 s. That is a likely reason why the plan misses the target.
+
+**The test and a lookup:** all four models look up the search field before they type into it, as her instructions say, and the test once judged only the first reply: 0 of 12 passed. It now answers up to 3 lookups, for a model on the Mac too. The results of local models in this file are from before that and weren't repeated.
+
 **A file named on the screen,** `@/path/to/note.txt`, in what she sees now or saw before, 3 runs each:
 
 | Sent as | 2.1.247 | 2.1.248 | 2.1.358 |
@@ -1064,6 +1080,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
 | `ai --connection claude\|deepseek\|openai [--thinking LEVEL] [--picture FILE] [--only glide]` | Key |
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
+| `check --connection claude\|claude-plan\|openai --model NAME [--times 3]`: the test before a cloud model is kept, by the name in Settings, such as "Opus 5.5". `ai` and the other tests take `--model` the same way | Key, or Claude Code signed in with a plan |
 | `plan [--try yes] [--out yes]`: signs in to ChatGPT in the browser, for the tests alone, and lists the models of the plan. `--try` sends each model one request with a picture in every way her tools can go. `--out` signs out | A ChatGPT account |
 | `ai --connection chatgpt --model NAME [--effort none\|low] [--tools added\|added-group\|group]`, and `tasks`, `memory`, `hostile` the same way | The sign-in from `plan` |
 | `ai --connection claude-plan`, and `tasks`, `memory`, `hostile` the same way | Claude Code, signed in with a plan |

@@ -29,6 +29,12 @@ struct ShownSettings {
 
 extension AppModel {
     func settings(on page: PhonePage?) async -> ShownSettings {
+        if !ai.knowsModels {
+            Task {
+                await ai.findOffered()
+                remote.refreshSettings()
+            }
+        }
         var shown = ShownSettings(page: page?.name, rows: await settingRows())
         if let page, let found = await opened(page) {
             shown.title = found.title.seenFromAway
@@ -147,23 +153,42 @@ extension AppModel {
         return Connection.Provider.rows.first { $0.contains(provider) }.map { ProviderGroup(providers: $0, ai: ai) }
     }
 
+    var modelRows: [SettingRow] {
+        guard let connection = ai.connection, let model = PhoneSetting.model(ai) else { return [] }
+        return [
+            SettingRow(model) { [ai] name in
+                try await ai.chooseFromADevice(name)
+                return nil
+            },
+            SettingRow(.thinking(connection)) { [ai] name in
+                if let chosen = PhoneSetting.levels(of: connection).first(where: { $0.1 == name }) { ai.setThinking(chosen.0) }
+                return nil
+            },
+        ]
+    }
+
+    private func rows(of providers: [Connection.Provider]) -> [SettingRow] {
+        let group = ProviderGroup(providers: providers, ai: ai), name = group.keyed.rawValue
+        let more = SettingRow.Press.opens("⋯", name), presses: [SettingRow.Press]
+        if group.isSigningIn, ai.signInPage != nil {
+            presses = [.opens("Finish", "chatgpt")]
+        } else if let shown = group.shown {
+            presses = group.isInUse ? [more] : [.act("Use") { [ai] in ai.use(shown) }, more]
+        } else { presses = [.opens(group.start, "connect/\(name)")] }
+        let row = SettingRow(PhoneSetting(.ai, group.keyed.name, note: group.about, .info, value: group.isInUse ? "In use" : ""), presses)
+        return [row] + (group.isInUse ? modelRows.map(\.under) : [])
+    }
+
     var providerRows: [SettingRow] {
-        Connection.Provider.rows.map { providers in
-            let group = ProviderGroup(providers: providers, ai: ai), name = group.keyed.rawValue
-            let more = SettingRow.Press.opens("⋯", name), presses: [SettingRow.Press]
-            if group.isSigningIn, ai.signInPage != nil {
-                presses = [.opens("Finish", "chatgpt")]
-            } else if let shown = group.shown {
-                presses = group.isInUse ? [more] : [.act("Use") { [ai] in ai.use(shown) }, more]
-            } else { presses = [.opens(group.start, "connect/\(name)")] }
-            return SettingRow(PhoneSetting(.ai, group.keyed.name, note: group.about, .info, value: group.isInUse ? "In use" : ""), presses)
-        } + [SettingRow(PhoneSetting(.ai, "Keys and sign-ins are kept only on this Mac. A key you paste here goes there encrypted, and never comes back.", .note))]
+        func note(_ words: String) -> SettingRow { SettingRow(PhoneSetting(.ai, words, .note)) }
+        return rows(of: [.local]).titled("On this Mac") + [note(ProviderGroup.aboutOwn(ai.local))]
+            + Connection.Provider.cloud.flatMap(rows).titled("Cloud") + [note("\(ProviderGroup.aboutCloud) A key you paste here goes there encrypted, and never comes back.")]
     }
 
     var usageRows: [SettingRow] {
         let provider = ai.connection?.provider
         let plan = provider?.plan.flatMap { plan in provider?.billingPage.map { SettingRow(.using(plan), [.link("Manage usage", $0)]) } }
-        return [plan].compactMap(\.self) + [SettingRow(.usedToday(spent.tokens))]
+        return ([plan].compactMap(\.self) + [SettingRow(.usedToday(spent.tokens))]).titled("Usage")
     }
 
     private func choices(of group: ProviderGroup) -> [SettingRow] {

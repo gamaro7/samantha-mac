@@ -609,12 +609,12 @@
   function line(row) {
     const label = html(row.label), at = `data-id="${html(idOf(row))}" aria-label="${label}"${row.isDisabled ? ' disabled' : ''}`, number = row.symbol && !MOMENTS[row.symbol] ? `<b class="nth">${html(row.symbol)}</b>` : ''
     const words = `<span>${row.colour ? `<i class="dot" style="background:${html(row.colour)}"></i>` : ''}${row.isProblem && !row.note ? `<span class="bad">${label}</span>` : label}${about(row)}</span>`
-    const buttons = (row.buttons ?? []).map(button => press(row, button)), isBusy = state.changing?.row === idOf(row) ? ' aria-busy="true"' : ''
+    const buttons = (row.buttons ?? []).map(button => press(row, button)), isBusy = state.changing?.row === idOf(row) ? ' aria-busy="true"' : '', place = row.isUnder ? ' class="under"' : number ? ' class="nths"' : ''
     if (row.kind === 'toggle') return `<div>${words}<button class="sw" role="switch" aria-checked="${row.value === 'On'}" ${at}${isBusy}></button></div>`
     if (row.kind === 'choice') {
       const options = (row.options ?? []).map(option => `<option>${html(option)}</option>`).join('')
       const list = `<select ${row.page ? `data-field="${label}" aria-label="${label}"${row.options?.length ? '' : ' disabled'}` : at}${isBusy}>${options}</select>`
-      return `<div>${words}${buttons.length ? two(list, ...buttons) : list}</div>`
+      return `<div${place}>${words}${buttons.length ? two(list, ...buttons) : list}</div>`
     }
     if (row.kind === 'text') return `<div>${words}${box(row, 'text')}</div>`
     if (row.kind === 'paragraph') return `<div class="para"><span>${label}</span><textarea class="inp" data-field="${label}" aria-label="${label}" maxlength="${LONGEST}" rows="6"></textarea></div>`
@@ -628,7 +628,7 @@
     if (first?.label === CHATGPT) return `<div class="para">${words}${buttons[0]}</div>`
     if (!row.label && first) return `<div>${first.label === 'Reset…' ? '<span></span>' : ''}${buttons.join('')}</div>`
     const value = ['Allowed', 'Ready'].includes(row.value) ? ok(row.value) : row.value === '✓' ? '<span class="lnk" role="img" aria-label="In use">✓</span>' : row.value ? val(html(row.value)) : ''
-    return `<div${number ? ' class="nths"' : ''}>${number}${words}${value && buttons.length ? two(value, ...buttons) : value || (buttons.length > 1 ? two(...buttons) : buttons.join(''))}</div>`
+    return `<div${place}>${number}${words}${value && buttons.length ? two(value, ...buttons) : value || (buttons.length > 1 ? two(...buttons) : buttons.join(''))}</div>`
   }
 
   const web = button => `href="${html(button.link)}" target="_blank" rel="noopener"`

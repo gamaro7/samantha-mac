@@ -21,6 +21,35 @@ package enum ClaudeCode {
         return status["authMethod"] as? String == "claude.ai" ? .usesPlan : .usesKey
     }
 
+    package static func models(of program: URL? = find(), within limit: Duration = .seconds(15)) async throws -> [CloudModel] {
+        guard let program else { throw BrainError.signedOut(.claude) }
+        let run = try ClaudeRun(.init(choice: .init(TurnInput(instructions: "", text: ""), chosen: nil, model: nil), instructions: "", tools: nil), program: program, listsModels: true)
+        let timer = Task {
+            try await Task.sleep(for: limit)
+            run.stop()
+        }
+        defer {
+            timer.cancel()
+            run.stop()
+        }
+        for await line in run.events {
+            guard let started = ClaudeRun.fields(line), started["type"] as? String == "control_response" else { continue }
+            guard ClaudeRun.isReady(started) else { throw BrainError.signedOut(.claude) }
+            return models(in: started)
+        }
+        throw BrainError.unavailable
+    }
+
+    private static func models(in started: [String: Any]) -> [CloudModel] {
+        let all = ClaudeRun.answer(started)?["models"] as? [[String: Any]] ?? []
+        return CloudModel.newestOfEachKind(all.compactMap { model in
+            guard model["value"] as? String != "default", model["disabled"] as? Bool != true, model["supportsAdaptiveThinking"] as? Bool == true,
+                let id = model["resolvedModel"] as? String, let levels = model["supportedEffortLevels"] as? [String], !levels.isEmpty
+            else { return nil }
+            return CloudModel(id: id, name: ClaudeBrain.name(of: id), levels: levels, alwaysThinks: model["supportsThinkingOff"] as? Bool != true)
+        }, in: ClaudeBrain.kinds)
+    }
+
     private static func printed(by program: URL, _ arguments: [String], within limit: Duration) async -> Data {
         guard let child = try? Child(program, arguments) else { return Data() }
         let timer = Task {
@@ -45,12 +74,10 @@ final class ClaudeRun: Sendable {
     let setup: Setup, events: AsyncStream<Data>
     private let child: Child
 
-    init(_ setup: Setup, program: URL) throws {
+    init(_ setup: Setup, program: URL, listsModels: Bool = false) throws {
         let choice = setup.choice
-        var variables = [
-            "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "\(choice.longest)", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
-            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-        ]
+        var variables = ["CLAUDE_CODE_MAX_OUTPUT_TOKENS": "\(choice.longest)", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1"]
+        if !listsModels { variables["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1" }
         if !choice.thinks { variables["CLAUDE_CODE_DISABLE_THINKING"] = "1" }
         let child = try Child(program, [
             "-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--tools", "", "--strict-mcp-config",
@@ -90,8 +117,10 @@ final class ClaudeRun: Sendable {
 
     static func fields(_ line: Data) -> [String: Any]? { try? JSONSerialization.jsonObject(with: line) as? [String: Any] }
 
+    static func answer(_ started: [String: Any]) -> [String: Any]? { (started["response"] as? [String: Any])?["response"] as? [String: Any] }
+
     static func isReady(_ started: [String: Any]) -> Bool {
-        let answer = (started["response"] as? [String: Any])?["response"] as? [String: Any]
+        let answer = answer(started)
         return (answer?["account"] as? [String: Any])?["subscriptionType"] is String && ClaudeCode.isNewEnough(answer?["claude_code_version"] as? String ?? "")
     }
 
@@ -120,15 +149,15 @@ final class ClaudeCodeBrain: Brain {
 
     private struct Waiting { let run: ClaudeRun, leaving: Task<Void, any Error> }
 
-    private let level: String?, program: URL?, patience: Duration
+    private let level: String?, model: CloudModel?, program: URL?, patience: Duration
     private let runner = TurnRunner(), waiting = Mutex<Waiting?>(nil)
 
-    init(level: String? = nil, program: URL?, patience: Duration = .seconds(300)) { (self.level, self.program, self.patience) = (level, program, patience) }
+    init(level: String? = nil, model: CloudModel? = nil, program: URL?, patience: Duration = .seconds(300)) { (self.level, self.model, self.program, self.patience) = (level, model, program, patience) }
 
     deinit { rest() }
 
     private func setup(_ input: TurnInput) -> ClaudeRun.Setup {
-        ClaudeRun.Setup(choice: ClaudeBrain.Choice(input, chosen: level), instructions: input.instructions, tools: input.tools)
+        ClaudeRun.Setup(choice: ClaudeBrain.Choice(input, chosen: level, model: model), instructions: input.instructions, tools: input.tools)
     }
 
     func prepare(instructions: String, tools: Toolset?) async throws { try wait(for: setup(TurnInput(instructions: instructions, text: "", tools: tools))) }

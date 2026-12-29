@@ -38,20 +38,29 @@ struct OpenAIBrain: Brain {
     static let base = URL(string: "https://api.openai.com/v1")!
     static let quick = "gpt-6-luna", thinking = "gpt-6.1-terra"
     static let levels = ["low", "medium", "high", "xhigh", "max"]
+    static let models = [
+        CloudModel(id: quick, name: "GPT-6 Luna", levels: levels, alwaysThinks: false), CloudModel(id: thinking, name: "GPT-6.1 Terra", levels: levels, alwaysThinks: false),
+        CloudModel(id: "gpt-6.2-sol", name: "GPT-6.2 Sol", levels: levels, alwaysThinks: true), CloudModel(id: "gpt-6.3-astra", name: "GPT-6.3 Astra", levels: levels, alwaysThinks: true),
+    ]
 
-    private let level: String?
+    private let level: String?, model: CloudModel?
     private let events: EventStream
     private let access: Access
     private let runner = TurnRunner()
 
-    init(level: String? = nil, access: Access) { self.init(level: level, events: EventStream(silence: level == nil ? 60 : 300), access: access) }
+    init(level: String? = nil, model: CloudModel? = nil, access: Access) { self.init(level: level, model: model, events: EventStream(silence: level == nil ? 60 : 300), access: access) }
 
-    init(level: String? = nil, events: EventStream, access: Access) { (self.level, self.events, self.access) = (level, events, access) }
+    init(level: String? = nil, model: CloudModel? = nil, events: EventStream, access: Access) { (self.level, self.model, self.events, self.access) = (level, model, events, access) }
 
     private var request: PlanRequest? { if case .plan(_, let request) = access { request } else { nil } }
 
-    func prepare(instructions: String, tools: Toolset?) async throws {
-        try await events.check(EventStream.request(Self.base.appending(path: "models"), key: access.bearer()), failure: CompatibleBrain.failure)
+    func prepare(instructions: String, tools: Toolset?) async throws { _ = try await listed() }
+
+    private func listed() async throws -> Data { try await events.check(EventStream.request(Self.base.appending(path: "models"), key: access.bearer()), failure: CompatibleBrain.failure) }
+
+    func models() async throws -> [CloudModel] {
+        let reply = try JSONSerialization.jsonObject(with: await listed()) as? [String: Any], ids = (reply?["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+        return Self.models.filter { ids.contains($0.id) }
     }
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
@@ -119,10 +128,11 @@ struct OpenAIBrain: Brain {
 
     func interrupt() async { await runner.cancel() }
 
-    private func longest(_ asked: TurnInput) -> Int { asked.level(chosen: level, of: Self.levels) == nil ? TurnInput.longestReply : TurnInput.longestThinking }
+    private func level(_ asked: TurnInput) -> String? { asked.level(chosen: level, of: model?.levels ?? Self.levels, alwaysThinks: model?.alwaysThinks == true) }
+    private func longest(_ asked: TurnInput) -> Int { level(asked) == nil ? TurnInput.longestReply : TurnInput.longestThinking }
 
     func body(_ asked: TurnInput) -> [String: Any] {
-        let level = asked.level(chosen: level, of: Self.levels), tools = asked.tools.map(Tools.openAI)
+        let level = level(asked), tools = asked.tools.map(Tools.openAI)
         var input: [[String: Any]] = [["role": "developer", "content": asked.instructions]], listed = tools
         if let tools, let place = request?.tools {
             let group: [String: Any] = ["type": "namespace", "name": "functions", "description": "What you can do on this Mac", "tools": tools]
@@ -141,7 +151,7 @@ struct OpenAIBrain: Brain {
             }
         }
         var body: [String: Any] = [
-            "model": level == nil ? request?.quick ?? Self.quick : request?.thinking ?? Self.thinking, "input": input, "stream": true, "store": false,
+            "model": model?.id ?? (level == nil ? request?.quick ?? Self.quick : request?.thinking ?? Self.thinking), "input": input, "stream": true, "store": false,
             "reasoning": ["effort": level ?? request?.effort ?? "none"],
         ]
         if request == nil { body["max_output_tokens"] = longest(asked) }

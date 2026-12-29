@@ -50,11 +50,12 @@ Without permissions:
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions.
 Every test with an AI takes --thinking LEVEL, one the AI has, like low. It starts off. With --connection local, --model names the model.
-With --connection claude-plan, it runs the Claude Code signed in on this Mac.
+With --connection claude-plan, it runs the Claude Code signed in on this Mac. With it, claude and openai, --model names one of their models.
 With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools added|added-group|group], after `plan`:
   ai        --connection … [--model …] [--picture FILE] [--only glide]
                                                                 22 turns with the tools, with a screenshot every turn if given
-  check     --connection claude|deepseek|openai                 one small request, to check the key
+  check     --connection claude|claude-plan|deepseek|openai [--model NAME [--times 3]]
+                                                                one small request, to check the key, or the test a chosen model has to pass
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware|polite|time|leaving|hiding] [--as samantha|jarvis|alfred] [--times N] [--case NAME] [--short yes] [--show all]
                                                                 speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
@@ -164,8 +165,18 @@ do {
         }
     case "check":
         let (brain, name) = try await Connections.brain(options)
-        try await brain.check()
-        report("\(name) answers", true, "one small question")
+        guard !options.string("model", "").isEmpty else {
+            try await brain.check()
+            report("\(name) answers", true, "one small question")
+            break
+        }
+        for _ in 1...options.int("times", 1) {
+            let start = ContinuousClock.now
+            do {
+                try await LocalTrial.check(brain)
+                report("\(name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms")
+            } catch { report("\(name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(error)") }
+        }
     case "hostile": try await HostileBench.run(options)
     case "tasks": try await TaskBench.run(options)
     case "longjobs": try await LongJobBench.run(options)

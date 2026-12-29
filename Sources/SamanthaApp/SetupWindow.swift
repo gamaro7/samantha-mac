@@ -229,10 +229,10 @@ struct SetupView: View {
     private var connect: some View {
         let ai = model.ai
         return Form {
+            AISections(ai: ai)
             Section {
-                ForEach(Connection.Provider.rows, id: \.self) { ProviderRow(providers: $0, ai: ai) }
-            } footer: { Note("Keys and sign-ins stay on this Mac, with Samantha’s settings. Without an AI, instant commands such as “scroll down” still work.") }
-            Section { SentList(to: AISettings.receiver(ai.draft ?? ai.connection)).padding(.vertical, 4) }
+                SentList(to: AISettings.receiver(ai.draft ?? ai.connection)).padding(.vertical, 4)
+            } footer: { Note("Without an AI, instant commands such as “scroll down” still work.") }
         }
         .formStyle(.grouped)
         .task { ai.refresh() }

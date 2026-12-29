@@ -97,14 +97,14 @@ extension PhoneSetting {
 
     static func using(_ plan: Plan) -> Self { Self(.ai, "Using \(plan.rawValue) plan", note: "Shared with your other apps", .info) }
 
-    static func levels(of connection: Connection?) -> [(String?, String)] {
-        [(nil, "Off")] + (connection?.levels ?? []).map { ($0, $0 == "xhigh" ? "Extra high" : $0.prefix(1).uppercased() + $0.dropFirst()) }
+    static func levels(of connection: Connection) -> [(String?, String)] {
+        (connection.alwaysThinks ? [] : [(nil, "Off")]) + connection.levels.map { ($0, $0 == "xhigh" ? "Extra high" : $0.prefix(1).uppercased() + $0.dropFirst()) }
     }
 
-    static func thinking(_ connection: Connection?) -> Self {
-        let levels = levels(of: connection), canThink = connection == nil || levels.count > 1
-        return Self(.ai, "Thinking", note: canThink ? "Off is fastest. Turns on by itself after two failed tries" : "The AI in use can’t think", .choice,
-            value: name(of: connection?.level, in: levels), options: levels.map(\.1), until: connection == nil ? "an AI is connected" : canThink ? nil : "the AI in use can think")
+    static func thinking(_ connection: Connection) -> Self {
+        let levels = levels(of: connection), canThink = levels.count > 1
+        let note = !canThink ? "This model can’t think" : connection.alwaysThinks ? "This model always thinks. \(levels[0].1) is fastest" : "Off is fastest. Turns on by itself after two failed tries"
+        return Self(.ai, "Thinking", note: note, .choice, value: name(of: connection.level, in: levels), options: levels.map(\.1), until: canThink ? nil : "the model in use can think")
     }
 
     static func usedToday(_ tokens: Int) -> Self { Self(.ai, "Used today", .info, value: Self.tokens(tokens)) }
@@ -219,9 +219,9 @@ struct SettingRow {
     private(set) var asks: [String: Question] = [:]
     var set: Act?
 
-    init(_ shown: PhoneSetting, toldAs: String? = nil, _ set: (@MainActor (String) async -> String?)? = nil) {
+    init(_ shown: PhoneSetting, toldAs: String? = nil, _ set: (@MainActor (String) async throws -> String?)? = nil) {
         (self.shown, self.toldAs) = (shown, toldAs)
-        if let set { self.set = { wanted, _ in await set(wanted) } }
+        if let set { self.set = { wanted, _ in try await set(wanted) } }
     }
 
     init(_ shown: PhoneSetting, _ presses: [Press]) {
@@ -231,6 +231,8 @@ struct SettingRow {
     }
 
     func section(_ title: String = "") -> Self { changed { $0.section = title } }
+
+    var under: Self { changed { $0.isUnder = true } }
 
     func on(_ page: String) -> Self { changed { $0.page = page } }
 
@@ -310,12 +312,7 @@ extension AppModel {
             row(.stayAwake(values.minutesAwake, goodbye: profile.goodbye), \.minutesAwake, PhoneSetting.times),
             row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), soundRow(.microphone, she).section(), soundRow(.speaker, she),
         ]
-        rows += forAI ? [SettingRow(.aiInUse(ai.connection))] : speechRows + providerRows
-        rows.append(SettingRow(.thinking(ai.connection)) { [ai] name in
-            if let chosen = PhoneSetting.levels(of: ai.connection).first(where: { $0.1 == name }) { ai.setThinking(chosen.0) }
-            return nil
-        }.section())
-        if !forAI { rows += usageRows }
+        rows += forAI ? [SettingRow(.aiInUse(ai.connection))] + modelRows : speechRows + providerRows + usageRows
         rows += [
             SettingRow(.dailyLimit(spent.limit)) { [spent] name in
                 spent.limit = PhoneSetting.dailyLimits(around: spent.limit).first { PhoneSetting.tokens($0) == name }

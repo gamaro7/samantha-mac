@@ -42,6 +42,7 @@ package final class SettingsWindow {
 
     package func show(_ pane: SettingsPane?) {
         model.ai.refresh()
+        model.ai.forgetModels()
         Task { await model.ai.findLevels() }
         model.updates.checkDaily()
         model.lookAtLogin()

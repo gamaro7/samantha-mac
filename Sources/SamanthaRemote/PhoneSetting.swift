@@ -27,7 +27,7 @@ public struct PhoneSetting: Codable, Equatable, Sendable {
     public var until: String?
     public var buttons: [Button]?
     public var page: String?, section: String?, hint: String?, colour: String?, symbol: String?
-    public var isLive: Bool?, isProblem: Bool?
+    public var isLive: Bool?, isProblem: Bool?, isUnder: Bool?
 
     public init(_ pane: SettingsPane, _ label: String, note: String? = nil, _ kind: Kind, value: String = "", options: [String]? = nil, key: String? = nil, until: String? = nil, buttons: [Button]? = nil) {
         (self.pane, self.label, self.note, self.kind, self.value, self.options, self.key) = (pane.rawValue, label, note, kind, value, options, key)

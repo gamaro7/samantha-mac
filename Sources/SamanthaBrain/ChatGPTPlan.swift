@@ -46,9 +46,9 @@ package actor ChatGPTPlan {
     package nonisolated var isConnected: Bool { isSignedIn && account.request != nil }
     package nonisolated var email: String? { account.email }
 
-    package nonisolated func brain(level: String? = nil) -> any Brain { account.request.map { brain($0, level: level) } ?? NoAI() }
+    package nonisolated func brain(level: String? = nil, model: CloudModel? = nil) -> any Brain { account.request.map { brain($0, level: level, model: model) } ?? NoAI() }
 
-    package nonisolated func brain(_ request: PlanRequest, level: String? = nil) -> any Brain { OpenAIBrain(level: level, access: .plan(self, request)) }
+    package nonisolated func brain(_ request: PlanRequest, level: String? = nil, model: CloudModel? = nil) -> any Brain { OpenAIBrain(level: level, model: model, access: .plan(self, request)) }
 
     package func bearer(replacing rejected: String? = nil) async throws -> String {
         guard let session = account.session else { throw Problem.signedOut }
@@ -178,6 +178,11 @@ package actor ChatGPTPlan {
             guard model["visibility"] as? String == "list", let slug = model["slug"] as? String else { return nil }
             return Model(slug: slug, name: model["display_name"] as? String ?? slug)
         }
+    }
+
+    func cloudModels() async throws -> [CloudModel] {
+        let listed = try await models().map(\.slug)
+        return OpenAIBrain.models.filter { listed.contains($0.id) }
     }
 
     private func ask(_ fields: [String: String]) async throws -> Granted {

@@ -216,8 +216,8 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @MainActor @Test func everySettingIsTriedByVoiceWithTheChoicesItHas() async throws {
-    let store = MemorySettings(), others = ["Work in", "Write messages in", "Microphone", "Speaker"]
-    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store), own: .temporary, ai: try aiSettings(Connection(.deepSeek)))
+    let others = ["Work in", "Write messages in", "Microphone", "Speaker"], ai = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek])
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
     func line(_ pane: String, _ label: String, _ options: [String]) -> String {
         "\(pane), \(label): " + (others.contains(label) ? options.prefix(1).map(withoutTheMacs) : options).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
     }
@@ -330,20 +330,21 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func thinkingOffersTheLevelsOfTheAIInUse() async throws {
     let store = MemorySettings()
-    func row(_ connection: Connection?) -> [String] {
+    func row(_ connection: Connection) -> [String] {
         let row = PhoneSetting.thinking(connection)
         return [row.value, row.options?.joined(separator: ", ") ?? "", row.until ?? "ready"]
     }
-    #expect(row(nil) == ["Off", "Off", "an AI is connected"])
+    let opus = CloudModel(id: "claude-opus-5-5", name: "Opus 5.5", levels: ["low", "high"], alwaysThinks: true)
+    #expect(row(Connection(.claude, model: opus)) == ["Low", "Low, High", "ready"] && PhoneSetting.thinking(Connection(.claude, model: opus)).note == "This model always thinks. Low is fastest")
     #expect(row(Connection(.claude, level: "xhigh")) == ["Extra high", "Off, Low, Medium, High, Extra high, Max", "ready"])
     #expect(row(Connection(.deepSeek, level: "medium")) == ["Off", "Off, Low, High, Max", "ready"])
     func local(_ levels: [String]?) -> Connection { Connection(.local, level: levels?.last, local: LocalModel(name: "seeing:9b", levels: levels)) }
     #expect(row(local(["on"])) == ["On", "Off, On", "ready"] && row(local(["low", "ultra"])) == ["Ultra", "Off, Low, Ultra", "ready"])
-    #expect(row(local([])) == ["Off", "Off", "the AI in use can think"] && row(local(nil)) == row(local([])))
-    #expect(PhoneSetting.thinking(local([])).note == "The AI in use can’t think" && PhoneSetting.thinking(local(["on"])).note == PhoneSetting.thinking(nil).note)
+    #expect(row(local([])) == ["Off", "Off", "the model in use can think"] && row(local(nil)) == row(local([])))
+    #expect(PhoneSetting.thinking(local([])).note == "This model can’t think" && PhoneSetting.thinking(local(["on"])).note?.hasPrefix("Off is fastest") == true)
 
     let ai = try aiSettings(Connection(.deepSeek), in: store), model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
-    let thinking = try #require(await model.settingRows().first { $0.shown.label == "Thinking" })
+    let thinking = try #require(await model.settingRows(forAI: true).first { $0.shown.label == "Thinking" })
     #expect(try await thinking.set?("Max", [:]) == nil && ai.connection?.level == "max")
     #expect(AISettings(settings: store, folder: Folder().url).connection?.level == "max")
     ai.use(.claude)
@@ -353,6 +354,54 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(ai.connection?.level == nil)
     ai.use(.claude)
     #expect(ai.connection?.level == nil, "A level the last AI didn't have isn't brought back")
+}
+
+@MainActor @Test func aModelIsKeptOnlyOnceItPassesAndStaysWithItsAI() async throws {
+    let store = MemorySettings(), ai = try aiSettings(Connection(.claude), in: store), haiku = CloudModel(id: "claude-haiku-5-5", name: "Haiku 5.5", levels: ["low", "max"], alwaysThinks: false)
+    let opus = CloudModel(id: "claude-opus-5-5", name: "Opus 5.5", levels: ["low", "max"], alwaysThinks: true)
+    func choose(_ new: ModelChoice, _ passes: @escaping @MainActor (any Brain) async throws -> Void) async throws {
+        ai.choose(new, passes)
+        for _ in 0..<500 where ai.trying != nil { try await Task.sleep(for: .milliseconds(10)) }
+    }
+    #expect(ai.model == .automatic && PhoneSetting.model(ai)?.note == "Haiku 5.5, and Sonnet 5.5 when thinking")
+    try await choose(.cloud(opus)) { _ in throw LocalTrial.Problem.toolsIgnored }
+    #expect(ai.model == .automatic && ai.modelProblem == "Opus 5.5 didn’t use Samantha’s tools, so it can’t act on the Mac. Automatic is still in use.")
+    #expect(PhoneSetting.model(ai)?.isProblem == true && PhoneSetting.model(ai)?.note == ai.modelProblem)
+    try await choose(.cloud(opus)) { _ in #expect(ai.trying?.name == "Opus 5.5" && PhoneSetting.model(ai)?.note == "Trying Opus 5.5" && ai.connection?.model == nil) }
+    #expect(ai.model == .cloud(opus) && ai.modelProblem == nil && ai.connection?.level == "low" && ai.models == [.automatic, .cloud(opus)])
+    #expect(AISettings(settings: store, folder: Folder().url).connection == ai.connection)
+
+    ai.use(.deepSeek)
+    #expect(ai.model == nil && ai.connection?.model == nil && ai.connection?.level == nil && PhoneSetting.model(ai)?.value == "DeepSeek Flash")
+    ai.use(.claude)
+    #expect(ai.model == .cloud(opus))
+    ai.choose(.cloud(haiku)) { _ in try await Task.sleep(for: .seconds(60)) }
+    #expect(ai.trying?.name == "Haiku 5.5")
+    ai.stopTrying()
+    #expect(ai.trying == nil && ai.model == .cloud(opus) && ai.modelProblem == nil)
+    ai.choose(.automatic)
+    #expect(ai.model == .automatic && ai.connection == Connection(.claude), "Thinking is off again")
+    try await choose(.cloud(haiku)) { _ in }
+    ai.disconnect(.claude)
+    ai.use(.claude)
+    #expect(ai.model == .automatic)
+}
+
+@MainActor @Test func theAIInUseHasItsModelAndThinkingRightUnderIt() async throws {
+    let own = LocalModel(name: "qwen3.5:9b", billions: 9, context: 32_768, levels: ["on"]), away = LocalModel(name: "gemma4:31b-cloud", context: 32_768)
+    func rows(_ connection: Connection?) async throws -> [PhoneSetting] {
+        let ai = AISettings(picture: connection, connected: connection.map { [$0.provider] } ?? [])
+        return try await AppModel(ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai).settings(on: nil).rows.map(\.shown).filter { $0.pane == "AI" }
+    }
+    let claude = try await rows(Connection(.claudePlan))
+    #expect(claude.filter { $0.kind != .note }.map(\.label) == ["Your own model", "Claude", "Model", "Thinking", "DeepSeek", "OpenAI", "Using Claude plan", "Used today", "Daily limit"])
+    #expect(claude.compactMap(\.section) == ["On your Mac", "Cloud", "Usage"] && claude.filter { $0.isUnder == true }.map(\.label) == ["Model", "Thinking"])
+    let mine = try await rows(Connection(.local, local: own))
+    #expect(mine.prefix(3).map(\.label) == ["Your own model", "Model", "Thinking"] && mine.prefix(2).map(\.note) == ["At localhost:11434", "Found on your server, quick for chat and simple steps"])
+    #expect(mine[3].label == "Nothing you say goes to an AI cloud.")
+    let sent = try await rows(Connection(.local, local: away))
+    #expect(sent[0].note == "In Ollama’s cloud" && sent[3].label.hasPrefix("What you say goes to Ollama’s cloud"))
+    #expect(try await !rows(nil).contains { ["Model", "Thinking"].contains($0.label) })
 }
 
 @MainActor @Test func leavingAPlanNeverTurnsToAPaidKey() {

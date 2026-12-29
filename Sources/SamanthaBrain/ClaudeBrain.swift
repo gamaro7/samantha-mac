@@ -2,19 +2,44 @@ import Foundation
 
 struct ClaudeBrain: Brain {
     static let haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-5", opus = "claude-opus-5-5"
-    static let levels = ["low", "medium", "high", "xhigh", "max"]
+    static let levels = ["low", "medium", "high", "xhigh", "max"], kinds = ["Haiku", "Sonnet", "Opus", "Fable"]
+    private static let thinkingOff = [haiku: "disabled", sonnet: "between_tools"]
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
     private static let fallbackBeta = "server-side-fallback-2026-07-01"
     static let longestEdge = 1_920
     let pictureEdge = longestEdge
 
-    private let level: String?
+    private let level: String?, model: CloudModel?
     private let events: EventStream
     private let key: String?
     private let runner = TurnRunner()
 
-    init(level: String? = nil, events: EventStream = EventStream(), key: String?) { (self.level, self.events, self.key) = (level, events, key) }
+    init(level: String? = nil, model: CloudModel? = nil, events: EventStream = EventStream(), key: String?) { (self.level, self.model, self.events, self.key) = (level, model, events, key) }
+
+    func models() async throws -> [CloudModel] {
+        var asked = URLRequest(url: Self.endpoint.deletingLastPathComponent().appending(path: "models").appending(queryItems: [URLQueryItem(name: "limit", value: "1000")]))
+        for (name, value) in try headers { asked.setValue(value, forHTTPHeaderField: name) }
+        return Self.models(in: try await events.check(asked, failure: Self.failure))
+    }
+
+    static func name(of id: String) -> String {
+        let parts = id.split(separator: "-").dropFirst().filter { $0.count < 8 || Int($0) == nil }
+        return "\(parts.prefix { Int($0) == nil }.map(\.capitalized).joined(separator: " ")) \(parts.filter { Int($0) != nil }.joined(separator: "."))"
+    }
+
+    static func models(in listed: Data) -> [CloudModel] {
+        let all = (try? JSONSerialization.jsonObject(with: listed) as? [String: Any])?["data"] as? [[String: Any]] ?? []
+        return CloudModel.newestOfEachKind(all.compactMap { model in
+            func can(_ path: String...) -> Bool {
+                let found = path.dropLast().reduce(model["capabilities"] as? [String: Any]) { $0?[$1] as? [String: Any] }?[path.last ?? ""] as? [String: Any]
+                return found?["supported"] as? Bool == true
+            }
+            let levels = Self.levels.filter { can("effort", $0) }
+            guard let id = model["id"] as? String, !levels.isEmpty, can("image_input"), can("thinking", "types", "adaptive") else { return nil }
+            return CloudModel(id: id, name: name(of: id), levels: levels, alwaysThinks: thinkingOff[id] == nil)
+        }, in: kinds)
+    }
 
     func prepare(instructions: String, tools: Toolset?) async throws {
         var body = self.body(TurnInput(instructions: instructions, text: "Ready?", tools: tools))
@@ -52,11 +77,11 @@ struct ClaudeBrain: Brain {
     }
 
     func body(_ input: TurnInput) -> [String: Any] {
-        let choice = Choice(input, chosen: level)
+        let choice = Choice(input, chosen: level, model: model)
         var body: [String: Any] = [
             "model": choice.model,
             "max_tokens": choice.longest,
-            "thinking": ["type": choice.thinks ? "adaptive" : "disabled"],
+            "thinking": ["type": choice.thinks ? "adaptive" : Self.thinkingOff[choice.model] ?? "disabled"],
             "output_config": ["effort": choice.effort],
             "stream": true,
             "system": [["type": "text", "text": input.instructions, "cache_control": ["type": "ephemeral"]] as [String: Any]],
@@ -64,13 +89,19 @@ struct ClaudeBrain: Brain {
         ]
         if let tools = input.tools { body["tools"] = Tools.anthropic(tools) }
         if input.mustAnswer { body["tool_choice"] = ["type": "none"] }
-        if choice.thinks { body["fallbacks"] = "default" }
+        if choice.thinks, choice.model != Self.haiku { body["fallbacks"] = "default" }
         return body
     }
 
+    private var headers: [String: String] {
+        get throws {
+            guard let key else { throw BrainError.notConnected }
+            return ["x-api-key": key, "anthropic-version": Self.version]
+        }
+    }
+
     private func request(_ body: [String: Any]) throws -> URLRequest {
-        guard let key else { throw BrainError.notConnected }
-        var headers = ["x-api-key": key, "anthropic-version": Self.version]
+        var headers = try headers
         if body["fallbacks"] != nil { headers["anthropic-beta"] = Self.fallbackBeta }
         return try EventStream.post(Self.endpoint, body, headers: headers)
     }
@@ -100,9 +131,9 @@ extension ClaudeBrain {
     struct Choice: Equatable, Sendable {
         let model: String, effort: String, thinks: Bool, longest: Int
 
-        init(_ input: TurnInput, chosen: String?) {
-            let level = input.level(chosen: chosen, of: levels), isMovedUp = chosen != nil && input.needsThinking
-            (model, effort, thinks) = (level == nil ? haiku : isMovedUp ? opus : sonnet, level ?? "low", level != nil)
+        init(_ input: TurnInput, chosen: String?, model picked: CloudModel?) {
+            let level = input.level(chosen: chosen, of: picked?.levels ?? levels, alwaysThinks: picked?.alwaysThinks == true), isMovedUp = chosen != nil && input.needsThinking
+            (model, effort, thinks) = (picked?.id ?? (level == nil ? haiku : isMovedUp ? opus : sonnet), level ?? "low", level != nil)
             longest = level == nil ? TurnInput.longestReply : TurnInput.longestThinking
         }
     }

@@ -91,12 +91,11 @@ whenSeen($('.saids .screen'),async el=>{const hills=el.querySelector('.hills');
   await wait(scrolls?1500:650);chip.classList.remove('on')}});
 
 const choices=$('.choices .body'),MODEL='qwen3.5:27b';
-const pane=mac=>g(mac,...['Claude','DeepSeek','OpenAI'].map(cloud=>cloud==='DeepSeek'?r(cloud,'Not connected',btn('Add key')):r(cloud,'Your plan or an API key',btn('Connect'))));
-const ready=()=>pane(r('On this Mac','Ollama, LM Studio or llama.cpp',btn('Set up')));
-const room=()=>{const shown=choices.innerHTML;choices.style.minHeight='';choices.innerHTML=pane(onThisMac(MODEL,true));choices.style.minHeight=choices.offsetHeight+'px';choices.innerHTML=shown};
-addEventListener('resize',room);choices.innerHTML=ready();room();
+const pane=own=>ownModel(own)+clouds();
+const room=()=>{const shown=choices.innerHTML;choices.style.minHeight='';choices.innerHTML=pane(settingUp(MODEL,true));choices.style.minHeight=choices.offsetHeight+'px';choices.innerHTML=shown};
+addEventListener('resize',room);choices.innerHTML=pane();room();
 whenSeen(choices,async el=>{await wait(900);await press(el.querySelector('.group>div:first-child .b'));
- el.innerHTML=pane(onThisMac(MODEL));await wait(1600);await press(el.querySelector('.local .b.go'));
- el.innerHTML=pane(onThisMac(MODEL,true));await wait(2200);
- el.innerHTML=pane(r('On this Mac',MODEL,two(val('In use'),btn('⋯'))));await wait(3800);el.innerHTML=ready()});
+ el.innerHTML=pane(settingUp(MODEL));await wait(1600);await press(el.querySelector('.local .b.go'));
+ el.innerHTML=pane(settingUp(MODEL,true));await wait(2200);
+ el.innerHTML=pane(r('Your own model','At localhost:11434',inUse('Your own model'))+modelRows('Found on your server',pop(MODEL)));await wait(3800);el.innerHTML=pane()});
 }

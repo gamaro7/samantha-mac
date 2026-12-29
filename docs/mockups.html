@@ -103,15 +103,19 @@
     <div class="foot"><div class="steps" role="img" aria-label="Step 3 of 6"><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div><button class="b go">Continue in background</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Connect an AI</h3>
-    <div class="group"><div><span>On this Mac<small>Ollama, LM Studio or llama.cpp</small></span><button class="b">Set up</button></div>
-    <div style="display:grid;gap:10px;justify-content:stretch"><div class="lr"><span>Claude<small>Your plan or an API key</small></span><button class="b">Cancel</button></div>
+    <p class="sh">On this Mac</p>
+    <div class="group"><div><span>Your own model<small>Ollama, LM Studio or llama.cpp</small></span><button class="b">Set up</button></div></div>
+    <p class="sub">Nothing you say goes to an AI cloud.</p>
+    <p class="sh">Cloud</p>
+    <div class="group"><div style="display:grid;gap:10px;justify-content:stretch"><div class="lr"><span>Claude<small>Your plan or an API key</small></span><button class="b">Cancel</button></div>
       <div class="lr"><span>Your Claude plan<small>Through Claude Code, signed in on this Mac</small></span><button class="b go">Use this plan</button></div><hr style="width:100%;margin:0;border:0;border-top:1px solid var(--line)">
       <div class="lr"><span>Or an API key</span><span class="inp" style="flex:1;max-width:58%;color:var(--soft)">Paste your Claude key</span></div>
       <div class="lr"><a class="lnk" href="https://platform.claude.com/settings/keys">Get a key</a><button class="b" disabled>Connect</button></div></div>
     <div><span>DeepSeek<small>Not connected</small></span><button class="b">Add key</button></div>
     <div><span>OpenAI<small>Your plan or an API key</small></span><button class="b">Connect</button></div></div>
-    <p class="sub">Keys and sign-ins stay on this Mac, with Samantha’s settings. Without an AI, instant commands such as “scroll down” still work.</p>
-    <div id="sent4"></div></div>
+    <p class="sub">What you say goes there as text, and the screen when a request needs it.<br>Keys and sign-ins stay on this Mac.</p>
+    <div id="sent4"></div>
+    <p class="sub">Without an AI, instant commands such as “scroll down” still work.</p></div>
     <div class="foot"><div class="steps" role="img" aria-label="Step 4 of 6"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div><button class="b">Skip for now</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Talk to me from anywhere</h3>
@@ -179,19 +183,14 @@
 <section class="band" style="padding-top:0"><div class="in">
 <h2>A smaller model on this Mac</h2>
 <p class="lead">Any model that reads pictures and uses tools connects. Below about 20 billion parameters, a quiet line says what it does best, while you choose it and once it is connected. Larger models show nothing extra.</p>
-<div class="two">
-<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, AI</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
-  <div class="lr"><span>On this Mac<small>Ollama, LM Studio or llama.cpp</small></span><button class="b">Cancel</button></div>
-  <div class="lr"><span>Server</span><span class="inp" style="flex:1;max-width:72%">http://localhost:11434/v1</span></div>
-  <div class="lr"><span>Model<small>Found on that server. It must read pictures and use tools</small></span><span class="val pop">qwen3.5:9b</span></div>
-  <p class="sub" style="margin:0">A 9.7B model is quick for chat and simple steps. Longer tasks go best from about 20B.</p>
-  <div class="lr"><a class="lnk" href="https://ollama.com/download">Get Ollama</a><button class="b go">Connect</button></div></div></div></div></div>
-<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, AI</span></header><div class="body"><div class="group">
-  <div><span>On this Mac<small>qwen3.5:9b, quick for chat and simple steps</small></span><span class="acts" style="flex:none;align-items:center"><span class="val">In use</span><button class="b" aria-label="More for On this Mac">⋯</button></span></div>
-  <div><span>Claude<small>Key saved on this Mac</small></span><button class="b">Use</button></div>
-  <div><span>DeepSeek<small>Not connected</small></span><button class="b">Add key</button></div>
-  <div><span>OpenAI<small>Your plan or an API key</small></span><button class="b">Connect</button></div></div></div></div>
+<div class="two" id="smallmodel">
 </div></div></section>
+
+<section class="band" style="padding-top:0" id="models"><div class="in">
+<h2>On this Mac or in the cloud, and which model</h2>
+<p class="lead">Settings, AI has two places to choose from: your own model, and the cloud. The AI in use shows its Model and Thinking right under its name. The list has the newest model of each kind the account can use, if it reads pictures and uses tools. Automatic stays the start for Claude and OpenAI. A chosen model does everything, and is kept only once it passes the same test as a model on this Mac.</p>
+<div class="two" id="modelrows"></div>
+</div></section>
 
 <section class="band" style="padding-top:0" id="plans"><div class="in">
 <h2>A plan instead of a key</h2>
@@ -289,14 +288,13 @@ function drawPhone(){const n=P[who].n,[s,o]=she();
  const key=(name,page)=>block(`<b style="font-weight:500">Or an API key</b>`,field(`Paste your ${name} key`),`<div class="lr">${link('Get a key',page)}${go('Connect',true)}</div>`);
  const person=(name,colour,about,...buttons)=>r(`<i class="dot" style="background:var(--c-${colour})"></i>${name}`,about,two(...buttons)),entry=(name,value)=>`<div><span>${name}</span><span class="val">${value}</span></div>`;
  const forget=(words,about,...buttons)=>r(words,about,two(...buttons)),moment=([at,k,by,words,more])=>`<div style="justify-content:start;align-items:start"><span style="color:${KIND[k][1]};margin-top:2px">${ic(KIND[k][0])}</span><span style="flex:1"><small>${by}, ${at}</small>${words}${more?`<small${k==='failed'?' style="color:var(--warn)"':''}>${more}</small>`:''}</span></div>`;
- const usual=g(r('Thinking','Off is fastest. Turns on by itself after two failed tries',pop('Off')),r('Using Claude plan','Shared with your other apps',btn('Manage usage')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off')));
  $('#phonerows').innerHTML=[
-  screen('AI','‹ Settings','AI',g(r('On your Mac','Ollama, LM Studio or llama.cpp',btn('Set up')),r('Claude','Claude plan, through Claude Code',two(val('In use'),btn('⋯',' aria-label="More for Claude"'))),r('DeepSeek','Not connected',btn('Add key')),r('OpenAI','Your plan or an API key',btn('Connect')))+note('Keys and sign-ins are kept only on your Mac. A key you paste here goes there encrypted, and never comes back.')+usual),
+  screen('AI','‹ Settings','AI',ownModel(undefined,'On your Mac')+clouds({claude:r('Claude','Claude plan, through Claude Code',inUse('Claude'))+modelRows(AUTOMATIC,pop('Automatic')),about:'Keys and sign-ins stay on your Mac. A key you paste here goes there encrypted, and never comes back.'})+usage('Claude')),
   screen('AI, Claude’s ⋯','‹ AI','Claude',sh('In use')+g(r('Claude plan','Through Claude Code','<span class="lnk" aria-label="In use">✓</span>'),r('API key','Key saved on your Mac',btn('Use')))+g(open('Manage usage','What you have used, on Claude’s website'),open('Change key…',''),open('Billing','For the API key'))+g(open('Stop using the plan…',''),open('Remove key…',''))),
   screen('AI, connecting Claude','‹ AI','Claude',g(r('Your Claude plan','Through Claude Code, signed in on your Mac',go('Use this plan')),key('Claude','https://platform.claude.com/settings/keys')),{why:'Without Claude Code on your Mac, the first row says so, with a link to install it there.'}),
   screen('AI, connecting OpenAI','‹ AI','OpenAI',g(block('<span>Your ChatGPT plan<small>No key needed</small></span>','<button class="b" style="background:#000;color:#fff">Continue with ChatGPT</button>'),key('OpenAI','https://platform.openai.com/api-keys'))),
   screen('AI, after Continue with ChatGPT','‹ AI','OpenAI',g(...[['Sign in to ChatGPT','Then come back to this page.',btn('Open')],['Copy the address it ends on','That last page can’t load on a phone. Its address, starting with 127.0.0.1, is all your Mac needs.'],['Paste it here','']].map(([title,about,button=''],i)=>`<div style="justify-content:start;align-items:start"><b style="color:var(--acc);min-width:16px">${i+1}</b><span style="flex:1">${title}${about?`<small>${lines(about)}</small>`:''}</span>${button}</div>`),block(field('http://127.0.0.1…'),`<div class="lr">${btn('Cancel')}${go('Connect',true)}</div>`))),
-  screen('AI, a model on your Mac','‹ AI','On your Mac',g(block('<b style="font-weight:500">Server</b>',field('http://localhost:11434/v1',true)),r('Model','Found on that server. It must read pictures and use tools',pop('qwen3.5:27b')),`<div>${link('Get Ollama','https://ollama.com/download')}${go('Connect')}</div>`)),
+  screen('AI, a model on your Mac','‹ AI','Your own model',g(block('<b style="font-weight:500">Server</b>',field('http://localhost:11434/v1',true)),r('Model','Found on that server. It must read pictures and use tools',pop('qwen3.5:27b')),`<div>${link('Get Ollama','https://ollama.com/download')}${go('Connect')}</div>`)),
   screen('Characters','‹ Settings','Characters',g(...Object.entries(P).map(([k,p])=>person(p.n,k,`“${p.w}”`,k===who?val('In use'):btn('Use'),btn('Edit'))))+`<div class="acts">${btn('New character')}${btn('Import…')}</div>`+g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer')))),
   screen('Characters, Edit','‹ Characters',n,g(entry('Name',n),entry('Calls you',P[who].y),r('Voice','',two(pop(voice(P[who].v).n),btn('Play'))),entry('Colour',`<span class="pop">${P[who].c}</span>`),block('<span>Wake phrase<small>Saved untried from here. Say it at the Mac to check that it’s heard</small></span>',field(P[who].w,true)),block('Personality',`<span class="inp" style="min-height:92px;max-height:92px;overflow:hidden;color:var(--soft)">${esc(P[who].p.slice(0,150))}…</span>`),block('How it speaks',`<span class="inp" style="min-height:68px;max-height:68px;overflow:hidden;color:var(--soft)">${esc(P[who].r.slice(0,110))}…</span>`))+`<div class="acts">${btn('Cancel')}${go('Save')}</div>`+g(open('Export…','Downloads a copy'),open('Reset to original…','Your changes are lost')),{why:'A character you made has Delete… in place of Reset.'}),
   screen('Control, its last part','‹ Settings','Control',sh(`Apps ${s} never looks at`)+g(r('Password managers','',val('Always')),r('Notes','',btn('Remove')),`<div>${btn('Add app…')}</div>`)),
@@ -312,26 +310,44 @@ function drawPhone(){const n=P[who].n,[s,o]=she();
   screen('Permissions','‹ Settings','Permissions',g(...PERMS.map(([name,why])=>r(name,why,ok('Allowed'))))+note('macOS changes these only on the Mac’s own screen, under Privacy & Security in System Settings.')),
   screen('General and Voice, their last rows','‹ Settings','General',versionRow('new')+sh('Voice, Ears and voice')+g(r('Listening','Turns what you say into text',ok('Ready')),r('Voice','Speaks the replies',ok('Ready'))),{why:'Update asks for Face ID, as it does today.'})].join('')}
 
-function drawPlans(){const more=n=>btn('⋯',` aria-label="More for ${n}"`),used=n=>two(val('In use'),more(n)),deep=r('DeepSeek','Not connected',btn('Add key'));
- const mine=r('On this Mac','Ollama, LM Studio or llama.cpp',btn('Set up')),window=(title,body)=>`<div><h3>${title}</h3><div class="win" style="margin-top:12px"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, AI</span></header><div class="body">${body}</div></div></div>`;
- const menu=rows=>`<div class="menu" style="justify-self:end;margin-left:auto;width:fit-content">${rows.map(x=>x?`<div><span>${x}</span></div>`:'<hr>').join('')}</div>`;
+const aiWindow=(title,body)=>`<div><h3>${title}</h3><div class="win" style="margin-top:12px"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, AI</span></header><div class="body">${body}</div></div></div>`;
+const menuUnder=(chosen,...all)=>`<div class="menu" style="margin:8px 14px 8px auto;width:fit-content;display:block;min-height:0">${all.map(x=>x?`<div><span><b class="ck">${x===chosen?'✓':''}</b>${x}</span></div>`:'<hr>').join('')}</div>`;
+const ownInUse=(model,about='')=>r('Your own model','At localhost:11434',inUse('Your own model'))+modelRows('Found on your server'+about,pop(model));
+function drawModels(){const warn=t=>`<span style="color:var(--warn)">${lines(t)}</span>`,small='quick for chat and simple steps';
+ const always=['This model always thinks. Low is fastest',pop('Low')],claude=(...settings)=>ownModel()+clouds({claude:r('Claude','Claude plan, through Claude Code',inUse('Claude'))+modelRows(...settings)})+usage('Claude');
+ const kinds=['Automatic','','Haiku 5.5','Sonnet 5.5','Opus 5.5','Fable 5.2'];
+ $('#modelrows').innerHTML=[
+  aiWindow('Nothing connected yet',ownModel()+clouds()+usage()),
+  aiWindow('Claude in use',claude(AUTOMATIC,pop('Automatic'))),
+  aiWindow('Your own model in use',ownModel(ownInUse('qwen3.5:27b'))+clouds()+usage()),
+  aiWindow('Choosing a model',claude(AUTOMATIC,pop('Automatic'),THINKING,menuUnder('Automatic',...kinds))),
+  aiWindow('While it is tried',claude('Trying Opus 5.5',two('<i class="spin"></i>',btn('Cancel')))),
+  aiWindow('A model that always thinks',claude('Does everything you ask',pop('Opus 5.5'),always)),
+  aiWindow('A model that doesn’t pass',claude(warn('Opus 5.5 didn’t use Samantha’s tools, so it can’t act on the Mac. Automatic is still in use.'),pop('Automatic'))),
+  aiWindow('An AI with one model that fits',ownModel()+clouds({deep:r('DeepSeek','Key saved on this Mac',inUse('DeepSeek'))+modelRows('Its only one that reads pictures',val('DeepSeek Flash'))})+usage())].join('');
+ $('#smallmodel').innerHTML=[
+  aiWindow('While you choose it',ownModel(settingUp('qwen3.5:9b',false,`<p class="sub" style="margin:0">A 9.7B model is ${small}.<br>Longer tasks go best from about 20B.</p>`))+clouds()),
+  aiWindow('Once it is connected',ownModel(ownInUse('qwen3.5:9b',`, ${small}`))+clouds({claude:r('Claude','Key saved on this Mac',two(btn('Use'),btn('⋯',' aria-label="More for Claude"')))}))].join('')}
+
+function drawPlans(){
  const open=(name,button,about,page,problem='')=>`<div style="display:grid;gap:12px;justify-content:stretch"><div class="lr"><span>${name}<small>Your plan or an API key</small></span>${btn('Cancel')}</div>
   <div class="lr"><span>${about}</span>${button}</div><hr style="width:100%;margin:0;border:0;border-top:1px solid var(--line)">
   <div class="lr"><span>Or an API key</span><span class="inp" style="flex:1;max-width:58%;color:var(--soft)">Paste your ${name} key</span></div>
   <div class="lr"><a class="lnk" href="${page}">Get a key</a><button class="b" disabled>Connect</button></div>${problem&&`<span style="color:var(--warn)">${problem}</span>`}</div>`;
  const chatGPT='<button class="b" style="background:#000;color:#fff">Continue with ChatGPT</button>',claude='<button class="b go">Use this plan</button>';
- const thinking=(plan,manage)=>g(r('Thinking','Off is fastest. Turns on by itself after two failed tries',pop('Off')),r(`Using ${plan}`,'Shared with your other apps',manage),r('Used today','',val('48,200 tokens')));
+ const pane=rows=>ownModel()+clouds(rows),chatGPTInUse=r('OpenAI','ChatGPT plan, amy@example.com',inUse('OpenAI')),claudeInUse=r('Claude','Claude plan, through Claude Code',inUse('Claude'));
+ const keys='https://platform.claude.com/settings/keys',openAIKeys='https://platform.openai.com/api-keys',openAI=problem=>open('OpenAI',chatGPT,'Your ChatGPT plan<small>No key needed</small>',openAIKeys,problem);
  $('#planrows').innerHTML=[
-  window('Before connecting',g(mine,r('Claude','Your plan or an API key',btn('Connect')),deep,r('OpenAI','Your plan or an API key',btn('Connect')))),
-  window('OpenAI, after Connect',g(mine,r('Claude','Your plan or an API key',btn('Connect')),deep,open('OpenAI',chatGPT,'Your ChatGPT plan<small>No key needed</small>','https://platform.openai.com/api-keys'))),
-  window('While the browser is open',g(mine,r('Claude','Your plan or an API key',btn('Connect')),deep,r('OpenAI','Finish signing in, in your browser',two('<i class="spin"></i>',btn('Cancel'))))),
-  window('Once, after the first sign-in',`<h3>You’re using your ChatGPT plan</h3><p class="sub">What you ask uses your ChatGPT plan, shared with your other apps. See or limit it in ChatGPT’s settings.</p><div class="acts" style="justify-content:flex-end">${btn('Manage usage')}<button class="b go">Got it</button></div>`),
-  window('ChatGPT plan in use',g(mine,r('Claude','Your plan or an API key',btn('Connect')),deep,r('OpenAI','ChatGPT plan, amy@example.com',used('OpenAI')))+menu(['Manage usage','Add an API key…','','Sign out…'])+thinking('ChatGPT plan',btn('Manage usage'))),
-  window('Claude, after Connect',g(mine,open('Claude',claude,'Your Claude plan<small>Through Claude Code, signed in on this Mac</small>','https://platform.claude.com/settings/keys'),deep,r('OpenAI','Your plan or an API key',btn('Connect')))),
-  window('Claude Code, not signed in',g(mine,open('Claude',btn('Open Terminal'),'Your Claude plan<small>Sign in to Claude Code first: run claude in Terminal, then come back</small>','https://platform.claude.com/settings/keys'),deep,r('OpenAI','Your plan or an API key',btn('Connect')))),
-  window('Claude, without Claude Code',g(mine,open('Claude','<a class="lnk" style="flex:none" href="https://code.claude.com/docs/en/setup#install-claude-code">How to install</a>','Your Claude plan<small>To use it, install the latest Claude Code for Mac</small>','https://platform.claude.com/settings/keys'),deep,r('OpenAI','Your plan or an API key',btn('Connect')))),
-  window('A ChatGPT account without a plan that works',g(mine,r('Claude','Your plan or an API key',btn('Connect')),deep,open('OpenAI',chatGPT,'Your ChatGPT plan<small>No key needed</small>','https://platform.openai.com/api-keys','This account has no plan Samantha can use. Try another account, or add a key.'))),
-  window('Claude’s ⋯, with a plan and a key',g(mine,r('Claude','Claude plan, through Claude Code',used('Claude')),deep,r('OpenAI','ChatGPT plan, amy@example.com',two(btn('Use'),more('OpenAI'))))+menu(['<b class="ck">✓</b>Claude plan','<b class="ck"></b>API key','','Manage usage','Change key…','Billing','','Stop using the plan…','Remove key…']))].join('');
+  aiWindow('Before connecting',pane()),
+  aiWindow('OpenAI, after Connect',pane({open:openAI()})),
+  aiWindow('While the browser is open',pane({open:r('OpenAI','Finish signing in, in your browser',two('<i class="spin"></i>',btn('Cancel')))})),
+  aiWindow('Once, after the first sign-in',`<h3>You’re using your ChatGPT plan</h3><p class="sub">What you ask uses your ChatGPT plan, shared with your other apps. See or limit it in ChatGPT’s settings.</p><div class="acts" style="justify-content:flex-end">${btn('Manage usage')}<button class="b go">Got it</button></div>`),
+  aiWindow('ChatGPT plan in use',pane({open:chatGPTInUse+menuUnder('','Manage usage','Add an API key…','','Sign out…')+modelRows('GPT-6 Luna, and GPT-6.1 Terra when thinking',pop('Automatic'))})+usage('ChatGPT')),
+  aiWindow('Claude, after Connect',pane({claude:open('Claude',claude,'Your Claude plan<small>Through Claude Code, signed in on this Mac</small>',keys)})),
+  aiWindow('Claude Code, not signed in',pane({claude:open('Claude',btn('Open Terminal'),'Your Claude plan<small>Sign in to Claude Code first: run claude in Terminal, then come back</small>',keys)})),
+  aiWindow('Claude, without Claude Code',pane({claude:open('Claude','<a class="lnk" style="flex:none" href="https://code.claude.com/docs/en/setup#install-claude-code">How to install</a>','Your Claude plan<small>To use it, install the latest Claude Code for Mac</small>',keys)})),
+  aiWindow('A ChatGPT account without a plan that works',pane({open:openAI('This account has no plan Samantha can use. Try another account, or add a key.')})),
+  aiWindow('Claude’s ⋯, with a plan and a key',pane({claude:claudeInUse+menuUnder('Claude plan','Claude plan','API key','','Manage usage','Change key…','Billing','','Stop using the plan…','Remove key…')+modelRows(AUTOMATIC,pop('Automatic')),open:r('OpenAI','ChatGPT plan, amy@example.com',two(btn('Use'),btn('⋯',' aria-label="More for OpenAI"')))}))].join('');
  const drop=(isSmall,words,small,fix)=>`<div class="pill${isSmall?' small':''}"><div class="top"><canvas data-l="problem" aria-hidden="true"></canvas><div class="txt">${words}<small>${small}</small></div>${b(fix)}</div></div>`;
  $('#plandrops').innerHTML=[['The plan’s limit','Your ChatGPT plan’s limit is reached','Instant commands still work','Manage usage'],['Signed out','ChatGPT needs you to sign in again','Instant commands still work','Sign in']]
   .map(([title,...words])=>`<div class="update"><h3>${title}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon('problem')}</span>${BATTERY}<span>14:20</span></div>${drop(true,...words)}<span style="justify-self:center;margin-top:8px">${drop(false,...words)}</span></div></div>`).join('')}
@@ -357,7 +373,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist()}
+ drawPill();drawLayout();drawModels();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;

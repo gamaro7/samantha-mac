@@ -20,6 +20,13 @@ struct ProviderGroup {
     var hint: String { "Paste your \(keyed.name) key" }
     var getOne: String { isLocal ? "Get Ollama" : "Get a key" }
 
+    static let aboutCloud = "What you say goes there as text, and the screen when a request needs it. Keys and sign-ins stay on this Mac."
+
+    static func aboutOwn(_ local: LocalModel?) -> String {
+        guard let local, !local.staysOnThisMac else { return "Nothing you say goes to an AI cloud." }
+        return "What you say goes to \(Connection(.local, local: local).receiver) as text, and the screen when a request needs it."
+    }
+
     static let aboutModels = "Found on that server. It must read pictures and use tools"
 
     var about: String {
@@ -28,8 +35,8 @@ struct ProviderGroup {
         if shown.plan != nil { return ([shown.name] + [detail(of: shown)].filter { !$0.isEmpty }).joined(separator: ", ") }
         guard isLocal else { return "Key saved on this Mac" }
         guard let local = ai.local else { return "" }
-        let place = local.staysOnThisMac ? nil : local.isCloud ? "in Ollama’s cloud" : "at \(local.host)"
-        return [local.name, place, LocalModel.isSmall(local.billions) ? LocalModel.strengths : nil].compactMap { $0 }.joined(separator: ", ")
+        let place = local.isCloud ? "in Ollama’s cloud" : "at \([local.host, local.server.port.map(String.init)].compactMap(\.self).joined(separator: ":"))"
+        return isInUse ? place.prefix(1).uppercased() + place.dropFirst() : "\(local.name), \(place)"
     }
 
     func detail(of provider: Connection.Provider) -> String { provider == .claudePlan ? "through Claude Code" : provider == .chatGPT ? ai.planAccount ?? "" : "Key saved on this Mac" }
@@ -61,7 +68,7 @@ struct ProviderGroup {
         switch choice {
         case .use(let provider): provider.plan == nil ? "API key" : provider.name
         case .usage: "Manage usage"
-        case .connect(let provider): provider.plan.map { "Connect your \($0.rawValue) plan…" } ?? (!connected.contains(provider) ? "Add an API key…" : isLocal ? "Change model…" : "Change key…")
+        case .connect(let provider): provider.plan.map { "Connect your \($0.rawValue) plan…" } ?? (!connected.contains(provider) ? "Add an API key…" : isLocal ? "Change server…" : "Change key…")
         case .billing: "Billing"
         case .leave(let provider): isLocal ? "Remove…" : provider.plan == nil ? "Remove key…" : provider == .chatGPT ? "Sign out…" : "Stop using the plan…"
         }

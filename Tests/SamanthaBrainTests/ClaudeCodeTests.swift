@@ -13,8 +13,8 @@ private final class SoftClaude: Sendable {
         cd "$(dirname "$0")"
         if [ "$1" = --version ]; then cat version; exit; fi
         if [ "$1" = auth ]; then cat status; exit; fi
-        echo "$*" >> arguments
         env > environment
+        echo "$*" >> arguments
         while IFS= read -r line; do
           printf '%s\n' "$line" >> heard
           case "$line" in
@@ -26,13 +26,13 @@ private final class SoftClaude: Sendable {
         """#
 
     init(
-        _ answer: [String] = [], status: String = "{}", version: String = "2.1.296", account: String = #"{"subscriptionType":"Claude Pro","apiProvider":"firstParty"}"#, ends: Bool = false
+        _ answer: [String] = [], status: String = "{}", version: String = "2.1.296", account: String = #"{"subscriptionType":"Claude Pro","apiProvider":"firstParty"}"#, models: String = "[]", ends: Bool = false
     ) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Self.script.write(to: folder.appending(path: "claude"), atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: "claude").path)
         try (answer.joined(separator: "\n") + "\n").write(to: folder.appending(path: "answer"), atomically: true, encoding: .utf8)
-        let started = #"{"type":"control_response","response":{"subtype":"success","request_id":"start","response":{"claude_code_version":"\#(version)","account":\#(account)}}}"#
+        let started = #"{"type":"control_response","response":{"subtype":"success","request_id":"start","response":{"claude_code_version":"\#(version)","account":\#(account),"models":\#(models)}}}"#
         try (started + "\n").write(to: folder.appending(path: "started"), atomically: true, encoding: .utf8)
         try "\(version) (Claude Code)\n".write(to: folder.appending(path: "version"), atomically: true, encoding: .utf8)
         try status.write(to: folder.appending(path: "status"), atomically: true, encoding: .utf8)
@@ -71,6 +71,29 @@ private let end = [streamed(#"{"type":"message_delta","delta":{"stop_reason":"en
 private let plain = [start, words] + end
 
 @Suite(.timeLimit(.minutes(2))) struct ClaudeCodeTests {
+    @Test func aPlansModelsComeFromClaudeCodeWithoutAQuestion() async throws {
+        func model(_ value: String, _ id: String, _ more: String = "") -> String {
+            #"{"value":"\#(value)","resolvedModel":"\#(id)","supportedEffortLevels":["low","high"],"supportsAdaptiveThinking":true\#(more)}"#
+        }
+        let listed = [
+            model("default", "claude-opus-5-5"), model("opus", "claude-opus-5-5"), model("opus-new", "claude-opus-5-6", #","disabled":true"#), model("sonnet", "claude-sonnet-5-5"),
+            model("haiku", "claude-haiku-5-5", #","supportsThinkingOff":true"#), #"{"value":"old","resolvedModel":"claude-haiku-4-5-20251001"}"#,
+        ]
+        let claude = try SoftClaude(models: "[\(listed.joined(separator: ","))]")
+        let models = try await ClaudeCode.models(of: claude.program)
+        #expect(models.map(\.name) == ["Haiku 5.5", "Sonnet 5.5", "Opus 5.5"] && models.map(\.alwaysThinks) == [false, true, true] && models.allSatisfy { $0.levels == ["low", "high"] })
+        #expect(!claude.heard.contains { $0["type"] as? String == "user" } && !claude.text("environment").contains("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"))
+        let signedOut = try SoftClaude(account: "{}")
+        await #expect(throws: BrainError.signedOut(.claude)) { try await ClaudeCode.models(of: signedOut.program) }
+        await #expect(throws: BrainError.signedOut(.claude)) { try await ClaudeCode.models(of: nil) }
+    }
+
+    @Test func theChosenModelAnswersEveryTurnOnAPlan() async throws {
+        let claude = try SoftClaude(plain), opus = CloudModel(id: "claude-opus-5-5", name: "Opus 5.5", levels: ["low", "high"], alwaysThinks: true)
+        #expect(await collect(ClaudeCodeBrain(model: opus, program: claude.program)).error == nil)
+        #expect(claude.text("arguments").contains("--model claude-opus-5-5") && claude.text("arguments").contains("--effort low") && !claude.text("environment").contains("DISABLE_THINKING"))
+    }
+
     @Test func aTurnGoesThroughClaudeCodeAndHerToolsComeBackAsActions() async throws {
         let claude = try SoftClaude([start, words] + press + end)
         let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)

@@ -54,7 +54,10 @@ public struct TurnInput: Sendable {
 
     static let longestReply = 2_048, longestThinking = 32_768
 
-    func level(chosen: String?, of levels: [String]) -> String? { isAside ? nil : chosen ?? (needsThinking ? levels.first : nil) }
+    func level(chosen: String?, of levels: [String], alwaysThinks: Bool = false) -> String? {
+        let least = alwaysThinks ? levels.first : nil
+        return isAside ? least : chosen ?? (needsThinking ? levels.first : least)
+    }
 }
 
 public struct Usage: Equatable, Sendable {

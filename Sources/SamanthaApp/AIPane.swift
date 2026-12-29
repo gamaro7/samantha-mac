@@ -9,17 +9,8 @@ struct AIPane: View {
 
     var body: some View {
         Form {
-            Section {
-                ForEach(Connection.Provider.rows, id: \.self) { ProviderRow(providers: $0, ai: ai) }
-            } footer: {
-                Note("Keys and sign-ins stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text, and the screen when a request needs it.")
-            }
-            Section {
-                let thinking = PhoneSetting.thinking(ai.connection)
-                Picker(selection: Binding { ai.connection?.level } set: { ai.setThinking($0) }) {
-                    ForEach(PhoneSetting.levels(of: ai.connection), id: \.0) { Text($0.1).tag($0.0) }
-                } label: { rowTitle(thinking) }
-                .disabled(thinking.isDisabled)
+            AISections(ai: ai, hasSettings: true)
+            Section("Usage") {
                 if let provider = ai.connection?.provider, let plan = provider.plan, let usage = provider.billingPage {
                     LabeledContent {
                         Button("Manage usage") { NSWorkspace.shared.open(usage) }
@@ -34,6 +25,59 @@ struct AIPane: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: ai.knowsModels, initial: true) { Task { await ai.findOffered() } }
+    }
+}
+
+struct AISections: View {
+    let ai: AISettings
+    var hasSettings = false
+
+    var body: some View {
+        Section {
+            rows([.local])
+        } header: { Text("On this Mac") } footer: { Note(ProviderGroup.aboutOwn(ai.local)) }
+        Section {
+            ForEach(Connection.Provider.cloud, id: \.self, content: rows)
+        } header: { Text("Cloud") } footer: { Note(ProviderGroup.aboutCloud) }
+    }
+
+    @ViewBuilder private func rows(_ providers: [Connection.Provider]) -> some View {
+        ProviderRow(providers: providers, ai: ai)
+        if hasSettings, ProviderGroup(providers: providers, ai: ai).isInUse, let connection = ai.connection {
+            ModelRows(ai: ai, connection: connection).padding(.leading, 24)
+        }
+    }
+}
+
+private struct ModelRows: View {
+    let ai: AISettings, connection: Connection
+
+    var body: some View {
+        if let row = PhoneSetting.model(ai) {
+            if let model = ai.model {
+                if ai.trying == nil {
+                    Picker(selection: Binding { model } set: { ai.choose($0) }) {
+                        ForEach(ai.models, id: \.self) { choice in
+                            Text(choice.name).tag(choice)
+                            if choice == .automatic { Divider() }
+                        }
+                    } label: { rowTitle(row, isProblem: row.isProblem == true) }
+                } else {
+                    LabeledContent {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Button("Cancel") { ai.stopTrying() }
+                        }
+                    } label: { rowTitle(row) }
+                }
+            } else { LabeledContent { Text(row.value) } label: { rowTitle(row) } }
+        }
+        let thinking = PhoneSetting.thinking(connection)
+        Picker(selection: Binding { connection.level } set: { ai.setThinking($0) }) {
+            ForEach(PhoneSetting.levels(of: connection), id: \.0) { Text($0.1).tag($0.0) }
+        } label: { rowTitle(thinking) }
+        .disabled(thinking.isDisabled)
     }
 }
 

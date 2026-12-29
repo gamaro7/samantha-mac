@@ -187,6 +187,15 @@ import Testing
         #expect(openAI.plan.account.request == PlanRequest(quick: "plan-best", thinking: OpenAIBrain.thinking, effort: "none", tools: .added))
     }
 
+    @Test func aPlanOffersTheModelsSheKnowsThatItLists() async throws {
+        openAI.given.withLock { $0.models = ["gpt-6.3-astra", OpenAIBrain.quick, "plan-best"] }
+        let plan = openAI.plan
+        try await connect(plan)
+        #expect(try await plan.cloudModels().map(\.name) == ["GPT-6 Luna", "GPT-6.3 Astra"])
+        let body = (plan.brain(model: OpenAIBrain.models[3]) as? OpenAIBrain)?.body(TurnInput(instructions: "fixed", text: "now"))
+        #expect(body?["model"] as? String == "gpt-6.3-astra" && (body?["reasoning"] as? [String: Any])?["effort"] as? String == "low")
+    }
+
     @Test func aPlanThatCannotAnswerIsSignedOutAgain() async throws {
         for (reply, refusals, error) in [
             (SoftOpenAI.refused("bad", status: 400), 6, "failed(status: 400"),
