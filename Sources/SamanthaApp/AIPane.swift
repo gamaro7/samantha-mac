@@ -56,13 +56,15 @@ private struct ModelRows: View {
     var body: some View {
         if let row = PhoneSetting.model(ai) {
             if let model = ai.model {
-                if ai.trying == nil {
+                if ai.trying == nil, row.tags != nil {
+                    LabeledContent { ModelButton(ai: ai, row: row) } label: { rowTitle(row, isProblem: row.isProblem == true) }
+                } else if ai.trying == nil {
                     Picker(selection: Binding { model } set: { ai.choose($0) }) {
                         ForEach(ai.models, id: \.self) { choice in
-                            Text(choice.name).tag(choice)
+                            Text(choice.inFull(connection)).tag(choice)
                             if choice == .automatic { Divider() }
                         }
-                    } label: { rowTitle(row, isProblem: row.isProblem == true) }
+                    } label: { rowTitle(row, isProblem: row.isProblem == true) } currentValueLabel: { Text(model.name) }
                 } else {
                     LabeledContent {
                         HStack {

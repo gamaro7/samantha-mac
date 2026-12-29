@@ -92,11 +92,11 @@ whenSeen($('.saids .screen'),async el=>{const hills=el.querySelector('.hills');
   await wait(scrolls?1500:650);chip.classList.remove('on')}});
 
 const choices=$('.choices .body'),MODEL='qwen3.5:27b';
-const pane=own=>ownModel(own)+clouds();
-const room=()=>{const shown=choices.innerHTML;choices.style.minHeight='';choices.innerHTML=pane(settingUp(MODEL,true));choices.style.minHeight=choices.offsetHeight+'px';choices.innerHTML=shown};
+const pane=own=>ownModel(own)+clouds(),viaVenice=ownModel()+clouds({venice:r('Venice','Key saved on this Mac',inUse('Venice'))+modelRows(VENICES+meaning('Private','Uncensored'),picked('Automatic','Private','Uncensored'))});
+const room=()=>{const shown=choices.innerHTML;choices.style.minHeight='';choices.style.minHeight=Math.max(...[pane(settingUp(MODEL,true)),viaVenice].map(tallest=>{choices.innerHTML=tallest;return choices.offsetHeight}))+'px';choices.innerHTML=shown};
 addEventListener('resize',room);choices.innerHTML=pane();room();
 whenSeen(choices,async el=>{await wait(900);await press(el.querySelector('.group>div:first-child .b'));
  el.innerHTML=pane(settingUp(MODEL));await wait(1600);await press(el.querySelector('.local .b.go'));
  el.innerHTML=pane(settingUp(MODEL,true));await wait(2200);
- el.innerHTML=pane(r('Your own model','At localhost:11434',inUse('Your own model'))+modelRows('Found on your server',pop(MODEL)));await wait(3800);el.innerHTML=pane()});
+ el.innerHTML=pane(r('Your own model','At localhost:11434',inUse('Your own model'))+modelRows('Found on your server',pop(MODEL)));await wait(3800);el.innerHTML=viaVenice;await wait(4200);el.innerHTML=pane()});
 }

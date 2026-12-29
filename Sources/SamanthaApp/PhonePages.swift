@@ -48,6 +48,7 @@ extension AppModel {
         switch (page.pane, page.kind) {
         case (.ai, "connect"): connecting(page)
         case (.ai, "chatgpt"): signingIn
+        case (.ai, "models"): MarkedModel.all(ai).isEmpty ? nil : ("Model", models(matching: page.fields["Search"] ?? ""))
         case (.ai, _): group(of: page.kind).map { ($0.keyed.name, choices(of: $0)) }
         case (.profiles, "new"): ("New character", editing(store.copy(of: status.profile), isNew: true))
         case (.profiles, "edit"): store[page.item].map { ($0.name, editing($0)) }
@@ -156,8 +157,8 @@ extension AppModel {
     var modelRows: [SettingRow] {
         guard let connection = ai.connection, let model = PhoneSetting.model(ai) else { return [] }
         return [
-            SettingRow(model) { [ai] name in
-                try await ai.chooseFromADevice(name)
+            model.tags != nil ? SettingRow(model, [.opens(model.label, "models")]) : SettingRow(model) { [ai] name in
+                if let new = ai.models.first(where: { $0.name == name }) { try await ai.chooseFromADevice(new) }
                 return nil
             },
             SettingRow(.thinking(connection)) { [ai] name in
@@ -165,6 +166,16 @@ extension AppModel {
                 return nil
             },
         ]
+    }
+
+    private func models(matching search: String) -> [SettingRow] {
+        let field = SettingRow(PhoneSetting(.ai, "Search", .search, value: search).with(\.hint, PhoneSetting.searchModels).with(\.isLive, true))
+        let meanings = CloudModel.Mark.allCases.map { SettingRow(PhoneSetting(.ai, $0.meaning, .note).with(\.tags, [$0.rawValue])) }
+        let rows = MarkedModel.all(ai, matching: search).map { model in
+            let row = PhoneSetting(.ai, model.choice.name, note: model.about, .info, value: model.isChosen ? "✓" : "", key: model.id).with(\.tags, model.marks.map(\.rawValue))
+            return SettingRow(row, [.act(model.choice.name, next: "") { [ai] in try await ai.chooseFromADevice(model.choice) }])
+        }
+        return [field] + meanings + (rows.isEmpty ? [SettingRow(PhoneSetting(.ai, PhoneSetting.noModel, .note))] : rows.titled())
     }
 
     private func rows(of providers: [Connection.Provider]) -> [SettingRow] {

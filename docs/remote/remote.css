@@ -91,7 +91,8 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 body:has(.layer:not([hidden]),.gate:not([hidden])) #asked:not(:empty){visibility:visible;position:fixed;inset:auto 0 0;z-index:6;box-sizing:border-box;max-width:588px;margin:0 auto;padding:14px 14px max(14px,env(safe-area-inset-bottom))}
 .group>button,.group>a{display:flex;box-sizing:border-box;text-decoration:none;align-items:center;gap:10px;width:100%;min-height:50px;padding:11px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .layer .group>*+*{border-top:1px solid var(--line)}
-.group>button>span:not(.chev),.group>a>span:not(.chev){flex:1}
+.group>button>span:not(.chev,.tags,.val),.group>a>span:not(.chev){flex:1}
+.group>button>.tags{max-width:42%}.group>button>.ck{flex:none;margin-right:-8px}
 .list svg{color:var(--tint);flex:none}
 .chev{color:var(--soft)}
 .group select{flex:none;max-width:55%;font:inherit;font-size:15px}

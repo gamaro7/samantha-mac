@@ -600,6 +600,7 @@
   const box = (row, type) => `<input class="inp" type="${type}" data-field="${html(row.label)}" aria-label="${html(row.label)}" placeholder="${html(row.hint)}" maxlength="${LONGEST}" autocomplete="off" autocapitalize="off" spellcheck="false">`
 
   function loose(row) {
+    if (row.kind === 'note' && row.tags) return `<div class="labels">${tags(...row.tags.map(html))}<span>${html(row.label)}</span></div>`
     if (row.kind === 'note') return row.isProblem ? `<p class="sub bad">${lines(html(row.label))}</p>` : note(html(row.label))
     if (row.kind === 'search') return box(row, 'search')
     const buttons = (row.buttons ?? []).map(button => press(row, button)).join('')
@@ -636,7 +637,10 @@
 
   function whole(row, words) {
     const [button] = row.buttons, end = '<span class="chev">›</span>'
-    return button.link ? `<a ${web(button)}>${words}${end}</a>` : `<button ${pressing(row, button)}>${words}${end}</button>`
+    if (button.link) return `<a ${web(button)}>${words}${end}</a>`
+    const labels = row.tags ? tags(...row.tags.map(html)) : '', place = row.isUnder ? ' class="under"' : ''
+    if (labels && !button.page) return `<button ${pressing(row, button)}${row.value ? ' aria-current="true"' : ''}><b class="ck">${html(row.value)}</b>${words}${labels}</button>`
+    return `<button${place} ${pressing(row, button)}>${words}${labels ? `<span class="val picked"><span>${html(row.value)}${labels}</span></span>` : ''}${end}</button>`
   }
 
   function press(row, button) {

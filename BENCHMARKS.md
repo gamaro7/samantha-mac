@@ -784,6 +784,13 @@ So each waits until Claude Code has taken the one before.
 
 **An answer that is cut off:** Claude Code still ends it like a whole one, but without a reason to stop, and asks for it again in one piece. So a reply without that reason counts as cut off, and the second request is turned off. Samantha asks again herself.
 
+### Venice
+
+No test with a real key yet, so how well its models do her work, how fast, and how they take pages that give orders isn't known here, also for Automatic's model. `make test` checks the rest, 2026-12-29:
+
+- **Every kind of request she makes,** against a stand-in that refuses what Venice's published rules don't allow: six kinds of model, each at every thinking level it has, through the test before a model is kept and five other turns. None was refused.
+- **Which models are offered,** from the 111 that Venice's own list had in December 2026 with pictures and tools and without a date to retire: 50, the newest of each kind.
+
 ## 3. Comparisons that set defaults
 
 **Finding an app by the sound of its name,** 2026-12-24, `appnames`: 77 app names, "Open …", each in 3 voices, one of the three with noise 20 dB quieter. Parakeet often writes another word that sounds the same, like "Ghostie" for Ghostty. The rules were chosen on the usual and `mac` voices, and the other two sets only checked the chosen one. The last column says "Open the …" with each of 9,894 common English words, on a Mac with 341 apps, and counts the words that open an app only by their sound.
@@ -1067,7 +1074,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 |---|---|
 | `parakeet [--units ane\|gpu] [--runs 200]` | LibriSpeech |
 | `kokoro [--version v3\|legacy] [--count 500] [--split off]` | |
-| `talk [--connection fake\|claude\|deepseek\|openai] [--runs 3] [--thinking LEVEL]` | A key and paid calls, unless `fake`, the default |
+| `talk [--connection fake\|claude\|deepseek\|openai\|venice] [--runs 3] [--thinking LEVEL]` | A key and paid calls, unless `fake`, the default |
 | `interrupt`, `switch`, `shortcut`, `goodbyes`, `queue` | |
 | `idle [--room near\|talk]` | LibriSpeech for `talk` |
 | `commands [--voices usual\|fresh\|mac]` | |
@@ -1077,10 +1084,10 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
 | `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark, and Face to Face | |
 | `icon --to FOLDER.iconset`, `touch-icon --to FILE.png`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
-| `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
-| `ai --connection claude\|deepseek\|openai [--thinking LEVEL] [--picture FILE] [--only glide]` | Key |
-| `check --connection claude\|deepseek\|openai`: one small request | Key |
-| `check --connection claude\|claude-plan\|openai --model NAME [--times 3]`: the test before a cloud model is kept, by the name in Settings, such as "Opus 5.5". `ai` and the other tests take `--model` the same way | Key, or Claude Code signed in with a plan |
+| `network --connection claude\|deepseek\|openai\|venice`: round trip and `networkQuality` | Network |
+| `ai --connection claude\|deepseek\|openai\|venice [--thinking LEVEL] [--picture FILE] [--only glide]` | Key |
+| `check --connection claude\|deepseek\|openai\|venice`: one small request | Key |
+| `check --connection claude\|claude-plan\|openai\|venice --model NAME [--times 3]`: the test before a cloud model is kept, by the name in Settings, such as "Opus 5.5". `--model all` tries every model the key has, except with `claude-plan`. `ai` and the other tests take `--model` the same way | Key, or Claude Code signed in with a plan |
 | `plan [--try yes] [--out yes]`: signs in to ChatGPT in the browser, for the tests alone, and lists the models of the plan. `--try` sends each model one request with a picture in every way her tools can go. `--out` signs out | A ChatGPT account |
 | `ai --connection chatgpt --model NAME [--effort none\|low] [--tools added\|added-group\|group]`, and `tasks`, `memory`, `hostile` the same way | The sign-in from `plan` |
 | `ai --connection claude-plan`, and `tasks`, `memory`, `hostile` the same way | Claude Code, signed in with a plan |

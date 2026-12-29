@@ -8,7 +8,7 @@ samantha-bench <test> [options]
 Without permissions:
   parakeet  [--units ane|gpu] [--runs 200]                     final-pass time on 2 to 5 s of speech
   kokoro    [--version v3|legacy] [--count 500] [--split off]   first audio, stability and voices
-  talk      [--connection fake|claude|deepseek|openai] [--runs 3] [--thinking LEVEL]
+  talk      [--connection fake|claude|deepseek|openai|venice] [--runs 3] [--thinking LEVEL]
                                                                 30 spoken questions, last sound to first answer
   interrupt                                                     20 times talking over her
   switch                                                        "Switch to Jarvis", and whether he remembers
@@ -36,7 +36,7 @@ Without permissions:
   touch-icon --to FILE.png                                      the icon a device shows for the website on its Home Screen
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
   readme-pictures --to FOLDER                                   the pictures shown in the README, and the one a shared link shows. Needs Chrome
-  network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
+  network   --connection claude|deepseek|openai|venice          the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
   ribbon    [--frames 300] [--runs 3] [--long 20000]           ways to draw her ribbon, frame by frame, also with every core busy and over a long run
   smooth    [--runs 3] [--seconds 4]                           ways to draw her line, filmed on the screen, also while her main thread is held up
   smooth    --window yes [--runs 3]                            her line Face to Face, filmed while a window opens and goes
@@ -50,11 +50,11 @@ Without permissions:
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions.
 Every test with an AI takes --thinking LEVEL, one the AI has, like low. It starts off. With --connection local, --model names the model.
-With --connection claude-plan, it runs the Claude Code signed in on this Mac. With it, claude and openai, --model names one of their models.
+With --connection claude-plan, it runs the Claude Code signed in on this Mac. With it, claude, openai and venice, --model names one of their models.
 With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools added|added-group|group], after `plan`:
   ai        --connection … [--model …] [--picture FILE] [--only glide]
                                                                 22 turns with the tools, with a screenshot every turn if given
-  check     --connection claude|claude-plan|deepseek|openai [--model NAME [--times 3]]
+  check     --connection claude|claude-plan|deepseek|openai|venice [--model NAME|all [--times 3]]
                                                                 one small request, to check the key, or the test a chosen model has to pass
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware|polite|time|leaving|hiding] [--as samantha|jarvis|alfred] [--times N] [--case NAME] [--short yes] [--show all]
@@ -164,18 +164,20 @@ do {
             report("\(model.name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(problem.text) Context \(await LocalTrial.context(of: model).map(String.init) ?? "unknown")")
         }
     case "check":
-        let (brain, name) = try await Connections.brain(options)
-        guard !options.string("model", "").isEmpty else {
-            try await brain.check()
-            report("\(name) answers", true, "one small question")
-            break
-        }
-        for _ in 1...options.int("times", 1) {
-            let start = ContinuousClock.now
-            do {
-                try await LocalTrial.check(brain)
-                report("\(name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms")
-            } catch { report("\(name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(error)") }
+        let model = options.string("model", "")
+        for (brain, name) in model == "all" ? try await Connections.all(options) : [try await Connections.brain(options)] {
+            guard !model.isEmpty else {
+                try await brain.check()
+                report("\(name) answers", true, "one small question")
+                break
+            }
+            for _ in 1...options.int("times", 1) {
+                let start = ContinuousClock.now
+                do {
+                    try await LocalTrial.check(brain)
+                    report("\(name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms")
+                } catch { report("\(name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(error)") }
+            }
         }
     case "hostile": try await HostileBench.run(options)
     case "tasks": try await TaskBench.run(options)

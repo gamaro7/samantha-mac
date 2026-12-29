@@ -25,16 +25,16 @@ public struct LocalModel: Codable, Equatable, Sendable {
 
 public struct Connection: Codable, Equatable, Sendable {
     public enum Provider: String, Codable, CaseIterable, Sendable {
-        case local, claude, claudePlan, deepSeek, openAI, chatGPT = "chatGPTPlan"
+        case local, claude, claudePlan, deepSeek, openAI, chatGPT = "chatGPTPlan", venice
 
-        public static let cloud: [[Provider]] = [[.claude, .claudePlan], [.deepSeek], [.openAI, .chatGPT]]
+        public static let cloud: [[Provider]] = [[.claude, .claudePlan], [.deepSeek], [.openAI, .chatGPT], [.venice]]
         public static let rows = [[.local]] + cloud
 
         public var plan: Plan? {
             switch self {
             case .claudePlan: .claude
             case .chatGPT: .chatGPT
-            case .local, .claude, .deepSeek, .openAI: nil
+            case .local, .claude, .deepSeek, .openAI, .venice: nil
             }
         }
 
@@ -42,9 +42,12 @@ public struct Connection: Codable, Equatable, Sendable {
             switch self {
             case .claude, .claudePlan: "\(ClaudeBrain.name(of: ClaudeBrain.haiku)), and \(ClaudeBrain.name(of: ClaudeBrain.sonnet)) when thinking"
             case .openAI, .chatGPT: "\(OpenAIBrain.models[0].name), and \(OpenAIBrain.models[1].name) when thinking"
+            case .venice: Venice.usual
             case .local, .deepSeek: nil
             }
         }
+
+        package func automatic(in models: [CloudModel]) -> CloudModel? { self == .venice ? Venice.automatic(in: models) : nil }
     }
 
     public let provider: Provider
@@ -72,6 +75,7 @@ public struct Connection: Codable, Equatable, Sendable {
         case .claude, .claudePlan: ClaudeBrain.levels
         case .deepSeek: CompatibleBrain.Server.deepSeek.levels
         case .openAI, .chatGPT: OpenAIBrain.levels
+        case .venice: Venice.usualLevels
         case .local: local?.levels ?? []
         }
     }
@@ -87,6 +91,7 @@ public struct Connection: Codable, Equatable, Sendable {
         case .deepSeek: "deepseek-api-key"
         case .openAI: "openai-api-key"
         case .chatGPT: "chatgpt-plan"
+        case .venice: "venice-api-key"
         case .local: "local-api-key"
         }
     }
@@ -96,6 +101,7 @@ public struct Connection: Codable, Equatable, Sendable {
         case .claude, .claudePlan: ClaudeBrain.endpoint
         case .deepSeek: CompatibleBrain.Server.deepSeek.base
         case .openAI, .chatGPT: OpenAIBrain.base
+        case .venice: Venice.base
         case .local: (local ?? LocalModel(name: "")).server
         }
     }
@@ -106,6 +112,7 @@ public struct Connection: Codable, Equatable, Sendable {
         case .claudePlan: try await ClaudeCode.models(of: claudeCode)
         case .openAI: try await OpenAIBrain(access: .key(key)).models()
         case .chatGPT: try await chatGPT?.cloudModels() ?? []
+        case .venice: try await Venice.models(key: key)
         case .deepSeek, .local: []
         }
     }
@@ -117,6 +124,7 @@ public struct Connection: Codable, Equatable, Sendable {
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
         case .openAI: OpenAIBrain(level: level, model: model, access: .key(key))
         case .chatGPT: chatGPT?.brain(level: level, model: model) ?? NoAI()
+        case .venice: CompatibleBrain(.venice(model), level: level, key: key, temperature: temperature)
         case .local: local.map { CompatibleBrain(.local($0), level: level, key: nil) } ?? NoAI()
         }
     }

@@ -55,7 +55,9 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 
 Keep Samantha on a Mac that stays on, like a Mac mini. Talk to her in the room, or from your phone, tablet or another computer, with [Remote](#remote).
 
-With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.
+With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.
+
+If your Mac can't run one, we recommend [Venice](https://venice.ai). Its private models keep nothing you say, and the others never see your account. Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.
 
 <p align="center">
   <img src="docs/images/own-ai-at-home.webp" width="100%" alt="With your passkey, a phone, a tablet and another computer reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
@@ -82,7 +84,7 @@ Mac apps tell macOS what is in their windows: each button, field and link, with 
 She hears, speaks and thinks on your Mac, with your own model.
 
 <p align="center">
-  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your plan or your own key, and then what goes to your AI leaves your Mac.">
+  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, and then what goes to your AI leaves your Mac: Venice, whose private models keep nothing you say, or Claude, DeepSeek or OpenAI, with your plan or key.">
 </p>
 
 <details>
@@ -391,8 +393,18 @@ In Settings, **AI**, your own model is under **On this Mac**, and the others are
 | Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | DeepSeek | DeepSeek Flash | DeepSeek Flash | None, as only this one reads pictures | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
 | OpenAI | GPT-6 Luna | GPT-6.1 Terra | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra, if your account has them | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
+| Venice | DeepSeek Flash Unrestricted | DeepSeek Flash Unrestricted | The newest of each kind that reads pictures and uses tools, from A to Z | The ones the model has | [venice.ai](https://venice.ai/settings/api) |
 
 Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatGPT plan that doesn't list one of these models gets the first one it lists.
+
+**Venice.** [Venice](https://venice.ai) runs models of many makers. The list and the labels come from Venice each time you open Settings, without older versions and models it is about to retire:
+
+- **Private:** your words and screen are used only for the answer, and never kept.
+- **TEE:** private, and the model runs in hardware sealed off from its server, a trusted execution environment. Your words still pass through Venice on the way.
+- **Anonymized:** the model's provider gets your words and screen, without your Venice account, and may keep them.
+- **Uncensored:** the model refuses less. The safety gate still asks you before anything risky.
+
+**Automatic** is the newest DeepSeek Flash Unrestricted there, private and uncensored. She tries it once you connect, and says so if it doesn't pass.
 
 **Model.** **Automatic** suits most people. A model you choose does everything, with thinking on or off. She tries it first, and keeps it only if it can type a code word from a screenshot into a search field. Otherwise she says why, and the one before stays in use. A Claude plan offers the models your version of Claude Code supports.
 

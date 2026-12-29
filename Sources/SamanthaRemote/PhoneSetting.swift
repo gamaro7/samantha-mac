@@ -21,7 +21,7 @@ public struct PhoneSetting: Codable, Equatable, Sendable {
 
     public let pane: String, kind: Kind, value: String
     public var label: String, note: String?
-    public var options: [String]?
+    public var options: [String]?, tags: [String]?
     public var key: String?
     public var isDisabled: Bool
     public var until: String?

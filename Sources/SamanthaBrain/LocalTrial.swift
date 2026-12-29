@@ -132,8 +132,15 @@ public enum LocalTrial {
     }
 
     package static func check(_ brain: any Brain) async throws {
-        let word = words.randomElement()!
-        try judge(try await answer(of: brain, showing: word).heard, word: word)
+        try await check(brain, typing: words.randomElement()!)
+    }
+
+    static func check(_ brain: any Brain, typing word: String) async throws {
+        let answered = try await answer(of: brain, showing: word)
+        try judge(answered.heard, word: word)
+        var next = answered.input
+        next.goOn(after: answered.heard.compactMap { if case .action(let action) = $0 { (action.line, "Typed") } else { nil } })
+        _ = try await reply(of: brain, to: next)
     }
 
     private struct Answer {
@@ -141,18 +148,17 @@ public enum LocalTrial {
         var read: Int?
     }
 
-    private static func answer(of brain: any Brain, showing word: String) async throws -> (heard: [CommandStream.Event], read: Int?, sent: Int) {
+    private static func answer(of brain: any Brain, showing word: String) async throws -> (heard: [CommandStream.Event], read: Int?, sent: Int, input: TurnInput) {
         var input = TurnInput(instructions: Instructions.rules, text: Snapshot.turn(request, on: screen.text), screenshot: .init(jpeg: try picture(showing: word)), tools: .mac)
         let sent = size(of: input), first = try await reply(of: brain, to: input)
         var last = first
         for _ in 0..<mostLookups {
             let looked = lookups(in: last.heard)
             guard !looked.isEmpty else { break }
-            input.history += [.init(.user, input.text), .init(.assistant, looked.map(\.line).joined(separator: "\n"))]
-            input.text = Snapshot.turn(request, on: screen.text, results: looked.map { Snapshot.result(of: $0.line, $0.found) })
+            input.goOn(after: looked)
             last = try await reply(of: brain, to: input)
         }
-        return (last.heard, first.read, sent)
+        return (last.heard, first.read, sent, input)
     }
 
     private static func lookups(in heard: [CommandStream.Event]) -> [(line: String, found: String)] {
@@ -183,7 +189,7 @@ public enum LocalTrial {
 
     static func run(_ brain: CompatibleBrain, word: String, isCloud: Bool = false) async throws -> Passed {
         do {
-            let (heard, read, sent) = try await answer(of: brain, showing: word)
+            let (heard, read, sent, _) = try await answer(of: brain, showing: word)
             if let read, Double(read) < 0.75 * Double(sent) { throw Problem.contextTooSmall(nil) }
             try judge(heard, word: word)
             return Passed(read: read, sent: sent)
@@ -260,5 +266,12 @@ public enum LocalTrial {
         CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
         guard CGImageDestinationFinalize(file) else { throw drawingFailed }
         return data as Data
+    }
+}
+
+private extension TurnInput {
+    mutating func goOn(after steps: [(line: String, found: String)]) {
+        history += [.init(.user, text), .init(.assistant, steps.map(\.line).joined(separator: "\n"))]
+        text = Snapshot.turn(LocalTrial.request, on: LocalTrial.screen.text, results: steps.map { Snapshot.result(of: $0.line, $0.found) })
     }
 }

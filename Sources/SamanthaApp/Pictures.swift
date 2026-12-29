@@ -54,6 +54,7 @@ package enum Pictures {
     private static var ai: [(name: String, ai: AISettings)] {
         let levels = ["low", "medium", "high", "xhigh", "max"], own = LocalModel(name: "qwen3.5:27b", billions: 27, context: 32_768, levels: ["on"])
         let models = [("claude-haiku-5-5", "Haiku 5.5", false), ("claude-sonnet-5-5", "Sonnet 5.5", false), ("claude-opus-5-5", "Opus 5.5", true)].map { CloudModel(id: $0, name: $1, levels: levels, alwaysThinks: $2) }
+        let sealed = CloudModel(id: "e2ee-glm-5-3-flash", name: "GLM 5.3 Flash", levels: levels, alwaysThinks: false, marks: [.isSealed])
         let offered = models.map(ModelChoice.cloud), opus = offered[2], inUse = Connection(.claudePlan), connected: Set = [Connection.Provider.claudePlan]
         return [
             ("busy", AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.openAI), problem: AISettings.describe(BrainError.keyRejected))),
@@ -63,6 +64,7 @@ package enum Pictures {
             ("own", AISettings(picture: Connection(.local, local: own), connected: [.local], offered: [.own(own.name)])),
             ("trying", AISettings(picture: inUse, connected: connected, offered: offered, trying: opus)),
             ("always", AISettings(picture: Connection(.claudePlan, model: models[2]), connected: connected, offered: offered)),
+            ("venice", AISettings(picture: Connection(.venice, model: sealed), connected: [.venice], offered: [.cloud(sealed)])),
             ("refused", AISettings(picture: inUse, connected: connected, offered: offered, modelProblem: opus.refused(LocalTrial.Problem.toolsIgnored) + " Automatic is still in use.")),
         ]
     }

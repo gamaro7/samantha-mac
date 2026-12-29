@@ -119,7 +119,7 @@ private let builtIn = BuiltInProfiles.folder
     }
     #expect(await labels("AI/claude") == ["Claude plan", "API key", "Manage usage", "Change key…", "Billing", "Stop using the plan…", "Remove key…"])
     #expect(await labels("AI/openAI") == ["Connect your ChatGPT plan…", "Change key…", "Billing", "Remove key…"])
-    for page in ["AI/connect/claude", "AI/connect/deepSeek"] { #expect(await labels(page) == ["API key", ""]) }
+    for page in ["AI/connect/claude", "AI/connect/deepSeek", "AI/connect/venice"] { #expect(await labels(page) == ["API key", ""]) }
     #expect(await labels("AI/connect/chatGPTPlan") == ["Your ChatGPT plan"])
     #expect(await labels("AI/chatgpt").isEmpty)
     let rows = await model.settings(on: PhonePage("AI/claude")).rows
@@ -242,11 +242,12 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 @Test func theWebsiteAndTheReadMeSayTheSameAboutHerOnce() throws {
     let root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
     let lines = ["Your own AI at home.", "A voice assistant that lives on your Mac, uses your apps and answers you on any device.",
-                 "With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.", "Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.",
+                 "With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.", "If your Mac can't run one, we recommend Venice.", "Its private models keep nothing you say, and the others never see your account.",
+                 "Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.",
                  "A free, open-source alternative to OpenAI's Skydive.", "asks before anything risky", "Tell Amy on WhatsApp I'm running ten minutes late."]
     for (page, start) in [("README.md", "<h1"), ("docs/index.html", "<body")] {
         let text = try String(contentsOf: root.appending(path: page), encoding: .utf8)
-        let told = text[try #require(text.range(of: start)).lowerBound...].replacing(/<[^>]*>/, with: "").replacing("’", with: "'").replacing("&#8209;", with: "-").replacing(/\s+/, with: " ")
+        let told = text[try #require(text.range(of: start)).lowerBound...].replacing(/<[^>]*>/, with: "").replacing(/\[([^\]]*)\]\([^)]*\)/) { $0.output.1 }.replacing("’", with: "'").replacing("&#8209;", with: "-").replacing(/\s+/, with: " ")
         for line in lines { #expect(told.ranges(of: line).count == 1, "\(page): \(line)") }
     }
 }
@@ -387,6 +388,48 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(ai.model == .automatic)
 }
 
+@MainActor @Test func everyVeniceModelShowsItsLabelsAndWhatTheyMean() async throws {
+    func venice(_ name: String, _ id: String, _ marks: [CloudModel.Mark]) -> CloudModel { CloudModel(id: id, name: name, levels: ["low"], alwaysThinks: false, marks: marks) }
+    let flash = venice("DeepSeek V4.1 Flash 1214 Unrestricted", "flash", [.isPrivate, .isUncensored]), glm = venice("GLM 5.3 Flash", "glm", [.isPrivate]), sealed = venice("GLM 5.3 Flash", "glm-tee", [.isSealed, .isUncensored])
+    let opus = venice("Claude Opus 5.6", "opus", [.isAnonymized]), all = [opus, flash, glm, sealed].map(ModelChoice.cloud)
+    func ai(_ model: CloudModel?) -> AISettings { AISettings(picture: Connection(.venice, model: model), connected: [.venice], offered: all) }
+    func shown(_ model: CloudModel?) throws -> PhoneSetting { try #require(PhoneSetting.model(ai(model))) }
+    #expect(try shown(nil).value == "Automatic" && shown(nil).tags == ["Private", "Uncensored"] && shown(nil).note == "DeepSeek V4.1 Flash 1214 Unrestricted. \(CloudModel.Mark.isPrivate.meaning) \(CloudModel.Mark.isUncensored.meaning)" && shown(nil).kind == .info)
+    #expect(try shown(sealed).value == "GLM 5.3 Flash" && shown(sealed).tags == ["TEE", "Uncensored"] && shown(sealed).note == "\(CloudModel.Mark.isSealed.meaning) \(CloudModel.Mark.isUncensored.meaning)")
+    let claude = try #require(PhoneSetting.model(AISettings(picture: Connection(.claude), connected: [.claude])))
+    #expect(try shown(opus).tags == ["Anonymized"] && claude.tags == nil && claude.kind == .choice)
+    #expect(PhoneSetting.model(AISettings(picture: Connection(.venice), connected: [.venice]))?.note == "DeepSeek Flash Unrestricted")
+    #expect([.claude, .openAI, .venice].map { ModelChoice.automatic.inFull(Connection($0)) } == [
+        "Automatic: Haiku 5.5, and Sonnet 5.5 when thinking", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek Flash Unrestricted",
+    ])
+    #expect(ModelChoice.cloud(opus).refused(BrainError.keyRejected) == "Your key can’t use Claude Opus 5.6.")
+
+    func found(_ search: String) -> [String] { MarkedModel.all(ai(sealed), matching: search).map(\.id) }
+    #expect(found("") == ["Automatic", "opus", "flash", "glm", "glm-tee"] && found("tee") == ["glm-tee"] && found("private flash") == ["Automatic", "flash", "glm"] && found("nobody").isEmpty)
+    #expect(MarkedModel.all(ai(sealed)).filter(\.isChosen).map(\.id) == ["glm-tee"] && MarkedModel.all(ai(nil))[0].about == "DeepSeek V4.1 Flash 1214 Unrestricted")
+
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai(sealed))
+    #expect(await model.settings(on: nil).rows.first { $0.shown.label == "Model" && $0.shown.pane == "AI" }?.shown.buttons?.map(\.page) == ["models"])
+    func page(_ search: String) async -> [PhoneSetting] { await model.settings(on: PhonePage("AI/models", ["Search": search])).rows.map(\.shown).filter { $0.page == "models" } }
+    let rows = await page("")
+    #expect(rows.filter { $0.kind == .note }.compactMap(\.tags) == [["Private"], ["TEE"], ["Anonymized"], ["Uncensored"]])
+    #expect(rows.filter { $0.kind == .info }.map(\.value) == ["", "", "", "", "✓"] && Set(rows.map(\.id)).count == rows.count)
+    #expect(await page("nobody").last?.label == PhoneSetting.noModel)
+}
+
+@MainActor @Test func venicesAutomaticIsTriedOnceItIsConnected() async throws {
+    let ai = try aiSettings(Connection(.venice), in: MemorySettings())
+    func tried(_ passes: @escaping @MainActor (any Brain) async throws -> Void) async throws {
+        ai.tryAutomatic(passes)
+        #expect(ai.trying == .automatic && PhoneSetting.model(ai)?.note == "Trying Automatic")
+        for _ in 0..<500 where ai.trying != nil { try await Task.sleep(for: .milliseconds(10)) }
+    }
+    try await tried { _ in throw LocalTrial.Problem.toolsIgnored }
+    #expect(ai.modelProblem == LocalTrial.Problem.toolsIgnored.text && ai.connection == Connection(.venice), "It stays connected, so another model can be chosen")
+    try await tried { _ in }
+    #expect(ai.modelProblem == nil && ai.model == .automatic)
+}
+
 @MainActor @Test func theAIInUseHasItsModelAndThinkingRightUnderIt() async throws {
     let own = LocalModel(name: "qwen3.5:9b", billions: 9, context: 32_768, levels: ["on"]), away = LocalModel(name: "gemma4:31b-cloud", context: 32_768)
     func rows(_ connection: Connection?) async throws -> [PhoneSetting] {
@@ -394,7 +437,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         return try await AppModel(ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai).settings(on: nil).rows.map(\.shown).filter { $0.pane == "AI" }
     }
     let claude = try await rows(Connection(.claudePlan))
-    #expect(claude.filter { $0.kind != .note }.map(\.label) == ["Your own model", "Claude", "Model", "Thinking", "DeepSeek", "OpenAI", "Using Claude plan", "Used today", "Daily limit"])
+    #expect(claude.filter { $0.kind != .note }.map(\.label) == ["Your own model", "Claude", "Model", "Thinking", "DeepSeek", "OpenAI", "Venice", "Using Claude plan", "Used today", "Daily limit"])
     #expect(claude.compactMap(\.section) == ["On your Mac", "Cloud", "Usage"] && claude.filter { $0.isUnder == true }.map(\.label) == ["Model", "Thinking"])
     let mine = try await rows(Connection(.local, local: own))
     #expect(mine.prefix(3).map(\.label) == ["Your own model", "Model", "Thinking"] && mine.prefix(2).map(\.note) == ["At localhost:11434", "Found on your server, quick for chat and simple steps"])

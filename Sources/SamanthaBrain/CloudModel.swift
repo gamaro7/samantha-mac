@@ -1,15 +1,51 @@
 import Foundation
 
 public struct CloudModel: Codable, Hashable, Sendable {
-    public let id: String, name: String, levels: [String], alwaysThinks: Bool
+    public enum Mark: String, Codable, CaseIterable, Sendable { case isPrivate = "Private", isSealed = "TEE", isAnonymized = "Anonymized", isUncensored = "Uncensored" }
 
-    package init(id: String, name: String, levels: [String], alwaysThinks: Bool) { (self.id, self.name, self.levels, self.alwaysThinks) = (id, name, levels, alwaysThinks) }
+    public let id: String, name: String, levels: [String], alwaysThinks: Bool, marks: [Mark]?, longest: Int?
 
-    private var kind: String { name.prefix { !$0.isNumber }.trimmingCharacters(in: .whitespaces) }
+    package init(id: String, name: String, levels: [String], alwaysThinks: Bool, marks: [Mark]? = nil, longest: Int? = nil) {
+        (self.id, self.name, self.levels, self.alwaysThinks, self.marks, self.longest) = (id, name, levels, alwaysThinks, marks, longest)
+    }
+
+    package var title: String { ([name] + (marks ?? []).map(\.rawValue)).joined(separator: " · ") }
+
+    private var words: [Substring] { name.split { " -()".contains($0) } }
+
+    var kind: String {
+        let kept = words.filter { !["Preview", "Beta"].contains($0) && $0.wholeMatch(of: /[A-Za-z]?\d+(\.\d+)*/) == nil }
+        return kept.map { $0.replacing(/^([A-Za-z]{2,})\d+(\.\d+)*$/) { String($0.output.1) } }.joined(separator: " ")
+    }
+
+    private var family: Substring { kind.prefix { $0 != " " } }
+
+    private var version: [Int] {
+        let numbered = words.lazy.filter { $0.last?.uppercased() != "B" }.compactMap { $0.wholeMatch(of: /[A-Za-z]*(\d{1,2}(\.\d+)*)[A-Za-z]?/) }
+        return numbered.first?.output.1.split(separator: ".").compactMap { Int($0) } ?? []
+    }
+
+    private func isNewerAndPlainer(than other: CloudModel) -> Bool {
+        kind.contains(" ") && other.kind.hasPrefix(kind + " ") && other.version.lexicographicallyPrecedes(version)
+    }
+
+    func isBefore(_ other: CloudModel) -> Bool { name.compare(other.name, options: .numeric) == .orderedAscending }
+
+    static func newestOfEachKind(_ all: [CloudModel], isOlder: (CloudModel, CloudModel) -> Bool = { $0.isBefore($1) }) -> [CloudModel] {
+        Array(Dictionary(all.map { ([$0.kind, $0.marks?.contains(.isSealed) == true ? "TEE" : ""], $0) }) { isOlder($0, $1) ? $1 : $0 }.values)
+    }
 
     static func newestOfEachKind(_ all: [CloudModel], in order: [String]) -> [CloudModel] {
-        let newest = Dictionary(all.map { ($0.kind, $0) }) { $0.name.compare($1.name, options: .numeric) == .orderedAscending ? $1 : $0 }
         func place(_ kind: String) -> Int { order.firstIndex(of: kind) ?? order.count }
-        return newest.values.sorted { (place($0.kind), $0.kind) < (place($1.kind), $1.kind) }
+        return newestOfEachKind(all).sorted { (place($0.kind), $0.kind) < (place($1.kind), $1.kind) }
+    }
+
+    static func withoutReplaced(_ all: [CloudModel], released: (CloudModel) -> Double) -> [CloudModel] {
+        let families = Dictionary(grouping: all.filter { !$0.version.isEmpty }, by: \.family)
+        return all.filter { model in
+            guard let own = model.version.first, let family = families[model.family], let newest = family.compactMap(\.version.first).max() else { return true }
+            let arrived = family.filter { $0.version.first == newest }.map(released).min() ?? 0
+            return !(own < newest && released(model) <= arrived) && !all.contains { $0.isNewerAndPlainer(than: model) && released(model) <= released($0) }
+        }
     }
 }

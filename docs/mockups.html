@@ -112,7 +112,8 @@
       <div class="lr"><span>Or an API key</span><span class="inp" style="flex:1;max-width:58%;color:var(--soft)">Paste your Claude key</span></div>
       <div class="lr"><a class="lnk" href="https://platform.claude.com/settings/keys">Get a key</a><button class="b" disabled>Connect</button></div></div>
     <div><span>DeepSeek<small>Not connected</small></span><button class="b">Add key</button></div>
-    <div><span>OpenAI<small>Your plan or an API key</small></span><button class="b">Connect</button></div></div>
+    <div><span>OpenAI<small>Your plan or an API key</small></span><button class="b">Connect</button></div>
+    <div><span>Venice<small>Not connected</small></span><button class="b">Add key</button></div></div>
     <p class="sub">What you say goes there as text, and the screen when a request needs it.<br>Keys and sign-ins stay on this Mac.</p>
     <div id="sent4"></div>
     <p class="sub">Without an AI, instant commands such as “scroll down” still work.</p></div>
@@ -190,6 +191,9 @@
 <h2>On this Mac or in the cloud, and which model</h2>
 <p class="lead">Settings, AI has two places to choose from: your own model, and the cloud. The AI in use shows its Model and Thinking right under its name. The list has the newest model of each kind the account can use, if it reads pictures and uses tools. Automatic stays the start for Claude and OpenAI. A chosen model does everything, and is kept only once it passes the same test as a model on this Mac.</p>
 <div class="two" id="modelrows"></div>
+<h2 style="margin-top:72px">Venice, with only the newest models</h2>
+<p class="lead">Venice is the fourth cloud AI, with a key. Its models and their labels come from Venice each time Settings opens, from A to Z: the newest of each kind that reads pictures and uses tools. Every model is Anonymized, Private or TEE, and some are also Uncensored. The list says what each label means, and the row under Venice says it for the model in use. Automatic is tried once the key is added, and a chosen model is kept only once it passes the same test as every other.</p>
+<div class="two" id="venice"></div>
 </div></section>
 
 <section class="band" style="padding-top:0" id="plans"><div class="in">
@@ -295,6 +299,7 @@ function drawPhone(){const n=P[who].n,[s,o]=she();
   screen('AI, connecting OpenAI','‹ AI','OpenAI',g(block('<span>Your ChatGPT plan<small>No key needed</small></span>','<button class="b" style="background:#000;color:#fff">Continue with ChatGPT</button>'),key('OpenAI','https://platform.openai.com/api-keys'))),
   screen('AI, after Continue with ChatGPT','‹ AI','OpenAI',g(...[['Sign in to ChatGPT','Then come back to this page.',btn('Open')],['Copy the address it ends on','That last page can’t load on a phone. Its address, starting with 127.0.0.1, is all your Mac needs.'],['Paste it here','']].map(([title,about,button=''],i)=>`<div style="justify-content:start;align-items:start"><b style="color:var(--acc);min-width:16px">${i+1}</b><span style="flex:1">${title}${about?`<small>${lines(about)}</small>`:''}</span>${button}</div>`),block(field('http://127.0.0.1…'),`<div class="lr">${btn('Cancel')}${go('Connect',true)}</div>`))),
   screen('AI, a model on your Mac','‹ AI','Your own model',g(block('<b style="font-weight:500">Server</b>',field('http://localhost:11434/v1',true)),r('Model','Found on that server. It must read pictures and use tools',pop('qwen3.5:27b')),`<div>${link('Get Ollama','https://ollama.com/download')}${go('Connect')}</div>`)),
+  screen('AI, choosing a Venice model','‹ AI','Model',field('Search names and labels')+labels()+`<div class="group models">${modelList(7).join('')}</div>`,{why:'The same list as on the Mac. A tap tries the model, and keeps it if it passes.'}),
   screen('Characters','‹ Settings','Characters',g(...Object.entries(P).map(([k,p])=>person(p.n,k,`“${p.w}”`,k===who?val('In use'):btn('Use'),btn('Edit'))))+`<div class="acts">${btn('New character')}${btn('Import…')}</div>`+g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer')))),
   screen('Characters, Edit','‹ Characters',n,g(entry('Name',n),entry('Calls you',P[who].y),r('Voice','',two(pop(voice(P[who].v).n),btn('Play'))),entry('Colour',`<span class="pop">${P[who].c}</span>`),block('<span>Wake phrase<small>Saved untried from here. Say it at the Mac to check that it’s heard</small></span>',field(P[who].w,true)),block('Personality',`<span class="inp" style="min-height:92px;max-height:92px;overflow:hidden;color:var(--soft)">${esc(P[who].p.slice(0,150))}…</span>`),block('How it speaks',`<span class="inp" style="min-height:68px;max-height:68px;overflow:hidden;color:var(--soft)">${esc(P[who].r.slice(0,110))}…</span>`))+`<div class="acts">${btn('Cancel')}${go('Save')}</div>`+g(open('Export…','Downloads a copy'),open('Reset to original…','Your changes are lost')),{why:'A character you made has Delete… in place of Reset.'}),
   screen('Control, its last part','‹ Settings','Control',sh(`Apps ${s} never looks at`)+g(r('Password managers','',val('Always')),r('Notes','',btn('Remove')),`<div>${btn('Add app…')}</div>`)),
@@ -313,18 +318,32 @@ function drawPhone(){const n=P[who].n,[s,o]=she();
 const aiWindow=(title,body)=>`<div><h3>${title}</h3><div class="win" style="margin-top:12px"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, AI</span></header><div class="body">${body}</div></div></div>`;
 const menuUnder=(chosen,...all)=>`<div class="menu" style="margin:8px 14px 8px auto;width:fit-content;display:block;min-height:0">${all.map(x=>x?`<div><span><b class="ck">${x===chosen?'✓':''}</b>${x}</span></div>`:'<hr>').join('')}</div>`;
 const ownInUse=(model,about='')=>r('Your own model','At localhost:11434',inUse('Your own model'))+modelRows('Found on your server'+about,pop(model));
+const VENICE=[['Claude Haiku 5.5','Anonymized'],['Claude Opus 5.6','Anonymized'],['Claude Sonnet 5.6','Anonymized'],['DeepSeek V4.1 Flash (1214)','Private'],['DeepSeek V4.1 Flash 1214 Unrestricted','Private','Uncensored'],['Gemini 4 Hydrogen','Anonymized'],['GLM 5.3 Flash','Private'],['GLM 5.3 Flash','TEE'],['GLM 5.4','Private'],['GPT-6.3 Astra','Anonymized'],['Grok 4.7','Private'],['Kimi K3.1 Pro','Private'],['Kimi K3.1 Pro','TEE'],['Kimi K3.2 Flash','Anonymized'],['Obliteratus Kimi K3.1 Pro','Private','Uncensored'],['Qwen 4 Max','Private'],['Venice Uncensored 1.2','Private','Uncensored']];
+const labels=()=>`<div class="labels">${Object.entries(LABELS).map(([t,words])=>`${tags(t)}<span>${words}</span>`).join('')}</div>`;
+const modelList=chosen=>[[`Automatic<small>${VENICES.slice(0,-2)}</small>`,'Private','Uncensored'],...VENICE].map(([name,...all],i)=>`<div><span><b class="ck">${i===chosen?'✓':''}</b><span>${name}</span></span>${tags(...all)}</div>`);
+function drawVenice(){const own=ownModel(),used=r('Venice','Key saved on this Mac',inUse('Venice')),inPlace=(...rows)=>own+clouds({venice:used+modelRows(...rows)})+usage();
+ const adding=`<div class="local"><div class="lr"><span>Venice<small>Not connected</small></span>${btn('Cancel')}</div><div class="lr"><span class="inp" style="flex:1;color:var(--soft)">Paste your Venice key</span></div><div class="lr"><a class="lnk" href="https://venice.ai/settings/api">Get a key</a><button class="b go" disabled>Connect</button></div></div>`;
+ const chooser=`<section class="chooser"><span class="inp" style="color:var(--soft)">Search names and labels</span><div class="models">${modelList(0).join('')}</div>${labels()}</section>`;
+ $('#venice').innerHTML=[
+  aiWindow('Four cloud AIs, A to Z',own+clouds()+usage()),
+  aiWindow('Adding the key',own+clouds({venice:adding})+usage()),
+  aiWindow('Choosing a model, A to Z',inPlace(VENICES+meaning('Private','Uncensored'),picked('Automatic','Private','Uncensored'),THINKING,chooser)),
+  aiWindow('A model in a TEE',inPlace(meaning('TEE'),picked('GLM 5.3 Flash','TEE'))),
+  aiWindow('An uncensored model',inPlace(meaning('Private','Uncensored'),picked('Venice Uncensored 1.2','Private','Uncensored'),['This model can’t think','<span class="val off">Off</span>'])),
+  aiWindow('An anonymized model',inPlace(meaning('Anonymized'),picked('Claude Opus 5.6','Anonymized'),['This model always thinks. Low is fastest',pop('Low')]))].join('')}
 function drawModels(){const warn=t=>`<span style="color:var(--warn)">${lines(t)}</span>`,small='quick for chat and simple steps';
  const always=['This model always thinks. Low is fastest',pop('Low')],claude=(...settings)=>ownModel()+clouds({claude:r('Claude','Claude plan, through Claude Code',inUse('Claude'))+modelRows(...settings)})+usage('Claude');
- const kinds=['Automatic','','Haiku 5.5','Sonnet 5.5','Opus 5.5','Fable 5.2'];
+ const kinds=[`Automatic: ${AUTOMATIC}`,'','Haiku 5.5','Sonnet 5.5','Opus 5.5','Fable 5.2'];
  $('#modelrows').innerHTML=[
   aiWindow('Nothing connected yet',ownModel()+clouds()+usage()),
   aiWindow('Claude in use',claude(AUTOMATIC,pop('Automatic'))),
   aiWindow('Your own model in use',ownModel(ownInUse('qwen3.5:27b'))+clouds()+usage()),
-  aiWindow('Choosing a model',claude(AUTOMATIC,pop('Automatic'),THINKING,menuUnder('Automatic',...kinds))),
+  aiWindow('Choosing a model',claude(AUTOMATIC,pop('Automatic'),THINKING,menuUnder(kinds[0],...kinds))),
   aiWindow('While it is tried',claude('Trying Opus 5.5',two('<i class="spin"></i>',btn('Cancel')))),
   aiWindow('A model that always thinks',claude('Does everything you ask',pop('Opus 5.5'),always)),
   aiWindow('A model that doesn’t pass',claude(warn('Opus 5.5 didn’t use Samantha’s tools, so it can’t act on the Mac. Automatic is still in use.'),pop('Automatic'))),
   aiWindow('An AI with one model that fits',ownModel()+clouds({deep:r('DeepSeek','Key saved on this Mac',inUse('DeepSeek'))+modelRows('Its only one that reads pictures',val('DeepSeek Flash'))})+usage())].join('');
+ drawVenice();
  $('#smallmodel').innerHTML=[
   aiWindow('While you choose it',ownModel(settingUp('qwen3.5:9b',false,`<p class="sub" style="margin:0">A 9.7B model is ${small}.<br>Longer tasks go best from about 20B.</p>`))+clouds()),
   aiWindow('Once it is connected',ownModel(ownInUse('qwen3.5:9b',`, ${small}`))+clouds({claude:r('Claude','Key saved on this Mac',two(btn('Use'),btn('⋯',' aria-label="More for Claude"')))}))].join('')}

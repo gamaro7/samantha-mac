@@ -3,11 +3,13 @@ import Foundation
 struct CompatibleBrain: Brain {
     struct Server: Equatable, Sendable {
         let base: URL, model: String, levels: [String]
-        var context: Int?
+        var context: Int?, venice: CloudModel?
 
         var isLocal: Bool { context != nil }
+        var isVenice: Bool { base == Venice.base }
 
         static let deepSeek = Server(base: URL(string: "https://api.deepseek.com")!, model: "deepseek-flash", levels: ["low", "high", "max"])
+        static func venice(_ model: CloudModel?) -> Server { Server(base: Venice.base, model: model?.id ?? "", levels: model?.levels ?? Venice.usualLevels, venice: model) }
         static func local(_ model: LocalModel) -> Server {
             Server(base: model.server, model: model.name, levels: model.levels ?? [], context: model.context ?? LocalModel.leastContext)
         }
@@ -32,7 +34,8 @@ struct CompatibleBrain: Brain {
 
     func prepare(instructions: String, tools: Toolset?) async throws {
         guard server.isLocal else {
-            try await events.check(request("models"), failure: Self.failure)
+            try await events.check(request(server.isVenice ? "api_keys/rate_limits" : "models"), failure: Self.failure)
+            _ = try await withItsModel()
             return
         }
         var warming = body(TurnInput(instructions: instructions, text: "Ready?", tools: tools))
@@ -49,7 +52,7 @@ struct CompatibleBrain: Brain {
             }
             defer { continuation.yield(reply.pause()) }
             do {
-                try await events.run(request("chat/completions", body(input)), failure: Self.failure) { event in
+                try await events.run(request("chat/completions", withItsModel().body(input)), failure: Self.failure) { event in
                     if let error = Self.error(in: event) { throw Self.named(error, status: 200, retryAfter: nil) }
                     if let spent = event["usage"] as? [String: Any] { usage = Self.usage(spent) }
                     if event["type"] as? String == EventStream.done { return true }
@@ -91,8 +94,14 @@ struct CompatibleBrain: Brain {
 
     func interrupt() async { await runner.cancel() }
 
+    private func withItsModel() async throws -> CompatibleBrain {
+        guard server.isVenice, server.venice == nil else { return self }
+        let found = try await Venice.automatic(key: key, events: events)
+        return CompatibleBrain(.venice(found), level: level.flatMap { found.levels.contains($0) ? $0 : found.levels.first }, events: events, key: key, temperature: temperature)
+    }
+
     func body(_ asked: TurnInput) -> [String: Any] {
-        let level = asked.level(chosen: level, of: server.levels), temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), short = TurnInput.longestReply
+        let level = asked.level(chosen: level, of: server.levels, alwaysThinks: server.venice?.alwaysThinks == true), temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), short = TurnInput.longestReply
         let (input, longest) = server.context.map { asked.fitting(into: $0, replying: level == nil ? short : 16_384, atLeast: level == nil ? short : 8_192) }
             ?? (asked, level == nil ? short : TurnInput.longestThinking)
         var messages: [[String: Any]] = [["role": "system", "content": input.instructions]]
@@ -118,12 +127,18 @@ struct CompatibleBrain: Brain {
         }
 
         var body: [String: Any] = [
-            "model": server.model, "messages": messages, "max_tokens": longest, "stream": true, "stream_options": ["include_usage": true],
+            "model": server.model, "messages": messages, "stream": true, "stream_options": ["include_usage": true],
+            server.isVenice ? "max_completion_tokens" : "max_tokens": min(longest, server.venice?.longest ?? longest),
         ]
         if let tools = input.tools { body["tools"] = Tools.compatible(tools) }
-        if input.mustAnswer { body["tool_choice"] = server.isLocal || level != nil ? "none" : ["type": "function", "function": ["name": "done"]] }
-        if !server.isLocal { body["thinking"] = ["type": level == nil ? "disabled" : "enabled"] }
-        if server.isLocal || level != nil { body["reasoning_effort"] = level == LocalModel.on ? "medium" : level ?? "none" }
+        if input.mustAnswer { body["tool_choice"] = server.isLocal || server.isVenice || level != nil ? "none" : ["type": "function", "function": ["name": "done"]] }
+        if server.isVenice {
+            body["venice_parameters"] = ["include_venice_system_prompt": false]
+            if let level, level != LocalModel.on { body["reasoning_effort"] = level } else if !server.levels.isEmpty { body["reasoning"] = ["enabled": level != nil] }
+        } else {
+            if !server.isLocal { body["thinking"] = ["type": level == nil ? "disabled" : "enabled"] }
+            if server.isLocal || level != nil { body["reasoning_effort"] = level == LocalModel.on ? "medium" : level ?? "none" }
+        }
         if server.isLocal || level == nil { body["temperature"] = temperature }
         return body
     }

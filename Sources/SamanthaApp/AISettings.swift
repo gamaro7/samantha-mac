@@ -67,7 +67,7 @@ final class AISettings {
         case .local: local?.context != nil
         case .chatGPT: leaving == nil && keys.chatGPT.isConnected
         case .claudePlan: settings.data(forKey: with(.claudePlan).keyAccount) != nil
-        case .claude, .deepSeek, .openAI: keys.key(for: with(provider)) != nil
+        case .claude, .deepSeek, .openAI, .venice: keys.key(for: with(provider)) != nil
         }
     }
 
@@ -157,8 +157,19 @@ final class AISettings {
         }
     }
 
-    func chooseFromADevice(_ name: String) async throws {
-        guard let new = models.first(where: { $0.name == name }) else { return }
+    func tryAutomatic(_ passes: @escaping @MainActor (any Brain) async throws -> Void = LocalTrial.check) {
+        guard let connection, model == .automatic else { return }
+        stopTrying()
+        trying = .automatic
+        trial = Task {
+            do { try await passes(keys.brain(for: connection)) } catch { if !Task.isCancelled { modelProblem = Self.describe(error) } }
+            if !Task.isCancelled { trying = nil }
+        }
+    }
+
+    var automatic: CloudModel? { connection?.provider.automatic(in: offered.compactMap(\.cloud)) }
+
+    func chooseFromADevice(_ new: ModelChoice) async throws {
         choose(new)
         await trial?.value
         guard let modelProblem else { return }
@@ -200,6 +211,7 @@ final class AISettings {
             try await draft.brain(key: key).check()
             try keys.save(key, for: draft)
             take(draft)
+            if draft.provider == .venice { tryAutomatic() }
         }
     }
 
@@ -314,7 +326,7 @@ final class AISettings {
             settings.removeObject(forKey: Self.localKey)
             local = nil
         case .chatGPT: leavePlan()
-        case .claude, .claudePlan, .deepSeek, .openAI: keys.forget(with(provider))
+        case .claude, .claudePlan, .deepSeek, .openAI, .venice: keys.forget(with(provider))
         }
         connected.remove(provider)
         if connection?.provider == provider, let other = next(after: provider) {
@@ -444,6 +456,7 @@ extension Connection.Provider {
         case .deepSeek: "DeepSeek"
         case .openAI: "OpenAI"
         case .chatGPT: "ChatGPT plan"
+        case .venice: "Venice"
         case .local: "Your own model"
         }
     }
@@ -453,6 +466,7 @@ extension Connection.Provider {
         case .claude, .claudePlan: "Anthropic"
         case .deepSeek: "DeepSeek"
         case .openAI, .chatGPT: "OpenAI"
+        case .venice: "Venice"
         case .local: "the model on this Mac"
         }
     }
@@ -462,6 +476,7 @@ extension Connection.Provider {
         case .claude, .claudePlan: URL(string: "https://platform.claude.com/settings/keys")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")!
         case .openAI, .chatGPT: URL(string: "https://platform.openai.com/api-keys")!
+        case .venice: URL(string: "https://venice.ai/settings/api")!
         case .local: URL(string: "https://ollama.com/download")!
         }
     }
@@ -473,6 +488,7 @@ extension Connection.Provider {
         case .deepSeek: URL(string: "https://platform.deepseek.com/top_up")!
         case .openAI: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
         case .chatGPT: URL(string: "https://chatgpt.com/settings/usage")!
+        case .venice: keyPage
         case .local: nil
         }
     }

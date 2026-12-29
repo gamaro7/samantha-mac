@@ -17,7 +17,7 @@ enum Connections {
         return model
     }
 
-    private static let providers: [String: Connection.Provider] = ["claude": .claude, "deepseek": .deepSeek, "openai": .openAI]
+    private static let providers: [String: Connection.Provider] = ["claude": .claude, "deepseek": .deepSeek, "openai": .openAI, "venice": .venice]
 
     static let plan: ChatGPTPlan = {
         let folder = URL.applicationSupportDirectory.appending(path: "Samantha Bench", directoryHint: .isDirectory)
@@ -42,8 +42,17 @@ enum Connections {
         let name = options.string("model", "")
         guard !name.isEmpty else { return nil }
         let models = try await connection.models(key: key, claudeCode: claudeCode)
-        guard let model = models.first(where: { [$0.name, $0.id].contains(name) }) else { throw BenchError("Use --model with \(models.map(\.name).joined(separator: ", "))") }
+        guard let model = models.first(where: { [$0.name, $0.title, $0.id].contains(name) }) else { throw BenchError("Use --model with \(models.map(\.name).joined(separator: ", "))") }
         return model
+    }
+
+    static func all(_ options: Options) async throws -> [(any Brain, name: String)] {
+        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --model all with --connection claude, openai or venice") }
+        let key = try savedKey(provider)
+        return try await Connection(provider).models(key: key).map { model in
+            let connection = Connection(provider, model: model)
+            return (connection.brain(key: key), "\(model.title), thinking \(connection.level ?? "off")")
+        }
     }
 
     static func brain(_ options: Options) async throws -> (any Brain, name: String) {
@@ -60,7 +69,7 @@ enum Connections {
         }
         var local = chosen == "local" ? try localModel(options) : nil
         if let model = local { local?.levels = await LocalTrial.levels(of: model) }
-        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, claude-plan, deepseek, openai, chatgpt, local or fake") }
+        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, claude-plan, deepseek, openai, venice, chatgpt, local or fake") }
         let key = provider == .local ? nil : try savedKey(provider)
         let connection = Connection(provider, level: level, local: local, model: provider == .local ? nil : try await cloudModel(options, of: Connection(provider), key: key))
         guard level == nil || connection.level == level else { throw BenchError("Use --thinking with \((["off"] + connection.levels).joined(separator: ", "))") }

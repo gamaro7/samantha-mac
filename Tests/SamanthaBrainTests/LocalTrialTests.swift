@@ -57,6 +57,18 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(asked.withLock { $0 } == LocalTrial.mostLookups + 1)
     }
 
+    @Test func aCloudModelHasToGoOnAfterItsFirstStep() async throws {
+        let asked = Mutex(0)
+        func check(second: FakeServer.Reply) async throws {
+            asked.withLock { $0 = 0 }
+            let session = FakeServer.session { _ in asked.withLock { asked in asked += 1; return asked == 1 } ? typing("PELICAN", read: 7_000) : second }
+            try await LocalTrial.check(CompatibleBrain(.deepSeek, events: EventStream(session: session), key: "test"), typing: "PELICAN")
+        }
+        try await check(second: .init(chunks: [chunk(#""content":"Done.""#, #""stop""#)]))
+        #expect(asked.withLock { $0 } == 2)
+        await #expect(throws: BrainError.failed(status: 400, message: "missing thought")) { try await check(second: .init(status: 400, chunks: [#"{"error":"missing thought"}"#])) }
+    }
+
     @Test func aServerThatCutsTheRequestShortIsCaught() async {
         #expect(await trial(typing("PELICAN", read: 4_096)) == .contextTooSmall(nil))
     }
