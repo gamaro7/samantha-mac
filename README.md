@@ -30,7 +30,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 ## Contents
 
 - **Start:** [Your own AI at home](#your-own-ai-at-home) · [Install](#install) · [Setup](#setup)
-- **What she does:** [Features](#features) · [AI](#ai) · [Characters](#characters) · [Remote](#remote) · [Schedule](#schedule) · [Any app](#any-app) · [Voice and typing](#voice-and-typing) · [Face to Face](#face-to-face) · [Instant commands](#instant-commands) · [Memory](#memory)
+- **What she does:** [Features](#features) · [AI](#ai) · [Characters](#characters) · [Remote](#remote) · [Schedule](#schedule) · [Any app](#any-app) · [Voice and typing](#voice-and-typing) · [Commands](#commands) · [Face to Face](#face-to-face) · [Memory](#memory)
 - **Trust:** [Safety](#safety) · [Privacy](#privacy) · [How she sees your Mac](#how-she-sees-your-mac)
 - **Reference:** [Menu bar](#menu-bar) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [Build from source](#build-from-source) · [Origin](#origin) · [Licence](#licence)
 
@@ -272,24 +272,13 @@ Say “Remind me at five to call Amy”, and she tells you at five. Or let her d
 - **Your yes.** If a routine sends a message, she asks when you make it whether she may send it each time, only to the person you named. If you say no, she asks at every run. Deleting and paying always ask.
 - **If the Mac was off,** a reminder comes once she's back. A routine still runs later the same day, or is marked as missed.
 
-| Say | What happens |
-|---|---|
-| “Remind me in ten minutes to take the bread out” | Once. Say every day, every Monday or every month, and it repeats |
-| “Done”, “in ten minutes”, “tomorrow at nine” | Answers a reminder |
-| “What's on my schedule?” | She tells you |
-| “Move it to six”, “delete the reminder about Amy” | Changes or deletes it |
+[What to say](#reminders-and-routines)
 
 ## Any app
 
 Your AI works out the steps, and she does them one by one:
 
 > “Tell Amy on WhatsApp I'm running ten minutes late.”
->
-> “What does the last email from Pedro say?”
->
-> “Add bread and coffee to my shopping list in Notes.”
->
-> “Where do I click to share this note? Don't click it.”
 
 In your apps she can:
 
@@ -314,26 +303,118 @@ To an AI tool, she sends only when you say send, tell, message, text or reply. O
 
 ## Voice and typing
 
-| To | Do this |
-|---|---|
-| Wake her | “Hey Samantha”, and she chimes, or tap ⌃⌥ Space. She listens until you pause |
-| Push to talk | Hold ⌃⌥ Space while you speak |
-| Type | Tap ⌃⌥ Space twice, or once while she is muted |
-| Add to a task | Start with “also”, “then”, “and then”, “after that” or “oh, and”. Anything else replaces the task |
-| Stop her | “Stop”, “never mind”, or Esc twice |
-| Skip | “Skip” goes to her next sentence |
-| Take over | Use the mouse or keyboard, and she pauses. Say “Continue”, or what to do instead |
-| Answer her | Yes, no, or your own words, like “Yes, but make it twenty minutes” |
-| Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
-| Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
-| Cover this Mac | “Cover the screen”. Every screen is hidden, also without [Remote](#remote), until someone touches the Mac, which locks it. When you only say that you're leaving, or it isn't clear that you mean this Mac, she asks first |
-| Lock this Mac | “Lock the Mac”, at once, also through Remote. When it isn't clear that you mean this Mac, she asks first |
-| Teach her | “Remember that my list is the Shopping note in Notes” |
-| Change a setting | “Turn off your chimes”, “Ask me before every action” |
+- **Wake her.** Say “Hey Samantha”, and she chimes, or tap ⌃⌥ Space. She listens until you pause.
+- **Push to talk.** Hold ⌃⌥ Space while you speak.
+- **Type.** Tap ⌃⌥ Space twice, or once while she is muted.
+- **Stop her.** Say “stop”, or press Esc twice.
+- **Take over.** Use the mouse or keyboard, and she pauses until you say “continue”.
+- **Sleep.** She sleeps when you say goodbye, when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes.
 
 You don't need her name again until she sleeps. When you talk to someone else, or the TV is on, she usually stays quiet. You usually don't need headphones, since macOS cancels the echo. Among other voices, yours has to be clearly the loudest.
 
 She knows the day and the time. After four hours without talking, she greets you first: “Good evening. Told Amy you’re late.”
+
+## Commands
+
+Say these, or use your own words. The same list is in **Help**, under **Commands**.
+
+### Talking to her
+
+| Say | What happens |
+|---|---|
+| “Hey Samantha” | She chimes, and listens until you pause |
+| “Also …”, “then …”, “and then …”, “after that …”, “oh, and …” | Adds to the task in hand. Anything else replaces it |
+| “Stop”, “never mind” | She stops whatever she is doing |
+| “Skip” | She goes to her next sentence |
+| “Continue” | She goes on after you took over. Or say what to do instead |
+| “Yes”, “no”, “yes, but make it twenty minutes” | Answers her |
+| “Goodbye Samantha”, “thanks, bye” | She goes to sleep |
+
+### Reminders and routines
+
+| Say | What happens |
+|---|---|
+| “Remind me at five to call Amy”, “remind me in ten minutes to take the bread out” | She tells you then. Say every day, every Monday or every month, and it repeats |
+| “Every weekday at nine, tell me what's on my calendar” | She does it by herself, each time |
+| “Done”, “in ten minutes”, “tomorrow at nine” | Answers a reminder |
+| “What's on my schedule?”, “do I have any reminders today?” | She tells you |
+| “Move the reminder to call Amy to six” | Changes the time, the days or the words |
+| “Pause my morning briefing”, “turn the stretch reminder back on” | Pauses it, or starts it again |
+| “Delete the rent reminder”, “cancel all my reminders” | Deletes them |
+
+### Apps and memory
+
+| Say | What happens |
+|---|---|
+| “Add bread and coffee to my shopping list in Notes” | She works out the steps in any app, and does them |
+| “What does the last email from Pedro say?” | She finds it and tells you |
+| “Where do I click to share this note?” | She shows you the spot |
+| “Ask Claude Code to run the tests, and tell me what it says” | She writes to another AI, and tells you its answer |
+| “Remember that my list is the Shopping note in Notes” | She does it that way from now on |
+| “What did I tell Amy yesterday?” | She looks it up in your history |
+
+### Characters and settings
+
+| Say | What happens |
+|---|---|
+| “Switch to Jarvis”, “let me talk to Alfred” | Changes the character |
+| “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
+| “Turn off your chimes”, “ask me before every action” | Changes a setting |
+| “Update yourself” | Looks for a new version, and installs it |
+
+### Face to Face, cover and lock
+
+| Say | What happens |
+|---|---|
+| “Show yourself”, “can you go face to face?” | She fills the screen |
+| “Show my screen”, “hide” | Your screen is back, and she keeps listening |
+| “Stop showing it” | Hides the window she shows until she is done |
+| “Go away” | Your screen is back, and she sleeps |
+| “Good night” | She sleeps, and Face to Face goes black. “Hey Samantha” brings her back |
+| “Cover the screen”, “activate cover” | Hides every screen until someone touches the Mac, which locks it |
+| “Lock the Mac”, “activate lock” | Locks it at once |
+| “I'm leaving”, “I have to go” | She asks whether to cover the screens |
+
+Cover and lock work with and without [Remote](#remote). When it isn't clear that you mean this Mac, she asks first.
+
+### Instant commands
+
+They run at once on your Mac, without the AI or the internet, and pass the same safety checks. The whole sentence has to be one command, give or take “please” or “can you”. “Open Safari and search for trains” is a task for your AI.
+
+| Say | What happens |
+|---|---|
+| “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
+| “Scroll down”, “scroll up a bit”, “scroll to the top”, “page down” | Scrolls |
+| “More”, “again” | The last scroll, or the last command, again |
+| “Show numbers”, “hide numbers” | Puts a number on every button, field and link, or takes them away |
+| “Click 12”, “double click 4”, “right click 7” | Clicks the control with that number |
+| “Click Send”, “click this”, “right click here” | Clicks the control with that name, or at the pointer |
+| “Press enter”, “press command shift T”, “hit tab three times” | Presses keys, up to 20 times |
+| “Type hello world” | Types exactly what follows “type” |
+| “Find invoice on this page” | Searches the page |
+| “Copy”, “paste”, “cut”, “undo”, “redo”, “select all”, “save”, “find” | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A, ⌘S, ⌘F |
+| “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
+| “Go back”, “go forward”, “reload” | ⌘[, ⌘], ⌘R |
+| “Zoom in”, “zoom out a lot”, “zoom in twice”, “make the page bigger”, “reset the zoom” | ⌘+, ⌘− and ⌘0, once or more |
+| “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
+| “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
+
+Cover, lock, “open your settings” and “update yourself” run at once too.
+
+### Scrolling as you read
+
+She glides at one steady pace, up, down, left or right, in any app that scrolls, and you steer.
+
+| Say | What happens |
+|---|---|
+| “Scroll down slowly”, “start scrolling”, “scroll up quickly” | Glides to the end, or until you stop her |
+| “Faster”, “a bit faster”, “slower”, “smoother”, “too fast” | Changes the speed as it goes |
+| “Stop”, “wait”, “hold on” | Stops right there, so you can read |
+| “Continue”, “keep going”, “resume” | Goes on from there, the same way and at the same speed |
+| “Scroll up”, “the other way”, “scroll right” | Turns, at the same speed |
+| “Scroll to the middle”, “scroll to 30%” | Glides there and stops |
+
+Your own words work too, such as “slow down” or “halfway”. Moving the mouse, clicking or scrolling also stops it. Going to a place, such as the middle, needs an app that tells how long its page is. Where one doesn't, she says so.
 
 ## Face to Face
 
@@ -346,63 +427,11 @@ Leave your Mac alone for five minutes, or say “show yourself”, and she fills
 - **Her work.** You see the real window she is working in. Ask to see something, and it stays until you ask for something else. Each window then gets its own place and size back.
 - **Films play on.** One in full screen stays there, with her line in a strip below. “Put the video in full screen” and “leave full screen” work too.
 - **Never shown:** password managers, and the apps she never looks at.
-
-| Say | What happens |
-|---|---|
-| “Show yourself”, “can you go face to face?”, or your own words | She comes up now |
-| “Show my screen”, “hide” | Your screen is back, and she keeps listening |
-| “Stop showing it” | Hides the window until she is done |
-| “Go away” | Your screen is back, and she sleeps |
-| “Good night”, or any goodbye | The screen goes black. “Hey Samantha” brings her back |
+- **Asleep.** After any goodbye the screen goes black, until you say “Hey Samantha”.
 
 What needs a click, you answer at the Mac. Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
 
-## Instant commands
-
-They run at once on your Mac, without the AI or the internet, and pass the same safety checks. The whole sentence has to be one command, give or take “please” or “can you”. “Open Safari and search for trains” is a task for your AI.
-
-<details>
-<summary><strong>All instant commands</strong></summary>
-
-| Say | What happens |
-|---|---|
-| “Scroll down”, “scroll up a bit”, “scroll to the top”, “page down” | Scrolls at once |
-| “Scroll down slowly”, “start scrolling”, “scroll to the middle”, “scroll to 30%” | Glides. See [Scrolling as you read](#scrolling-as-you-read) |
-| “More”, “again” | The last scroll, or the last command, again |
-| “Show numbers”, “hide numbers” | Puts a number on every button, field and link, or takes them away |
-| “Click 12”, “double click 4”, “right click 7” | Clicks the control with that number |
-| “Click Send”, “click this”, “right click here” | Clicks the control with that name, or at the pointer |
-| “Press enter”, “press command shift T”, “hit tab three times” | Presses keys, up to 20 times |
-| “Type hello world” | Types exactly what follows “type” |
-| “Find invoice on this page” | Searches the page |
-| “Copy”, “paste”, “cut”, “undo”, “redo”, “select all”, “save”, “find” | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A, ⌘S, ⌘F |
-| “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
-| “Go back”, “go forward”, “reload” | ⌘[, ⌘], ⌘R |
-| “Zoom in”, “zoom out a lot”, “zoom in twice”, “make the page bigger”, “reset the zoom” | ⌘+, ⌘− and ⌘0, once or more |
-| “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
-| “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
-| “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
-| “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
-| “Cover the screen”, “activate cover”, “lock the Mac”, “activate lock” | Covers the screens or locks the Mac |
-| “Update yourself” | Looks for a new version of her, and installs it |
-| “I'm leaving”, “I have to go” | Asks whether to cover the screens |
-
-</details>
-
-### Scrolling as you read
-
-She glides at one steady pace, up, down, left or right, in any app that scrolls. You steer:
-
-| Say | What happens |
-|---|---|
-| “Scroll down slowly”, “start scrolling”, “scroll up quickly” | Glides to the end, or until you stop her |
-| “Faster”, “a bit faster”, “slower”, “smoother”, “too fast” | Changes the speed as it goes |
-| “Stop”, “wait”, “hold on” | Stops right there, so you can read |
-| “Continue”, “keep going”, “resume” | Goes on from there, the same way and at the same speed |
-| “Scroll up”, “the other way”, “scroll right” | Turns, at the same speed |
-| “Scroll to the middle”, “scroll to 30%” | Glides there and stops |
-
-Your own words work too, such as “slow down” or “halfway”. Moving the mouse, clicking or scrolling also stops it. Going to a place, such as the middle, needs an app that tells how long its page is. Where one doesn't, she says so.
+[What to say](#face-to-face-cover-and-lock)
 
 ## Memory
 
@@ -609,7 +638,7 @@ The first choice listed is the one she starts with.
 | **Privacy** | **Keep history** | A month, a week, a year or Off |
 | | **Remember past conversations** | On or off. Keeps a short note of each conversation |
 | | **Delete my data** | Removes everything she keeps, then quits |
-| **Help** | | What she can do and how to ask, with links to this README and the website |
+| **Help** | | What she can do, every command, and links to this README and the website |
 
 </details>
 

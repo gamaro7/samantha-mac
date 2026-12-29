@@ -456,6 +456,7 @@ $('#hsearch').innerHTML=ic('search')+'Search history';
 document.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;
  if(x.closest('#who,#pickwho')){who=x.dataset.v;drawWho()}
  else if(x.dataset.use){who=x.dataset.use;drawWho()}
+ else if(x.dataset.help){helped=x.dataset.help;drawPane()}
  else if(x.closest('#look')){R.dataset.look=x.dataset.v;drawWho()}
  else if(x.closest('#states')){state=x.dataset.v;drawPill()}
  else if(x.closest('#where')||'only' in x.dataset){layout.isBar=x.dataset.v===undefined?!layout.isBar:!!x.dataset.v;const at='only' in x.dataset&&(x.closest('#pane')?'#pane':'#pillrows');drawPill();drawLayout();if(at)$(at+' [data-only]').focus()}

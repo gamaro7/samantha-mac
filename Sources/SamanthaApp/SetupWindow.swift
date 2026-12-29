@@ -120,8 +120,7 @@ struct SetupView: View {
                             Text(Self.characters[profile.id] ?? "Your own").font(.callout).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(.background.secondary, in: .rect(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? AnyShapeStyle(accent) : AnyShapeStyle(.separator), lineWidth: isChosen ? 2 : 1) }
+                        .tile(isChosen ? AnyShapeStyle(accent) : AnyShapeStyle(.separator), width: isChosen ? 2 : 1)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
