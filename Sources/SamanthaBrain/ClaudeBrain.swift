@@ -139,11 +139,31 @@ extension ClaudeBrain {
 
     struct Reply {
         private let prefix: String
-        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:], isWhole = false
+        private var usage = Usage(), reply: Tools.Reply, calls: [Int: Tools.Call] = [:], held = "", isWhole = false
 
         init(usesTools: Bool, prefix: String = "") { (reply, self.prefix) = (Tools.Reply(usesTools: usesTools), prefix) }
 
-        mutating func pause() -> [BrainEvent] { reply.pause() }
+        private var isCallInWords: Bool { !prefix.isEmpty && held.hasPrefix(prefix) }
+
+        mutating func pause() -> [BrainEvent] {
+            defer { held = "" }
+            return (held.isEmpty || isCallInWords ? [] : reply.speak(held)) + reply.pause()
+        }
+
+        private mutating func finish() -> [BrainEvent] {
+            guard isCallInWords else { return pause() }
+            defer { held = "" }
+            let call = held.dropFirst(prefix.count), name = call.prefix { $0.isLetter || $0 == "_" }, rest = call.dropFirst(name.count + 1)
+            return reply.act(Tools.Call(name: String(name), arguments: String(rest.lastIndex(of: ")").map { rest[..<$0] } ?? rest)))
+        }
+
+        private mutating func speak(_ words: String) -> [BrainEvent] {
+            guard reply.usesTools, !prefix.isEmpty else { return reply.speak(words) }
+            held += words
+            let mayBegin = held.range(of: prefix)?.lowerBound ?? held.indices.first { prefix.hasPrefix(held[$0...]) } ?? held.endIndex, said = String(held[..<mayBegin])
+            held = String(held[mayBegin...])
+            return said.isEmpty ? [] : reply.speak(said)
+        }
 
         mutating func read(_ event: [String: Any], _ continuation: AsyncThrowingStream<BrainEvent, Error>.Continuation) throws -> Bool {
             let index = event["index"] as? Int ?? 0
@@ -167,13 +187,13 @@ extension ClaudeBrain {
                 switch delta["type"] as? String {
                 case "text_delta":
                     guard let text = delta["text"] as? String, !text.isEmpty else { break }
-                    continuation.yield(reply.speak(text))
+                    continuation.yield(speak(text))
                 case "input_json_delta":
                     calls[index]?.arguments += delta["partial_json"] as? String ?? ""
                 default: break
                 }
             case "content_block_stop":
-                continuation.yield(calls.removeValue(forKey: index).map { reply.act($0) } ?? reply.pause())
+                continuation.yield(calls.removeValue(forKey: index).map { reply.act($0) } ?? finish())
             case "message_delta":
                 usage.output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int ?? usage.output
                 switch (event["delta"] as? [String: Any])?["stop_reason"] as? String {
@@ -183,7 +203,7 @@ extension ClaudeBrain {
                 default: isWhole = true
                 }
             case "message_stop":
-                continuation.yield(reply.pause())
+                continuation.yield(finish())
                 continuation.yield(.usage(usage))
                 guard isWhole else { throw BrainError.interrupted }
                 return true

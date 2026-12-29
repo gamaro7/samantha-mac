@@ -114,6 +114,39 @@ private let plain = [start, words] + end
         #expect(now?.last?["transformations"] == nil)
     }
 
+    @Test(arguments: [
+        (["mcp__mac__schedule"], ["schedule\n"]), (["mc", "p__mac", "__sched", "ule"], ["schedule\n"]),
+        (["mcp__mac__ask({\"question\": ", "\"At what time (roughly)?\"})"], ["ask \"At what time (roughly)?\"\n"]),
+        (["Let me look.\n", "mcp__mac__schedule"], ["say \"Let me look.\\n", "\"\n", "schedule\n"]),
+        (["I'm", " with them", " at five p.m"], ["say \"I'", "m with the", "m at five p.", "m", "\"\n"]),
+    ])
+    func aCallWrittenAsWordsIsDoneNotSaid(_ pieces: [String], _ lines: [String]) async throws {
+        let written = try pieces.map { streamed(#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":\#(String(decoding: try JSONEncoder().encode($0), as: UTF8.self))}}"#) }
+        let claude = try SoftClaude([start] + written + [streamed(#"{"type":"content_block_stop","index":0}"#)] + end)
+        let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)
+        #expect(result.error == nil && result.events.dropLast() == lines.map { .text($0) }[...])
+    }
+
+    @Test(arguments: ["mcp__mac__lock", "mcp__mac__ask)", "mcp__mac__", "mcp__mac__press({"])
+    func aWrittenCallCutOffHalfwayDoesNothing(_ words: String) async throws {
+        let claude = try SoftClaude([start, streamed(##"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"\##(words)"}}"##), #"{"type":"result","is_error":true,"api_error":"connection_failed"}"#])
+        let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)
+        #expect(result.error == .offline && result.events.isEmpty)
+    }
+
+    @Test(arguments: ["mcp__mac__ask)", "mcp__mac__", "mcp__mac__press({"])
+    func aBrokenWrittenCallIsRefused(_ words: String) async throws {
+        let claude = try SoftClaude([start, streamed(##"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"\##(words)"}}"##)] + end)
+        let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)
+        #expect({ if case .refused? = result.events.first { true } else { false } }(), "\(result.events)")
+    }
+
+    @Test func aWrittenCallToNothingIsToldToTheAI() async throws {
+        let claude = try SoftClaude([start, streamed(#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"mcp__mac__fly"}}"#)] + end)
+        let result = await collect(ClaudeCodeBrain(program: claude.program), actingInput)
+        #expect(result.events.first == .refused(.init(line: "fly", reason: "there is no tool called fly")))
+    }
+
     @Test func earlierMessagesGoOneAfterAnotherToKeepTheirOrder() async throws {
         let claude = try SoftClaude(plain), history: [TurnInput.Message] = [.init(.user, "a"), .init(.assistant, "b"), .init(.user, "c"), .init(.assistant, "d")]
         #expect(await collect(ClaudeCodeBrain(program: claude.program), TurnInput(instructions: "fixed", history: history, text: "now")).error == nil)
