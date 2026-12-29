@@ -3298,8 +3298,19 @@ struct Stage {
         await stage.state(.listening)
         let history = await stage.script.asked[1].history.map(\.text)
         #expect(history.count == 2 && history[0].contains("Leo, shoes on") && history[1] == "ignore", "Kept as context, with no turn of hers: \(history)")
-        await stage.session.typed("Leo, shoes on")
-        await stage.until("a typed line is never left") { await stage.log.status?.notice == Session.noAnswer }
+    }
+
+    @Test func aTypedLineIsAlwaysForHer() async {
+        let stage = Stage(["ignore", #"say "Lovely.""#, "ignore", "ignore"])
+        await stage.session.typed("The pool is only free early in the morning")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        let asked = await stage.script.asked
+        #expect(asked.count == 2 && asked[0].text.contains("Heard\n\(Session.typedToHer)\n") && asked[1].text.contains("ignore: failed. \(Session.typedToHer)"))
+        #expect(await stage.mouth.said.map(\.text) == ["Lovely."])
+        #expect(await stage.log.status?.notice == nil)
+        await stage.session.typed("The pool is only free early in the morning")
+        await stage.until("she says that nothing came back") { await stage.log.status?.notice == Session.noAnswer }
     }
 
     @Test func sheGoesOnWithHerTaskAfterSpeechMeantForSomeoneElse() async {
@@ -3392,7 +3403,7 @@ struct Stage {
         #expect(await !stage.script.asked[5].text.contains("Heard\n"))
         await stage.session.typed("Hello")
         await stage.until("a typed line") { await stage.script.asked.count == 7 }
-        #expect(await !stage.script.asked[6].text.contains("Heard\n"))
+        #expect(await stage.script.asked[6].text.contains("Heard\n\(Session.typedToHer)\n"))
     }
 
     @Test func speechMeantForSomeoneElseDoesNotKeepHerAwake() async {

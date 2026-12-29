@@ -410,6 +410,7 @@ public actor Session {
 
     static let saidHerName = "The user said your name, so this is for you."
     static let spokeOnThePhone = "The user spoke into their paired device, so this is for you."
+    static let typedToHer = "The user typed this to you, so it is for you."
     static let leftOutHerName = " They didn't say your name. Settle first who they were talking to: you, or a person in the room or on the phone. If it was a person, call ignore and write nothing."
     static let whileFaceToFace = " Words about when you come up, go away or show your work are for you."
 
@@ -1054,7 +1055,7 @@ public actor Session {
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
         next.isTyped = isTyped
-        next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName + (isFaceUp ? Self.whileFaceToFace : "")
+        next.heard = isTyped ? Self.typedToHer : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName + (isFaceUp ? Self.whileFaceToFace : "")
         (next.parting, next.tried) = (parting, tried)
         if let tried { next.results.append("You tried this at once, and it didn't work: \(tried)") }
         if let turnedDown {
@@ -1132,7 +1133,7 @@ public actor Session {
                 status.notice = problem
                 return await finish(id)
             case .ignored:
-                guard work?.isTyped == false, let before = reply?.before else {
+                guard let before = reply?.before else {
                     status.notice = Self.noAnswer
                     return await finish(id)
                 }
@@ -1435,6 +1436,12 @@ public actor Session {
                 guard reply?.before?.stopped == nil else { return .resumed }
                 note(action.line, "failed. \(Self.notStopped)")
                 failure = Self.notStopped
+                return .again(isLookAsked: false)
+            case .ignore where work?.isTyped == true && reply?.sentences.isEmpty == true:
+                guard work?.told.contains(action) == false else { return .problem(Self.noAnswer) }
+                work?.told.append(action)
+                note(action.line, "failed. \(Self.typedToHer)")
+                failure = Self.typedToHer
                 return .again(isLookAsked: false)
             case .ignore: return work?.rounds.isEmpty == true && work?.steps.isEmpty == true && reply?.sentences.isEmpty == true ? .ignored : .finished
             case .look:
