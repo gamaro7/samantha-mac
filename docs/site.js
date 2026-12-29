@@ -223,7 +223,7 @@ const S={
  due:{l:'Reminder',f:'needs',st:'has a reminder',awake:1,h:()=>row(`Take the bread out<small>Reminder, ${timeAt()}</small>`)+unhurried('','In 10 minutes','Done'),w:()=>{const[s]=she();return`A chime, then ${s} says it, once you have finished talking. It stays until you answer. Say “done”, “in ten minutes” or “tomorrow at nine”, or click.`}},
  wait:{l:'Routine waiting',f:'paused',st:'is asleep',h:()=>row('My day<small>Starts when you stop using the Mac</small>')+unhurried('','Skip','Start now'),w:()=>{const[s]=she();return`A routine never takes the mouse from you. This drops for eight seconds, and the menu keeps it until ${s} starts.`}}};
 
-const NOW='1.13.0',NEXT='1.13.1',ISOUT=`Version ${NEXT} is available`;
+const NOW='1.14.0',NEXT='1.14.1',ISOUT=`Version ${NEXT} is available`;
 const UPDATES={
  new:{l:'A new version',i:'asleep',t:()=>ISOUT,v:()=>btn('Update'),m:`Update to ${NEXT}`,w:'Update does the rest: download, check, change over and open again. The icon stays as it is.'},
  downloading:{l:'Downloading',i:'updating',done:.41,t:()=>`Downloading ${NEXT}, 12 of 30 MB`,v:()=>btn('Cancel'),m:`Downloading ${NEXT}, 12 of 30 MB`,off:1,w:'A lost connection is tried twice more, from where it stopped.'},
