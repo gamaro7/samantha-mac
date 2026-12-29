@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import SamanthaTesting
+import Synchronization
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
@@ -9,10 +10,11 @@ private let model = LocalModel(name: "seeing:9b")
 
 private func server(_ reply: FakeServer.Reply) -> EventStream { EventStream(session: FakeServer.session(reply)) }
 
-private func typing(_ text: String, read: Int) -> FakeServer.Reply {
-    let arguments = #"{\"control\":1,\"text\":\"\#(text)\"}"#
-    return .init(chunks: [
-        chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"type","arguments":"\#(arguments)"}}]"#),
+private func typing(_ text: String, read: Int) -> FakeServer.Reply { calling("type", #"{\"control\":1,\"text\":\"\#(text)\"}"#, read: read) }
+
+private func calling(_ tool: String, _ arguments: String, read: Int) -> FakeServer.Reply {
+    .init(chunks: [
+        chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"\#(tool)","arguments":"\#(arguments)"}}]"#),
         chunk("", #""tool_calls""#, usage: #"{"prompt_tokens":\#(read),"completion_tokens":9}"#), "data: [DONE]\n\n",
     ])
 }
@@ -28,6 +30,31 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
 @Suite struct LocalTrialTests {
     @Test func aModelThatTypesTheWordFromTheScreenPasses() async {
         #expect(await trial(typing("PELICAN", read: 7_000)) == nil)
+    }
+
+    @Test func aModelThatLooksUpTheBoxFirstGetsAnAnswerAndPasses() async throws {
+        let asked = Mutex<[String]>([])
+        let looking = #"{\"words\":\"search\"}"#
+        let session = FakeServer.session { request in
+            let round = asked.withLock { asked in
+                asked.append(String(decoding: SoftOpenAI.body(request), as: UTF8.self))
+                return asked.count
+            }
+            return round == 1 ? calling("find", looking, read: 7_000) : typing("PELICAN", read: 7_100)
+        }
+        _ = try await LocalTrial.run(CompatibleBrain(.local(model), events: EventStream(session: session), key: nil, temperature: 0), word: "PELICAN")
+        #expect(asked.withLock { $0.count } == 2 && asked.withLock { $0[1] }.contains("#1 search field"))
+    }
+
+    @Test func aModelThatOnlyLooksThingsUpIsStopped() async {
+        let looking = #"{\"words\":\"sticker\"}"#, asked = Mutex(0)
+        let session = FakeServer.session { _ in
+            asked.withLock { $0 += 1 }
+            return calling("find", looking, read: 7_000)
+        }
+        let brain = CompatibleBrain(.local(model), events: EventStream(session: session), key: nil, temperature: 0)
+        await #expect(throws: LocalTrial.Problem.misread(word: "PELICAN", answer: "")) { try await LocalTrial.run(brain, word: "PELICAN") }
+        #expect(asked.withLock { $0 } == LocalTrial.mostLookups + 1)
     }
 
     @Test func aServerThatCutsTheRequestShortIsCaught() async {

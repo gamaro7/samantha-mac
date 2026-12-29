@@ -497,8 +497,7 @@ public actor SimulatedMac: Hands {
         case .find(let words):
             var below: String?
             let found = Snapshot.searches(in: words).map { search in
-                let wanted = Words.normalized(search)
-                let matches = snapshot.controls.filter { !wanted.isEmpty && ScreenTree.matches(wanted, [$0.label, $0.value ?? ""]) }, listed = Array(matches.prefix(Snapshot.mostFound))
+                let matches = snapshot.controls(matching: search), listed = Array(matches.prefix(Snapshot.mostFound))
                 give(listed.map(\.number), of: parts)
                 if listed.isEmpty { below = pageInFront?.tree().below }
                 return Snapshot.found(listed, of: matches.count, focused: snapshot.focused, for: search)

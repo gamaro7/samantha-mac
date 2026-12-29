@@ -101,7 +101,7 @@ final class SoftOpenAI: Sendable {
         return .init(chunks: [String(decoding: try! JSONSerialization.data(withJSONObject: all), as: UTF8.self)])
     }
 
-    private static func body(_ request: URLRequest) -> Data {
+    static func body(_ request: URLRequest) -> Data {
         guard let stream = request.httpBodyStream else { return Data() }
         stream.open()
         defer { stream.close() }

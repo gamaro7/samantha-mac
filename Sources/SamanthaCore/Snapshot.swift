@@ -143,6 +143,12 @@ public struct Snapshot: Equatable, Sendable {
     private static let nothingMatches = "Nothing in this window matches"
     static func saysNothing(_ line: String) -> Bool { line.hasPrefix(nothingMatches) }
 
+    public func controls(matching words: String) -> [Control] {
+        let wanted = Words.normalized(words)
+        guard !wanted.isEmpty else { return [] }
+        return controls.filter { ScreenTree.matches(wanted, [$0.label, $0.value ?? "", $0.role == "search field" ? $0.role : ""]) }
+    }
+
     public static func found(_ controls: [Control], of count: Int, focused: Int?, for words: String) -> String {
         guard !controls.isEmpty else { return "\(nothingMatches) “\(words)”." }
         let more = count > controls.count ? ["\(count - controls.count) more match. Use more words."] : []

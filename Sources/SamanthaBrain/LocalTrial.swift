@@ -19,10 +19,11 @@ public enum LocalTrial {
     }
 
     static let words = ["PELICAN", "LANTERN", "MARIGOLD", "HARBOR", "VELVET", "CINNAMON", "GLACIER", "MEADOW", "TRUMPET", "PEBBLE", "ORCHID", "WALNUT"]
+    static let mostLookups = 3
     static let request = "Type the code word from the sticker into the search field."
     static let screen = {
         var screen = Snapshot(app: "Notes", window: "Shopping list", controls: [
-            .init(1, "text field", "Search"), .init(2, "list", "Notes", value: "Groceries, Trip ideas, Books to read"),
+            .init(1, "search field", "Search"), .init(2, "list", "Notes", value: "Groceries, Trip ideas, Books to read"),
             .init(3, "text area", "Note", value: "Shopping list for Saturday\nMilk, eggs, bread and a jar of honey"), .init(4, "image", "Sticker"),
         ])
         screen.imageSize = (width, height)
@@ -130,26 +131,58 @@ public enum LocalTrial {
         return passed
     }
 
-    static func run(_ brain: CompatibleBrain, word: String, isCloud: Bool = false) async throws -> Passed {
-        let input = TurnInput(instructions: Instructions.rules, text: Snapshot.turn(request, on: screen.text), screenshot: .init(jpeg: try picture(showing: word)), tools: .mac)
-        var reader = CommandStream(), heard: [CommandStream.Event] = [], read: Int?
-        do {
-            for try await event in brain.turn(input) {
-                switch event {
-                case .text(let text): heard += reader.add(text)
-                case .usage(let usage): read = usage.input
-                case .refused(let refusal): heard.append(.refused(refusal))
-                case .thinking: break
-                }
-            }
-        } catch let error as BrainError {
-            throw problem(error, isCloud: isCloud)
+    private struct Answer {
+        var heard: [CommandStream.Event] = []
+        var read: Int?
+    }
+
+    private static func answer(of brain: any Brain, showing word: String) async throws -> (heard: [CommandStream.Event], read: Int?, sent: Int) {
+        var input = TurnInput(instructions: Instructions.rules, text: Snapshot.turn(request, on: screen.text), screenshot: .init(jpeg: try picture(showing: word)), tools: .mac)
+        let sent = size(of: input), first = try await reply(of: brain, to: input)
+        var last = first
+        for _ in 0..<mostLookups {
+            let looked = lookups(in: last.heard)
+            guard !looked.isEmpty else { break }
+            input.history += [.init(.user, input.text), .init(.assistant, looked.map(\.line).joined(separator: "\n"))]
+            input.text = Snapshot.turn(request, on: screen.text, results: looked.map { Snapshot.result(of: $0.line, $0.found) })
+            last = try await reply(of: brain, to: input)
         }
-        heard += reader.finish()
-        let sent = size(of: input)
-        if let read, Double(read) < 0.75 * Double(sent) { throw Problem.contextTooSmall(nil) }
-        try judge(heard, word: word)
-        return Passed(read: read, sent: sent)
+        return (last.heard, first.read, sent)
+    }
+
+    private static func lookups(in heard: [CommandStream.Event]) -> [(line: String, found: String)] {
+        let actions = heard.compactMap { if case .action(let action) = $0 { action } else { nil } }
+        guard !actions.contains(where: { if case .type = $0 { true } else { false } }) else { return [] }
+        return actions.compactMap { action in
+            guard case .find(let words) = action else { return nil }
+            return (action.line, Snapshot.searches(in: words).map { search in
+                let matches = screen.controls(matching: search)
+                return Snapshot.found(matches, of: matches.count, focused: nil, for: search)
+            }.joined(separator: "\n"))
+        }
+    }
+
+    private static func reply(of brain: any Brain, to input: TurnInput) async throws -> Answer {
+        var reader = CommandStream(), answer = Answer()
+        for try await event in brain.turn(input) {
+            switch event {
+            case .text(let text): answer.heard += reader.add(text)
+            case .usage(let usage): answer.read = usage.input
+            case .refused(let refusal): answer.heard.append(.refused(refusal))
+            case .thinking: break
+            }
+        }
+        answer.heard += reader.finish()
+        return answer
+    }
+
+    static func run(_ brain: CompatibleBrain, word: String, isCloud: Bool = false) async throws -> Passed {
+        do {
+            let (heard, read, sent) = try await answer(of: brain, showing: word)
+            if let read, Double(read) < 0.75 * Double(sent) { throw Problem.contextTooSmall(nil) }
+            try judge(heard, word: word)
+            return Passed(read: read, sent: sent)
+        } catch let error as BrainError { throw problem(error, isCloud: isCloud) }
     }
 
     static func judge(_ heard: [CommandStream.Event], word: String) throws {
