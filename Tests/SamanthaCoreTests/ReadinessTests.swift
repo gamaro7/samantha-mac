@@ -54,6 +54,13 @@ import Testing
         #expect(ends(.maybe, [Self.same(0, loading: true)]) == (.ready, 3_000))
     }
 
+    @Test func aShortcutThatChangesNothingIsSaid() {
+        #expect(ends(.shortcut, [Self.same(0)]) == (.unchanged, 300))
+        #expect(ends(.shortcut, [Self.full(0)]).verdict == .ready)
+        #expect(ends(.shortcut, [Self.slight(0, newText: true)]).verdict == .ready, "New words are a change too")
+        #expect(ends(.shortcut, [Self.same(0, loading: true), Self.full(1_500)]) == (.ready, 1_800))
+    }
+
     @Test func aSmallChangeCountsOnlyWhenItsWordsAreNew() {
         #expect(ends(.sure, [Self.slight(0)]) == (.unchanged, 3_000), "Only a toolbar changed, the old page is still there")
         #expect(ends(.sure, [Self.slight(0), Self.slight(1_200, newText: true)]) == (.ready, 1_200), "A list of small text was filtered")

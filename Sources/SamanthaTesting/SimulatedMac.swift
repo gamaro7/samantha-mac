@@ -206,7 +206,7 @@ public actor SimulatedMac: Hands {
     public init(_ world: World = World(), camera: Camera? = nil, reader: Reader? = nil) { (self.world, self.camera, self.reader) = (world, camera, reader) }
     private let gate = SafetyGate()
     private var way = WayBack<String>()
-    private var copied: UUID?, seenList = SeenList()
+    private var copied: UUID?, seenList = SeenList(), looksTheSame = false
     private var given: (app: String, parts: [Int: Part]) = ("", [:])
     private var loaded: (address: String, text: LoadedText)?
     private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
@@ -265,6 +265,11 @@ public actor SimulatedMac: Hands {
     public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
         way.begin(request, at: world.front)
         return await perform(action, for: request, by: .ai)
+    }
+
+    public func settle() async -> String? {
+        defer { looksTheSame = false }
+        return looksTheSame ? Readiness.sameAfterShortcut : nil
     }
 
     public func goBack(after request: UserRequest) {
@@ -475,7 +480,10 @@ public actor SimulatedMac: Hands {
             case .field(let name)?: return world.enter(in: name)
             default: break
             }
-        case .key(let combo): return world.shortcut(combo, all: selectsAll)
+        case .key(let combo):
+            let before = screen().0, outcome = world.shortcut(combo, all: selectsAll)
+            looksTheSame = combo.modifiers.contains(.cmd) && screen().0 == before
+            return outcome
         case .scroll(_, let direction, let pixels): world.scroll(direction, lines: max(1, pixels / LongPage.lineHeight))
         case .glide(_, let glide): return world.scroll(glide)
         case .copy: return world.copy(all: selectsAll)

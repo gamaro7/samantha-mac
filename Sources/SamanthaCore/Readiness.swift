@@ -1,5 +1,5 @@
 public struct Readiness: Sendable {
-    public enum Hope: Sendable { case sure, maybe }
+    public enum Hope: Sendable { case sure, maybe, shortcut }
     public enum Coming: Sendable { case page, loading, answer }
     public enum Verdict: Equatable, Sendable { case wait, ready, partial, unchanged, empty, loading }
 
@@ -13,6 +13,7 @@ public struct Readiness: Sendable {
         }
     }
 
+    public static let sameAfterShortcut = "The screen looks the same after that shortcut. That is normal for things like copying or saving. Otherwise it may have done nothing, so check before you say it worked, or go another way."
     public static let newText = 5, blank = 0.9, limit = 10_000.0
     private static let patience = 3_000.0, slight = 0.015
 
@@ -36,9 +37,9 @@ public struct Readiness: Sendable {
         if isAwaited || sight.fromLast > 0.02 { movedAt = sight.at }
         let still = sight.at - movedAt, settled = hope == .sure ? 500.0 : 300
         guard sight.hasChanged else {
-            if hope == .maybe {
+            if hope != .sure {
                 if still < 250 || sight.at < Self.patience && isLoading(sight) { return .wait }
-                return sight.coming == .answer && !hasNewText() ? .unchanged : .ready
+                return (sight.coming == .answer || hope == .shortcut) && !hasNewText() ? .unchanged : .ready
             }
             if sight.coming != .page, still >= settled, hasNewText(), !isLoading(sight) { return .ready }
             if sight.at < (sight.coming == .answer ? Self.patience : Self.limit), still < Self.patience { return .wait }

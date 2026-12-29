@@ -3,8 +3,20 @@ import SamanthaCore
 
 extension Computer {
     struct Expected: Sendable {
-        let hope: Readiness.Hope, request: Request, app: pid_t?, before: Shade?, sights: Sights?, visit: Visit?, asked: Asked?
+        let hope: Readiness.Hope, request: Request, app: pid_t?, before: Shade?, sights: Sights?, visit: Visit?, asked: Asked?, cursor: Cursor?
         var isReloaded: Bool
+    }
+
+    struct Cursor: Sendable, Equatable {
+        let field: AXElement?, start: Int, length: Int, characters: Int?
+
+        init(in app: App) {
+            field = app.element.element(kAXFocusedUIElementAttribute)
+            let values = field?.values([kAXSelectedTextRangeAttribute, kAXNumberOfCharactersAttribute]) ?? [:]
+            var range = CFRange()
+            if let selected = values[kAXSelectedTextRangeAttribute], CFGetTypeID(selected) == AXValueGetTypeID() { AXValueGetValue(selected as! AXValue, .cfRange, &range) }
+            (start, length, characters) = (range.location, range.length, values[kAXNumberOfCharactersAttribute] as? Int)
+        }
     }
 
     static func hope(_ aim: Aim) -> Readiness.Hope? {
@@ -13,7 +25,7 @@ extension Computer {
         case .open: return .sure
         case .type: return target?.role == "search field" ? .sure : nil
         case .key(let combo):
-            guard ["return", "enter"].contains(combo.key) else { return combo.modifiers.contains(.cmd) ? .maybe : nil }
+            guard ["return", "enter"].contains(combo.key) else { return combo.modifiers.contains(.cmd) ? .shortcut : nil }
             return aim.isInAddressBar || target?.role == "search field" ? .sure : .maybe
         case .press(_, let kind), .click(_, _, let kind): return kind == .right ? nil : .maybe
         case .select, .menu: return .maybe
@@ -45,7 +57,8 @@ extension Computer {
         let sight = await steadySight(awaitsWindow: false), app = sight?.0
         guard sight != nil || hope == .sure else { return }
         let reading = asked != nil && isShownOld ? app.flatMap(window).map { Reading.window($0, focus: nil) } : app != nil && shown?.app == app ? shown?.reading : nil
-        expected = Expected(hope: hope, request: request, app: app?.pid, before: sight?.1, sights: reading.map { Sights($0.tree, isBrowser: app?.isBrowser == true) }, visit: visit, asked: asked, isReloaded: last != nil && last == visit?.address)
+        expected = Expected(hope: hope, request: request, app: app?.pid, before: sight?.1, sights: reading.map { Sights($0.tree, isBrowser: app?.isBrowser == true) }, visit: visit, asked: asked,
+            cursor: hope == .shortcut ? app.map(Cursor.init) : nil, isReloaded: last != nil && last == visit?.address)
     }
 
     public func settle() async -> String? {
@@ -54,6 +67,7 @@ extension Computer {
         if verdict == .loading, stage == .there, expected.visit?.isByLink == false, !expected.isReloaded, await reload(expected) {
             (verdict, stage) = (await self.verdict(on: expected), .there)
         }
+        if verdict == .unchanged, let cursor = expected.cursor, let app = try? await frontApp(), Cursor(in: app) != cursor { verdict = .ready }
         let told = told(verdict, isOnItsWay: stage == .onItsWay)
         if told == nil { self.expected = nil }
         return told
@@ -118,6 +132,7 @@ extension Computer {
         switch verdict {
         case .wait, .ready: nil
         case .partial: "The page is still loading. If what you need isn't there yet, wait and look again."
+        case .unchanged where expected?.hope == .shortcut: Readiness.sameAfterShortcut
         case .unchanged: "Nothing on the screen has changed yet after that step. If something should come, wait and look again."
         case .empty: "The window is still almost empty after that step. If something should come, wait and look again."
         case .loading where expected?.isReloaded == true:
@@ -162,7 +177,7 @@ package struct Sights: Sendable {
     }
 
     func isFilled(since before: Sights?, after hope: Readiness.Hope) -> Bool {
-        isAsking || hope == .maybe && texts.count >= max(1, min(before?.texts.count ?? .max, Readiness.newText))
+        isAsking || hope != .sure && texts.count >= max(1, min(before?.texts.count ?? .max, Readiness.newText))
     }
 
     func isNews(since before: Sights) -> Bool { outsideFields != before.outsideFields || controlsAround > before.controlsAround }

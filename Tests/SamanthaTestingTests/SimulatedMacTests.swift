@@ -28,6 +28,16 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         guard case .done = await run(mac, .write(app: "WhatsApp", text: "later", send: false)) else { Issue.record("Nothing was sent"); return }
     }
 
+    @Test func aShortcutThatChangesNothingIsSaidOnce() async {
+        let mac = SimulatedMac()
+        await run(mac, .open("Safari"))
+        await run(mac, .key(KeyCombo([.cmd, .opt], "t")))
+        #expect(await mac.settle() == Readiness.sameAfterShortcut)
+        #expect(await mac.settle() == nil)
+        await run(mac, .key(KeyCombo([.cmd], "t")))
+        #expect(await mac.settle() == nil)
+    }
+
     @Test func findGivesTheNumbersOfSeveralControls() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))

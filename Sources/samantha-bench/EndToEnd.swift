@@ -1134,6 +1134,17 @@ enum EndToEnd {
             if case .lost(let lost) = outcome { check("says who isn't responding", lost.hasPrefix("FixtureApp isn"), lost) } else { check("gives up", false, describe(outcome)) }
             check("works again afterwards", await fixture.saw("thawed", within: .seconds(8)))
         }
+        await section("A shortcut that does nothing") {
+            try await fixture.front()
+            for (what, action, isSaid) in [
+                ("a shortcut nobody has", Action.key(KeyCombo([.cmd, .opt], "t")), ScreenCapture.isAllowed), ("one that moves the cursor", .key(KeyCombo([.cmd], "f")), false),
+                ("words typed there", .type(control: nil, text: "bread"), false), ("one that selects them", .key(KeyCombo([.cmd], "a")), false),
+            ] {
+                _ = await computer.settle()
+                let outcome = await computer.perform([action], for: UserRequest("Turn on dark mode")), told = await computer.settle()
+                check("\(what): \(isSaid ? "she is told that nothing changed" : "no such note")", (told == Readiness.sameAfterShortcut) == isSaid, "\(describe(outcome)) \(told ?? "nothing told")")
+            }
+        }
         await section("A routine when its time comes") {
             let samantha = try Stage.samantha(), folder = URL.temporaryDirectory.appending(path: "samantha-routines-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
             defer { try? FileManager.default.removeItem(at: folder) }
