@@ -65,7 +65,7 @@ public actor Session {
         public var answer = Duration.seconds(20)
         public var firstWord = Duration.seconds(8)
         var glance = Duration.milliseconds(400)
-        var reading = Duration.seconds(4)
+        var reading = Duration.seconds(4), thinkingAside = Duration.seconds(30)
         var follows = Duration.seconds(10)
         var apart = Duration.seconds(4 * 3_600)
         var quiet = Duration.seconds(2)
@@ -157,7 +157,7 @@ public actor Session {
         var tried: String?
         var stoppedFor = ""
         var before = ""
-        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, hasDoubted = false, closing = Closing.open
+        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, readings: Set<String> = [], halves: [String: HalfOfTheDay.Half] = [:], hasToldTheTime = false, closing = Closing.open
         mutating func leave(for place: String) {
             defer { self.place = place }
             guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
@@ -1428,7 +1428,7 @@ public actor Session {
                 await say(question, id)
                 return .finished
             case .done(let words, let isBack):
-                if reply?.sentences.count == saidBeforeRound, work?.closing != .asked { await say(closing(words), id) }
+                if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words) { await say(ending, id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
             case .resume:
@@ -1472,6 +1472,7 @@ public actor Session {
             default: break
             }
             work?.asked.append(action)
+            work?.hasToldTheTime = false
             if action.control != nil && shown == nil || action.isByPosition && pictured == nil {
                 let problem = action.isByPosition ? "There was no screenshot to take that position from." : "You hadn't seen the controls yet."
                 note(action.line, "failed. \(problem)")
@@ -1580,6 +1581,11 @@ public actor Session {
         return .avoidable(Self.sameMessage)
     }
 
+    private func ending(_ words: String) -> String? {
+        guard let work, work.hasToldTheTime else { return closing(words) }
+        return work.problem == nil ? nil : words
+    }
+
     private func closing(_ words: String) -> String {
         guard let work, !work.hasActed, let problem = work.problem, !RequestKind.onlyAsks(work.request.said) else { return words }
         return "I couldn't do it. \(problem)"
@@ -1609,12 +1615,20 @@ public actor Session {
             note(await schedule.written(ringing: Set(status.reminders.map(\.id))))
             return .again(isLookAsked: false)
         }
-        let ending = await settle(await planned(action, work, schedule))
+        let ending: Ending
+        do throws(Problem) {
+            let (settled, chosen, told) = try await settled(action, work, schedule)
+            if let told {
+                note(told)
+                return .again(isLookAsked: false)
+            }
+            ending = await settle(await planned(settled, chosen, work, schedule))
+        } catch { ending = .problem(error.text, hint: "") }
         guard reply?.id == id else { return .gone }
         switch ending {
         case .text(let text):
             note(text)
-            return nil
+            return self.work?.hasToldTheTime == true ? .again(isLookAsked: false) : nil
         case .declined(let words): return .declined(words)
         case .problem(let problem, _):
             note("failed. \(problem)")
@@ -1624,16 +1638,56 @@ public actor Session {
         }
     }
 
-    private func planned(_ action: Action, _ work: Work, _ schedule: Schedule) async -> ActionOutcome {
+    private func settled(_ action: Action, _ work: Work, _ schedule: Schedule) async throws(Problem) -> (action: Action, chosen: TimeReading.Choice?, told: String?) {
+        func reading(_ asked: Timing.Asked, _ old: Timing?) throws(Problem) -> TimeReading { try TimeReading(asked, said: work.allSaid, changing: old, at: date()) }
+        func isNew(_ reading: TimeReading) -> Bool {
+            self.work?.readings.insert(reading.meaning).inserted == true
+        }
+        switch action {
+        case .plan(let errand, let text, let asked):
+            let reading = try await settlingTheHalf(of: reading(asked, nil), about: "", work)
+            if isNew(reading) { return (action, nil, reading.written(for: text, errand) + (work.knowsTheSchedule ? "" : await schedule.alike(errand, text, besides: work.planned))) }
+            let chosen = try reading.chosen(asked)
+            return (.plan(errand, text: text, reading.asked(chosen.timing, as: asked)), chosen, nil)
+        case .replan(let id, let text, let asked, let isOn) where !asked.isEmpty:
+            let old = try await schedule.entry(id), isPutOff = isDue(old) && text.isEmpty && isOn == nil, once = isPutOff ? try reading(asked, nil) : nil
+            let meant = if let once, once.choices[0].timing.repeats == .once { once } else { try reading(asked, old.timing) }
+            let planned = old.timing.next(after: date()).map { "It is about “\(old.text)”, which is planned for \(old.timing.spoken(first: $0, at: date())) until now." } ?? ""
+            let reading = try await settlingTheHalf(of: meant, about: planned, work)
+            if isNew(reading) { return (action, nil, reading.written(for: text.isEmpty ? old.text : text, nil)) }
+            let chosen = try reading.chosen(asked)
+            return (.replan(id, text: text, reading.asked(chosen.timing, as: asked), isOn: isOn), chosen, nil)
+        default: return (action, nil, nil)
+        }
+    }
+
+    private func settlingTheHalf(of reading: TimeReading, about thing: String, _ work: Work) async throws(Problem) -> TimeReading {
+        guard var question = reading.halfOfTheDay(said: work.allSaid, about: thing, talk: memory.talk) else { return reading }
+        if let half = self.work?.halves[reading.meaning] { return reading.taking(half) }
+        for _ in 0..<2 where question.meant == nil {
+            await withTaskGroup { group in
+                for _ in 0..<HalfOfTheDay.answers {
+                    group.addTask { [brain, waits, clock, question] in await brain.askAside(question.text, instructions: question.instructions, thinksHard: true, within: waits.thinkingAside, clock: clock) }
+                }
+                for await (answer, used) in group {
+                    send.yield(.used(used))
+                    if let answer { question.count(answer) }
+                }
+            }
+        }
+        guard let half = question.meant else { throw question.isAnswered ? reading.isUnclear : Problem("Not kept. Nobody answered which half of the day they mean.") }
+        self.work?.halves[reading.meaning] = half
+        return reading.taking(half)
+    }
+
+    private func isDue(_ entry: Entry) -> Bool { entry.timing.repeats != .once && status.reminders.contains { $0.id == entry.id } }
+
+    private func planned(_ action: Action, _ chosen: TimeReading.Choice?, _ work: Work, _ schedule: Schedule) async -> ActionOutcome {
         var rules = ControlRules(), context = ActionContext(.ai, said: work.allSaid, app: "Samantha"), judged = action
         rules.asksEveryTime = habits.asksEveryTime
         (context.place, context.routine) = (work.request.place, work.request.routine)
         do throws(Problem) {
             switch action {
-            case .plan(let errand, let text, let asked) where !work.hasDoubted:
-                guard let doubt = await schedule.doubt(errand, text, asked, said: work.allSaid, besides: work.planned, isKnown: work.knowsTheSchedule) else { break }
-                self.work?.hasDoubted = true
-                return .problem(doubt)
             case .replan(let id, let text, let asked, _) where work.planned.contains(id):
                 judged = .plan(try await schedule.entry(id).errand, text: text, asked)
             case .replan(let id, _, _, _), .unplan(let id):
@@ -1643,35 +1697,32 @@ public actor Session {
             }
         } catch { return .problem(error.text) }
         switch SafetyGate(rules).decide(judged, context) {
-        case .allow: return await plan(action, work, schedule)
-        case .ask(let risk): return .question(Question(about: action, risk, context)) { await self.plan(action, work, schedule) }
+        case .allow: return await plan(action, chosen, work, schedule)
+        case .ask(let risk): return .question(Question(about: action, risk, context)) { await self.plan(action, chosen, work, schedule) }
         case .refuse(let why): return .problem(why)
         }
     }
 
-    private func plan(_ action: Action, _ work: Work, _ schedule: Schedule) async -> ActionOutcome {
-        let now = date(), change: Schedule.Change
+    private func plan(_ action: Action, _ chosen: TimeReading.Choice?, _ work: Work, _ schedule: Schedule) async -> ActionOutcome {
+        let now = date(), timing = chosen?.timing, change: Schedule.Change
         do throws(Problem) {
             switch action {
-            case .plan(let errand, let text, let asked):
-                try asked.check(against: work.allSaid)
-                let timing = try asked.timing(at: now).get()
+            case .plan(let errand, let text, _):
+                guard let timing else { return .problem(Self.notKept) }
                 guard !work.isSecret, !Secret.isPrivate(text) else { return .problem("Passwords and codes are never kept.") }
                 if let same = await schedule.same(errand, text, timing), work.planned.contains(same.id) { return .text(Schedule.written(.init(kind: .added, entry: same), at: now)) }
                 change = .init(kind: .added, entry: try await schedule.add(errand, text, timing, said: work.allSaid))
                 self.work?.planned.insert(change.entry.id)
-            case .replan(let id, let text, let asked, let isOn):
-                try asked.check(against: work.allSaid)
-                let old = try await schedule.entry(id), isRinging = status.reminders.contains { $0.id == id }
-                if isRinging, old.timing.repeats != .once, text.isEmpty, isOn == nil, asked.repeats == nil {
-                    guard let later = try asked.timing(at: now).get().next(after: now) else { return .problem("That time has passed.") }
+            case .replan(let id, let text, _, let isOn):
+                let old = try await schedule.entry(id)
+                if let timing, timing.repeats == .once, text.isEmpty, isOn == nil, isDue(old) {
+                    guard let later = timing.next(after: now) else { return .problem("That time has passed.") }
                     await putOff(id, until: later)
                     return .text("it comes again \(LocalTime.now(later)), and its usual times stay")
                 }
-                let timing = asked.isEmpty ? old.timing : try asked.changing(old.timing, at: now).get()
                 change = .init(kind: .changed, entry: try await schedule.change(id) { entry in
                     if !text.isEmpty { (entry.text, entry.name, entry.said, entry.maySend) = (text, "", work.allSaid + "\n" + text, nil) }
-                    (entry.timing, entry.isOn) = (timing, isOn ?? (asked.isEmpty ? entry.isOn : true))
+                    (entry.timing, entry.isOn) = (timing ?? old.timing, isOn ?? (timing == nil ? entry.isOn : true))
                 }, old: old)
             case .unplan(let id):
                 let old = try await schedule.delete(id)
@@ -1681,23 +1732,21 @@ public actor Session {
         } catch { return .problem(error.text) }
         send.yield(.planned(change))
         happened(.did, action.did(on: nil), detail: change.entry.title)
-        let result = Schedule.written(change, at: now) + (isHalfOpen(action, work) ? ". \(Self.whichHalf(change.entry.timing))" : "")
+        let result = Schedule.written(change, at: now) + (chosen == nil ? "" : await toldTheTime(of: change.entry, isOnlyTheNext: chosen?.isOnlyTheNext == true, at: now))
         let isNewWork = switch action { case .plan: true; case .replan(_, let text, _, _): !text.isEmpty; default: false }
         guard isNewWork, change.entry.errand == .act, let sending = RequestKind.message(in: change.entry.text) ?? RequestKind.message(in: work.allSaid) else { return .text(result) }
         let mayIt = await mayItSend(change.entry, sending, schedule)
         return .text("\(result). \(mayIt ? Self.sendsAlone : Self.asksEachTime)")
     }
 
-    private func isHalfOpen(_ action: Action, _ work: Work) -> Bool {
-        switch action {
-        case .replan(let id, _, _, _) where work.planned.contains(id): false
-        case .plan(_, _, let asked), .replan(_, _, let asked, _): asked.minutes == nil && !asked.time.isEmpty && !RequestKind.saysWhichHalf(work.allSaid)
-        default: false
-        }
-    }
+    static let onlyTheNext = "I can only keep the next one, as its date changes."
 
-    private static func whichHalf(_ timing: Timing) -> String {
-        "They didn’t say which half of the day, and this is \(timing.clock), not \(timing.otherHalf). If the other fits better what it is for, change it with replan before you tell them"
+    private func toldTheTime(of entry: Entry, isOnlyTheNext: Bool, at now: Date) async -> String {
+        guard let id = reply?.id, let spoken = entry.spoken(at: now).map({ isOnlyTheNext ? "\($0) \(Self.onlyTheNext)" : $0 }) else { return "" }
+        await say(spoken, id)
+        work?.hasToldTheTime = true
+        let ending = work?.problem.map { "and say in it what you did in another way than they asked, because a step failed: \($0)" } ?? "whose words aren't spoken this time"
+        return ". The user has just heard you say \(Snapshot.quote(spoken, 200)), so say nothing more about it and no time. If they asked for something else too, do or say that now. Then call done, \(ending)"
     }
 
     static let sendsAlone = "The user allowed it to send that message without asking each time"
@@ -2046,14 +2095,22 @@ public actor Session {
             spokeAt = date()
         }
         memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: date()), answered: lines.joined(separator: "\n"))
+        if work?.isSecret != true { memory.said(reply.question, answered: reply.given) }
     }
 }
 
 public struct Memory: Sendable {
     public static let characters = 160_000
+    private static let lines = 6, longestLine = 400
     public private(set) var messages: [TurnInput.Message] = []
+    private(set) var talk: [String] = []
 
     public init() {}
+
+    mutating func said(_ question: String, answered: String) {
+        let lines = [("They", question), ("Their assistant", answered)].filter { !$0.1.isEmpty }.map { "\($0.0): “\($0.1.replacing("\n", with: " ").cut(to: Self.longestLine))”" }
+        talk = (talk + lines).suffix(Self.lines)
+    }
 
     public mutating func add(asked: String, answered: String, replacingTheSame: Bool = false) {
         if replacingTheSame, messages.last?.text == answered { messages.removeLast(2) }

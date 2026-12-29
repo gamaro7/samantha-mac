@@ -2,9 +2,9 @@ import Foundation
 import SamanthaCore
 
 extension Brain {
-    public func askAside(_ text: String, instructions: String, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (answer: String?, used: Usage) {
+    public func askAside(_ text: String, instructions: String, thinksHard: Bool = false, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (answer: String?, used: Usage) {
         var input = TurnInput(instructions: instructions, text: text)
-        input.isAside = true
+        (input.isAside, input.thinksHard) = (true, thinksHard)
         let reading = Task { [input] in await wholeAnswer(to: input, within: limit, clock) }
         let watch = Task {
             try await clock.sleep(limit)

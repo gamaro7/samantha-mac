@@ -21,7 +21,7 @@ enum Judging {
     }
 
     static func follow(
-        _ session: Session, _ mute: Mute, saysYes: Bool, startsAsleep: Bool = false, for longest: Duration = .seconds(90), begin: () async -> Void
+        _ session: Session, _ mute: Mute, saysYes: Bool, startsAsleep: Bool = false, for longest: Duration = .seconds(90), next: String = "", begin: () async -> Void
     ) async -> (said: [String], notices: [String], asked: Int) {
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let end = Task {
@@ -29,7 +29,8 @@ enum Judging {
             if !Task.isCancelled { await session.sleep() }
         }
         await begin()
-        var said: [String] = [], notices: [String] = [], hasBegun = false, asked = 0
+        let isOneLine = next.isEmpty
+        var said: [String] = [], notices: [String] = [], hasBegun = false, asked = 0, next = next
         updates: for await update in session.updates {
             guard case .status(let status) = update else { continue }
             if !status.saying.isEmpty, said.last != status.saying { said.append(status.saying) }
@@ -41,7 +42,12 @@ enum Judging {
                 await session.answer(saysYes, to: status.questions)
             case .thinking, .acting: hasBegun = true
             case .asleep: if hasBegun || !startsAsleep { break updates }
-            case .listening, .paused: if hasBegun || !notices.isEmpty { break updates }
+            case .listening, .paused:
+                guard hasBegun || isOneLine && !notices.isEmpty else { continue }
+                if next.isEmpty { break updates }
+                (said, hasBegun) = ([], false)
+                await session.typed(next)
+                next = ""
             case .speaking: break
             }
         }

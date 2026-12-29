@@ -147,7 +147,7 @@ import Testing
 
     @Test(arguments: [
         ("done", #"{"say":"Sent"}"#, "then, one of go-back, stay"), ("done", #"{"say":"Sent","then":"leave"}"#, "then, one of go-back, stay"), ("write", #"{"app":"Notes","text":"Hi"}"#, "send"), ("press", #"{"control":"three"}"#, "control"),
-        ("scroll", #"{"direction":"sideways","pixels":600}"#, "direction, one of up, down, left, right"),
+        ("scroll", #"{"direction":"sideways","pixels":600}"#, "direction, one of up, down, left, right"), ("schedule_add", #"{"kind":"remind","text":"Call Amy","when":"at five","date":"2026-12-29","time":"17:00"}"#, "repeat, one of once, daily"),
         ("scroll", #"{"direction":"down","pixels":600,"pace":"quick"}"#, "pace, one of"),
     ])
     func aFieldLeftOutOrWrongIsNamedWithWhatItTakes(_ tool: String, _ arguments: String, _ named: String) throws {

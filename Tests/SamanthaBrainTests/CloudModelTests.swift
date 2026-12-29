@@ -30,6 +30,28 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
         #expect(ClaudeBrain.name(of: id) == name)
     }
 
+    @Test(arguments: [
+        (nil, ["low", "high", "max"], "high"), ("low", ["low", "high", "max"], "high"), ("max", ["low", "high", "max"], "max"),
+        (nil, ["low", "medium"], "medium"), (nil, ["on"], "on"), (nil, [], nil),
+    ] as [(String?, [String], String?)])
+    func thinkingHardIsHighWhateverIsChosenUnlessThatIsMore(chosen: String?, levels: [String], level: String?) {
+        var input = quick
+        input.thinksHard = true
+        #expect(input.level(chosen: chosen, of: levels) == level)
+        input.isAside = true
+        #expect(input.level(chosen: chosen, of: levels) == level)
+    }
+
+    @Test func everyAIThinksAtHighWhenItThinksHard() {
+        var input = quick
+        input.thinksHard = true
+        let claude = ClaudeBrain(level: "low", model: nil, key: nil).body(input), openAI = OpenAIBrain(events: events("{}"), access: .key("test")).body(input)
+        let deepSeek = CompatibleBrain(.deepSeek, key: "test").body(input)
+        #expect(claude["model"] as? String == ClaudeBrain.sonnet && (claude["output_config"] as? [String: Any])?["effort"] as? String == "high")
+        #expect(openAI["model"] as? String == OpenAIBrain.thinking && (openAI["reasoning"] as? [String: Any])?["effort"] as? String == "high")
+        #expect(deepSeek["reasoning_effort"] as? String == "high" && (deepSeek["thinking"] as? [String: Any])?["type"] as? String == "enabled")
+    }
+
     @Test func aChosenClaudeModelDoesEverything() {
         func sent(_ model: CloudModel?, _ input: TurnInput, level: String? = nil) -> [String] {
             let body = ClaudeBrain(level: level, model: model, key: nil).body(input)

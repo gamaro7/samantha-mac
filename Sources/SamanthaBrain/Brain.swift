@@ -36,7 +36,7 @@ public struct TurnInput: Sendable {
     public var screenshot: Screenshot?
     public var needsThinking: Bool
     public var isSeeing: Bool
-    public var isAside = false, mustAnswer = false
+    public var isAside = false, thinksHard = false, mustAnswer = false
     public var tools: Toolset?
 
     public init(
@@ -55,6 +55,7 @@ public struct TurnInput: Sendable {
 
     func level(chosen: String?, of levels: [String], alwaysThinks: Bool = false) -> String? {
         let least = alwaysThinks ? levels.first : nil
+        if thinksHard, let high = levels.firstIndex(of: "high") ?? levels.indices.last { return levels[max(high, chosen.flatMap(levels.firstIndex) ?? high)] }
         return isAside ? least : chosen ?? (needsThinking ? levels.first : least)
     }
 }

@@ -26,35 +26,6 @@ struct TimingTests {
         return found
     }
 
-    @Test(arguments: [("Remind me at five to call Amy", "16:55"), ("Remind me at five to call Amy", "17:55"), ("Tell me at ten to leave", "09:50"), ("Wake me at 5 to feed the cat", "04:55")])
-    func aFullHourIsNotMinutesToTheHour(_ said: String, _ given: String) {
-        let problem = #expect(throws: Problem.self) { try Timing.Asked(time: given).check(against: said) }
-        #expect(problem?.text.contains(given) == true)
-    }
-
-    @Test(arguments: [
-        ("Remind me at five to call Amy", "17:00"), ("Remind me at five to five to call Amy", "16:55"), ("Remind me at ten to nine to leave", "20:50"), ("At twenty to six, call Amy", "17:40"), ("Remind me at quarter to six to leave", "17:45"),
-        ("Remind me at five to noon to eat", "11:55"), ("Remind me at 16:55 to call Amy", "16:55"), ("Remind me at five fifty five to call Amy", "17:55"), ("Move it to six", "18:00"),
-    ])
-    func realMinutesToTheHourStay(_ said: String, _ given: String) throws { try Timing.Asked(time: given).check(against: said) }
-
-    @Test(arguments: [
-        ("Remind me at seven to start cooking dinner", "17:00"), ("Every day at ten, remind me to go to bed", "20:00"), ("Tell me at 6 to leave", "19:00"), ("Remind me at 8pm to call Amy", "18:00"), ("Remind me about the bins\nAt nine", "20:00"),
-    ])
-    func theHourIsTheOneTheUserSaid(_ said: String, _ given: String) {
-        let problem = #expect(throws: Problem.self) { try Timing.Asked(time: given).check(against: said) }
-        #expect(problem?.text.contains(given) == true)
-    }
-
-    @Test(arguments: [
-        ("Remind me at seven to start cooking dinner", "19:00"), ("Remind me at seven to have breakfast", "07:00"), ("Remind me at five, no, at six", "18:00"), ("Remind me at 9:30 to leave", "09:30"), ("Remind me at 21:30 to leave", "21:30"),
-        ("Remind me an hour before the meeting at three", "14:00"), ("The call is at nine London time, so remind me then", "10:00"), ("Remind me at quarter to six that dinner is at eight", "17:45"), ("Remind me at half past six that we eat at eight", "18:30"),
-        ("Remind me at noon that the shop closes at six", "12:00"), ("Remind me at twenty past four to look at three offers", "16:20"), ("Remind me at 8pm about the meeting at nine tomorrow", "20:00"), ("Make it an hour later", "18:00"), ("Remind me at midnight", "00:00"), ("Remind me at twelve to eat", "12:00"),
-        ("Wake me at five fifteen", "05:15"), ("Remind me at the station at six", "18:00"),
-        ("Push the bread reminder back by ten minutes", "15:10"), ("Push it back by ten", "15:10"), ("Remind me by six to leave", "17:30"), ("Remind me around ten minutes to six", "17:50"),
-    ])
-    func anHourThatFitsStays(_ said: String, _ given: String) throws { try Timing.Asked(time: given).check(against: said) }
-
     @Test func onceComesOnceAndNeverAgain() {
         let timing = Timing(from: date("2026-12-29 17:00"), calendar: calendar)
         #expect(times(timing, after: "2026-12-29 14:20", 3) == ["2026-12-29 17:00"])
@@ -106,52 +77,54 @@ struct TimingTests {
         }
     }
 
-    private func first(_ asked: Timing.Asked) -> String {
+    private func first(_ parts: Timing.Parts) -> String {
         let now = date("2026-12-29 14:20")
-        return switch asked.timing(at: now, calendar: calendar) {
-        case .success(let timing): "\(timing.next(after: now, calendar: calendar).map { LocalTime.short($0, calendar: calendar) } ?? "never") \(timing.repeats)"
-        case .failure(let problem): problem.text
-        }
+        do throws(Problem) {
+            let timing = try parts.timing(at: now, calendar)
+            return "\(timing.next(after: now, calendar: calendar).map { LocalTime.short($0, calendar: calendar) } ?? "never") \(timing.repeats)"
+        } catch { return error.text }
     }
 
-    @Test func whatIsAskedForBecomesATime() {
-        #expect(first(.init(time: "17:00")) == "2026-12-29 17:00 once")
-        #expect(first(.init(time: "7:00")) == "2026-12-30 07:00 once")
+    private func day(_ text: String) -> Date { date(text + " 00:00") }
+
+    @Test func partsBecomeATime() {
+        #expect(first(.init(hour: 17)) == "2026-12-29 17:00 once")
+        #expect(first(.init(hour: 7)) == "2026-12-30 07:00 once")
         #expect(first(.init(minutes: 20)) == "2026-12-29 14:40 once")
-        #expect(first(.init(time: "12:00", days: "Monday")) == "2027-01-04 12:00 once")
-        #expect(first(.init(time: "12:00", days: "tue")) == "2027-01-05 12:00 once")
-        #expect(first(.init(time: "18:00", days: "tue")) == "2026-12-29 18:00 once")
-        #expect(first(.init(time: "19:00", days: "wed, sat", repeats: .weekly)) == "2026-12-30 19:00 weekly")
-        #expect(first(.init(time: "18:00", date: "2026-12-15", repeats: .monthly)) == "2027-01-15 18:00 monthly")
-        #expect(first(.init(time: "09:00", date: "2026-12-29", repeats: .weekdays)) == "2026-12-30 09:00 weekdays")
-        #expect(first(.init(time: "10:00", date: "2026-03-03", repeats: .yearly)) == "2027-03-03 10:00 yearly")
+        #expect(first(.init(hour: 12, days: [.mon])) == "2027-01-04 12:00 once")
+        #expect(first(.init(hour: 12, days: [.tue])) == "2027-01-05 12:00 once")
+        #expect(first(.init(hour: 18, days: [.tue])) == "2026-12-29 18:00 once")
+        #expect(first(.init(hour: 19, days: [.wed, .sat], repeats: .weekly)) == "2026-12-30 19:00 weekly")
+        #expect(first(.init(hour: 18, date: day("2026-12-15"), repeats: .monthly)) == "2027-01-15 18:00 monthly")
+        #expect(first(.init(hour: 9, date: day("2026-12-29"), repeats: .weekdays)) == "2026-12-30 09:00 weekdays")
+        #expect(first(.init(hour: 10, date: day("2026-03-03"), repeats: .yearly)) == "2027-03-03 10:00 yearly")
     }
 
     @Test func sameDaysHaveOneName() {
-        #expect(first(.init(time: "09:00", days: "mon tue wed thu fri", repeats: .weekly)) == "2026-12-30 09:00 weekdays")
-        #expect(first(.init(time: "09:00", days: "Mondays Tuesdays Wednesdays Thursdays Fridays Saturdays Sundays", repeats: .weekly)) == "2026-12-30 09:00 daily")
+        #expect(first(.init(hour: 9, days: Timing.Day.working, repeats: .weekly)) == "2026-12-30 09:00 weekdays")
+        #expect(first(.init(hour: 9, days: Set(Timing.Day.allCases), repeats: .weekly)) == "2026-12-30 09:00 daily")
     }
 
-    @Test func anotherTimeForAOneOffThatHasPassedTodayIsTheNextOne() {
+    @Test func anotherTimeForAOneOffThatHasPassedTodayIsTheNextOne() throws {
         let now = date("2026-12-29 14:20"), old = Timing(from: date("2026-12-29 17:00"), calendar: calendar)
-        func changed(_ asked: Timing.Asked) -> String {
-            switch asked.changing(old, at: now, calendar: calendar) {
-            case .success(let timing): timing.next(after: now, calendar: calendar).map { LocalTime.short($0, calendar: calendar) } ?? "never"
-            case .failure(let problem): problem.text
-            }
-        }
-        #expect(changed(.init(time: "18:00")) == "2026-12-29 18:00")
-        #expect(changed(.init(time: "08:00")) == "2026-12-30 08:00")
-        #expect(changed(.init(time: "08:00", date: "2026-12-29")) == "That time has passed.")
+        func changed(_ parts: Timing.Parts) throws -> String? { try parts.changing(old, at: now, calendar).next(after: now, calendar: calendar).map { LocalTime.short($0, calendar: calendar) } }
+        #expect(try changed(.init(hour: 18)) == "2026-12-29 18:00")
+        #expect(try changed(.init(hour: 8)) == "2026-12-30 08:00")
+        #expect(throws: Problem("That time has passed.")) { try changed(.init(hour: 8, date: day("2026-12-29"))) }
     }
 
     @Test func whatCantBeATimeSaysWhy() {
-        #expect(first(.init()) == "There is no time. Ask the user for it, then give it like 17:00.")
-        #expect(first(.init(time: "25:00")) == "There is no time. Ask the user for it, then give it like 17:00.")
-        #expect(first(.init(minutes: 0)) == "minutes has to be more than 0.")
-        #expect(first(.init(time: "09:00", date: "2026-12-29")) == "That time has passed.")
-        #expect(first(.init(time: "09:00", date: "2027-02-30")) == "“2027-02-30” isn’t a date. Give it like 2026-12-24.")
-        #expect(first(.init(time: "09:00", days: "someday")) == "“someday” names no days. Give them like mon wed.")
-        #expect(first(.init(time: "09:00", repeats: .monthly)) == "Give the date of the first one too.")
+        #expect(first(.init()) == "They gave no time of day. Ask them for it.")
+        #expect(first(.init(hour: 9, date: day("2026-12-29"))) == "That time has passed.")
+        #expect(first(.init(hour: 9, repeats: .monthly)) == "They gave no date for it. Ask them which day it comes.")
+    }
+
+    @Test(arguments: [
+        ("2026-12-29 17:00", Timing.Repeat.once, "today at 5 in the afternoon"), ("2026-12-29 14:40", .once, "in 20 minutes, at 2:40 in the afternoon"), ("2026-12-30 08:05", .once, "tomorrow at 8:05 in the morning"),
+        ("2026-12-31 12:00", .once, "on Thursday at noon"), ("2027-03-03 21:30", .once, "on Wednesday 3 March at 9:30 in the evening"), ("2026-12-29 21:15", .once, "tonight at 9:15"), ("2026-12-30 09:00", .weekdays, "every weekday at 9 in the morning, from tomorrow"),
+        ("2027-01-01 18:00", .monthly, "every month on the 1st at 6 in the evening, from Friday"), ("2026-12-29 14:21", .once, "in 1 minute, at 2:21 in the afternoon"),
+    ])
+    func aTimeIsSaidAsPeopleSayIt(_ at: String, _ repeats: Timing.Repeat, _ expected: String) {
+        #expect(Timing(from: date(at), repeats, calendar: calendar).spoken(first: date(at), at: date("2026-12-29 14:20"), calendar: calendar) == expected)
     }
 }

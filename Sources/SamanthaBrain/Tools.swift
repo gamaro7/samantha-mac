@@ -54,6 +54,18 @@ enum Tools {
         [Field(name: prefix + "x", kind: .number, about: "Pixels from the screenshot's left edge"), Field(name: prefix + "y", kind: .number, about: "Pixels from the screenshot's top edge")]
     }
 
+    private static let firstCall = "The first call with a time keeps nothing and answers with the times their words can mean. So call it at once, also when you aren't sure which time they mean, instead of asking them."
+
+    private static func when(isRequired: Bool) -> [Field] {
+        [
+            Field(name: "when", kind: .text, about: "Their own words that say when they want it, copied exactly, with the day and how often when they said them. Put … between words from two places. Examples: Every Friday at eight. In twenty minutes. At six … tomorrow. The time, day or repeat of something else they tell about stays out of it: in “the match is on Sunday, so at six tonight remind me to wash my shirt” it is only at six tonight. Never make words up: when they gave no time at all, ask for it", isRequired: isRequired),
+            Field(name: "event", kind: .text, about: "Only when they name something else instead of a time, or count from it, and don't say when that is. Examples: two hours before my flight, the evening before the trip, at sunset, when the shop opens, on a holiday whose date they leave to you. Then this is when that thing itself is, as year-month-day hour:minute, like 2026-12-24 18:30. Find it out first: look it up, or ask them. The time before or after it is worked out for you", isRequired: false),
+            Field(name: "date", kind: .text, about: "The day it comes first, as year-month-day, like 2026-12-24", isRequired: isRequired),
+            Field(name: "time", kind: .text, about: "The time it comes, on a 24-hour clock with minutes, like 07:00 or 17:30. When they name an hour without its half of the day, give the one you think they mean. The answer to your first call tells which it is", isRequired: isRequired),
+            Field(name: "repeat", kind: .choice(Timing.Repeat.allCases.map(\.rawValue)), about: "How often it comes, by their words only. once: they don't say that it comes again and again. daily: every day. weekdays: Monday to Friday. weekly: every week on the days they name, one or more, all in one entry. monthly and yearly: every month or year on that date", isRequired: isRequired),
+        ]
+    }
+
     private static let all: [Tool] = [
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
         Tool(name: "done", about: "The task is finished.", fields: [Field(name: "say", kind: .text, about: "What the user hears now, if you said nothing yet. When they asked something, or wanted something read or listed, it is the answer itself with its names, times and numbers. They can’t see what you looked up, so never say just that you read or listed it. Otherwise it is the result in a few words, like Sent"),
@@ -126,25 +138,19 @@ enum Tools {
             Field(name: "left", kind: .text, about: "What is still to do, like press Send. Empty when it is finished"),
         ]),
         Tool(name: "schedule", about: "Read the user's reminders and routines. You keep them yourself, on your own schedule, not in an app. Call it for anything about their reminders, their routines, what is planned or what you will do, and before you change or delete one: you don't know what is on it until you do. Then end your reply. Apple's Reminders is another list, only for when they name that app."),
-        Tool(name: "schedule_add", about: "Add a reminder or a routine to your schedule, when the user wants to be told something later, or something done later or regularly, instead of doing it now. Not when they name another app to keep it in, like Reminders or Calendar.", fields: [
-            Field(name: "kind", kind: .choice(Errand.allCases.map(\.rawValue)), about: "remind when you only tell them something at that time, like waking them. do when you act or find something out for them at that time"),
-            Field(name: "text", kind: .text, about: "remind: what to tell them, like Call Amy. do: the whole request in their words, without the time"),
-            Field(name: "time", kind: .text, about: "The time of day they said, 24 hours: at five in the afternoon is 17:00. When they don't say which half of the day, don't ask: take the one that fits what it is for, else the next to come. Never make a time up: when they gave none, ask", isRequired: false),
-            Field(name: "minutes", kind: .number, about: "Instead of time, when they say in how long: in two hours is 120", isRequired: false),
-            Field(name: "date", kind: .text, about: "The date of the first one, like 2026-12-24, for tomorrow, a day of a month, every month and every year. Leave it out for today, and for a day of the week", isRequired: false),
-            Field(name: "days", kind: .text, about: "Days of the week they named, like mon or wed sat, also for one time only", isRequired: false),
-            Field(name: "repeat", kind: .choice(Timing.Repeat.allCases.map(\.rawValue)), about: "once unless they say every, each or on weekdays. weekly for named days of the week", isRequired: false),
-        ]),
-        Tool(name: "schedule_change", about: "Change, pause or turn on one thing on your own schedule. Give only what changes.", fields: [
+        Tool(
+            name: "schedule_add",
+            about: "Add a reminder, an alarm or a routine to your schedule, when the user wants to be told something later, to be woken, or something done later or regularly, instead of doing it now. Add only what they ask for, and nothing more that seems useful. What they only tell you about, like when their train leaves or what they do on Sundays, isn’t asking for it: answer them, and offer it if it helps. Not when they name another app to keep it in, like Reminders or Calendar. "
+                + firstCall,
+            fields: [
+                Field(name: "kind", kind: .choice(Errand.allCases.map(\.rawValue)), about: "Who does it when the time comes. remind: they do it themselves and you only tell them, like remind me to, have me, make sure I, don't let me forget, and also an alarm or waking them. do: you do it for them on this Mac or find it out, like open, play, send, turn on, look up, read out, tell me the weather"),
+                Field(name: "text", kind: .text, about: "remind: what to tell them, like Call Amy. do: what they asked for in their own words, without the time, like open Photos and tell me how many new pictures I have"),
+            ] + when(isRequired: true)),
+        Tool(name: "schedule_change", about: "Change, pause or turn on one thing on your own schedule. Give only what changes: what you leave out stays as it is, so never ask for it. For another time, day or how often, give when with their words, and the date, time and repeat it gets. " + firstCall, fields: [
             entry,
             Field(name: "text", kind: .text, about: "What to tell them or do instead", isRequired: false),
-            Field(name: "time", kind: .text, about: "Like 17:00", isRequired: false),
-            Field(name: "minutes", kind: .number, about: "Instead of time, how long from now", isRequired: false),
-            Field(name: "date", kind: .text, about: "Like 2026-12-24", isRequired: false),
-            Field(name: "days", kind: .text, about: "Like mon or wed sat", isRequired: false),
-            Field(name: "repeat", kind: .choice(Timing.Repeat.allCases.map(\.rawValue)), about: "How often", isRequired: false),
             Field(name: "on", kind: .flag, about: "false pauses it, true turns it on again", isRequired: false),
-        ]),
+        ] + when(isRequired: false)),
         Tool(name: "schedule_delete", about: "Delete one thing from your own schedule.", fields: [entry]),
     ]
 
@@ -207,7 +213,7 @@ enum Tools {
         func number(_ name: String) -> Int? { (given[name] as? NSNumber).map(\.intValue) ?? (given[name] as? String).flatMap { Int($0) } }
         func decimal(_ name: String) -> Double? { (given[name] as? NSNumber).map(\.doubleValue) ?? (given[name] as? String).flatMap { Double($0) } }
         func text(_ name: String) -> String? { given[name] as? String }
-        let asked = Timing.Asked(time: text("time") ?? "", minutes: number("minutes"), date: text("date") ?? "", days: text("days") ?? "", repeats: text("repeat").flatMap(Timing.Repeat.init))
+        let asked = Timing.Asked(words: text("when") ?? "", event: text("event") ?? "", date: text("date") ?? "", time: text("time") ?? "", repeats: text("repeat").flatMap(Timing.Repeat.init))
         return switch name {
         case "schedule": .schedule
         case "schedule_add": text("kind").flatMap(Errand.init).flatMap { errand in text("text").map { .plan(errand, text: $0, asked) } }
@@ -263,8 +269,7 @@ enum Tools {
     }
 
     private static func input(_ text: String, _ asked: Timing.Asked) -> [String: Any] {
-        let given: [String: Any?] = ["text": text, "time": asked.time, "minutes": asked.minutes, "date": asked.date, "days": asked.days, "repeat": asked.repeats?.rawValue]
-        return given.compactMapValues { $0 }.filter { $0.value as? String != "" }
+        ["text": text, "when": asked.words, "event": asked.event, "date": asked.date, "time": asked.time, "repeat": asked.repeats?.rawValue ?? ""].filter { !$0.value.isEmpty }
     }
 
     private static func use(for action: Action) -> (name: String, input: [String: Any])? {

@@ -36,7 +36,7 @@ import Testing
 
     private func remindMeAtFive(_ stage: Stage) async {
         await stage.wakeAndHear("Remind me at five to call Amy")
-        await stage.until("she says the time back") { await stage.mouth.sentences == ["Okay, today at five."] }
+        await stage.until("she says the time back") { await stage.mouth.sentences == ["Call Amy, today at 5 in the afternoon."] }
     }
 
     private func ringing(_ stage: Stage) async -> [Int] { await stage.log.status?.reminders.map(\.id) ?? [] }
@@ -79,13 +79,14 @@ import Testing
     }
 
     @Test func anotherTimeForARingingOneKeepsItsUsualTimes() async throws {
-        let stage = stage([#"replan 1 time "09:00" date "2026-12-30""# + "\n", #"say "Okay, tomorrow at nine.""#])
+        let moving = #"replan 1 when "Tomorrow at nine" date "2026-12-30" time "09:00""# + "\n", stage = stage([moving, moving, "done \"Moved\""])
+        await stage.script.means(.am)
         await stage.session.listen()
         try await schedule.add(.remind, "Water the plants", timing("2026-12-29T17:00", .weekly))
         await itIs("2026-12-29T17:00", stage)
         await stage.speakAll(1)
         await stage.hear("Tomorrow at nine")
-        await stage.until("she says it") { await stage.mouth.sentences.last == "Okay, tomorrow at nine." }
+        await stage.until("it is told") { await stage.script.asked.count >= 3 }
         #expect(await stage.script.asked[0].text.contains("Due on your schedule, and you told the user: number 1"))
         #expect(await schedule.entries[0].timing == timing("2026-12-29T17:00", .weekly))
         #expect(await schedule.entries[0].next(after: now.date()) == Now.read("2026-12-30T09:00"))
@@ -343,82 +344,148 @@ import Testing
         #expect(await stage.log.status?.notice == nil)
     }
 
+    private static let amyAtFive = #"plan remind "Call Amy" when "at five" date "2026-12-29" time "17:00" repeat once"# + "\n", breakfast = #"plan remind "Eat breakfast" when "at eight" date "2026-12-30" time "08:00" repeat once"# + "\n"
+    private static let done = "done \"Kept\""
+
     @Test func theSameThingAddedTwiceInOneRequestIsKeptOnce() async throws {
-        let adding = #"plan remind "Take the bread out" minutes 20"# + "\n", stage = stage([adding, adding, #"say "Okay, in twenty minutes.""#])
+        let adding = #"plan remind "Take the bread out" when "in twenty minutes" date "2026-12-29" time "14:40" repeat once"# + "\n", stage = stage([adding, adding, adding, Self.done])
         await stage.wakeAndHear("Remind me in twenty minutes to take the bread out")
-        await stage.until("she says so") { await stage.mouth.sentences == ["Okay, in twenty minutes."] }
+        await stage.until("she is done") { await stage.script.asked.count == 4 }
         #expect(await schedule.entries.count == 1)
-        #expect(await stage.script.asked[2].text.contains("kept as number 1"))
+        #expect(await stage.script.asked[3].text.contains("kept as number 1"))
         await stage.until("it is told once") { await stage.log.planned.count == 1 }
+        #expect(await stage.mouth.sentences == ["Take the bread out, in 20 minutes, at 2:40 in the afternoon."])
     }
 
-    @Test func aTimeMisheardByTheAIIsSetRight() async throws {
-        let stage = stage([#"plan remind "Call Amy" time "16:55""# + "\n", #"plan remind "Call Amy" time "17:00""# + "\n", #"say "Okay, today at five.""#])
-        await remindMeAtFive(stage)
-        #expect(await schedule.entries.map(\.timing.clock) == ["17:00"])
-        #expect(await stage.log.planned.count == 1)
-    }
-
-    private func doubted(_ replies: [String], _ said: String) async throws -> String {
-        let stage = stage(replies + [#"say "Okay.""#])
+    private func told(_ replies: [String], _ said: String, meaning half: HalfOfTheDay.Half = .pm) async throws -> [String] {
+        let stage = stage(replies + [Self.done])
+        await stage.script.means(half)
         await stage.wakeAndHear(said)
-        await stage.until("she says it") { await stage.mouth.sentences == ["Okay."] }
+        await stage.until("she is done") { await stage.script.asked.count == replies.count + 1 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
         #expect(await stage.log.questions.isEmpty)
-        return await stage.script.asked[1].text
+        return await stage.script.asked.dropFirst().map(\.text)
+    }
+
+    @Test func nothingIsKeptBeforeSheHasThoughtAboutTheTimesItCanMean() async throws {
+        let late = #"plan remind "Eat breakfast" when "at eight" date "2026-12-29" time "20:00" repeat once"# + "\n", told = try await told([late, late, Self.breakfast], "Remind me at eight to eat breakfast", meaning: .am)
+        #expect(told[0].contains("Not kept yet") && told[0].contains("date 2026-12-30, time 08:00, repeat once: tomorrow in the morning") && !told[0].contains("20:00, repeat once: today"))
+        #expect(told[1].contains("date \"2026-12-29\" time \"20:00\" repeat once don’t belong together. Their words can only mean:\n  - when “at eight”, date 2026-12-30, time 08:00"), "\(told[1])")
+        #expect(await schedule.entries.map(\.timing.clock) == ["08:00"])
+    }
+
+    @Test func aTimeCountedFromNowIsKeptThoughTheClockGoesOn() async throws {
+        let adding = #"plan remind "Take the bread out" when "in twenty minutes" date "2026-12-29" time "14:40" repeat once"# + "\n", stage = stage([adding, adding, Self.done])
+        await stage.wakeAndHear("Remind me in twenty minutes to take the bread out")
+        await stage.until("it is kept") {
+            now.moveOn(1)
+            return await schedule.entries.count == 1
+        }
+    }
+
+    @Test func aTimeTheirWordsCantMeanIsNeverKept() async throws {
+        let wrong = Self.amyAtFive.replacing("17:00", with: "16:55"), told = try await told([wrong, wrong, Self.amyAtFive], "Remind me at five to call Amy")
+        #expect(told[1].contains("failed. Not kept.") && told[1].contains("Their words can only mean"))
+        #expect(await schedule.entries.map(\.timing.clock) == ["17:00"])
+    }
+
+    @Test func aRepeatNobodyAskedForIsNeverKept() async throws {
+        let daily = Self.amyAtFive.replacing("repeat once", with: "repeat daily"), told = try await told([daily, daily, Self.amyAtFive], "Remind me at five to call Amy")
+        #expect(told[1].contains("failed. Not kept."))
+        #expect(await schedule.entries.map(\.timing.repeats) == [.once])
+    }
+
+    @Test func whichHalfOfTheDayIsAskedOnTheSideWithWhatWasSaidBefore() async throws {
+        let stage = stage([#"say "It starts at nine tonight.""#, Self.amyAtFive, Self.amyAtFive, Self.done])
+        await stage.wakeAndHear("When does the concert start?")
+        await stage.until("she has answered") { await stage.mouth.sentences.count == 1 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("Remind me at five to call Amy")
+        await stage.until("she is done") { await stage.script.asked.count == 4 }
+        let asked = await stage.script.halves
+        #expect(asked.count == HalfOfTheDay.answers && asked.allSatisfy { $0.isAside && $0.history.isEmpty && $0.tools == nil }, "Asked once, and not again when she confirms it")
+        #expect(asked[0].text.contains("Said just before:\nThey: “When does the concert start?”\nTheir assistant: “It starts at nine tonight.”\nThey said: “Remind me at five to call Amy”"), "\(asked[0].text)")
+        #expect(await schedule.entries.map(\.timing.clock) == ["17:00"])
+    }
+
+    @Test(arguments: [(50, "By that people can mean 5 in the morning or 5 in the afternoon"), (200, "Nobody answered which half of the day they mean")])
+    func aHalfThatIsNotSettledIsNeverGuessed(_ share: Int, _ told: String) async throws {
+        let stage = stage([Self.amyAtFive, #"ask "At five in the morning or in the afternoon?""#])
+        await stage.script.means(.pm, share: share)
+        await stage.wakeAndHear("Remind me at five to call Amy")
+        await stage.until("she asks") { await stage.mouth.sentences.count == 1 }
+        #expect(await stage.script.asked[1].text.contains(told))
+        #expect(await stage.script.halves.count == 2 * HalfOfTheDay.answers)
+        #expect(await schedule.entries.isEmpty)
+    }
+
+    @Test func theAppSaysTheTimeItKeptAndSheDoesNotSayItAgain() async throws {
+        let stage = stage([Self.breakfast, Self.breakfast, #"done "Reminder set for eight tonight""#])
+        await stage.script.means(.am)
+        await stage.wakeAndHear("Remind me at eight to eat breakfast")
+        await stage.until("she is done") { await stage.script.asked.count == 3 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == ["Eat breakfast, tomorrow at 8 in the morning."])
+        #expect(await stage.script.asked[2].text.contains("The user has just heard you say"))
+    }
+
+    @Test func whatWentAnotherWayIsSaidAfterTheTimeItKept() async throws {
+        let stage = stage([#"open "Clock""#, Self.breakfast, Self.breakfast, #"done "I couldn't open Clock, so I'll remind you myself""#])
+        await stage.hands.will([.problem("There is no app called Clock.", hint: "")])
+        await stage.script.means(.am)
+        await stage.wakeAndHear("Set an alarm in the Clock app at eight to eat breakfast")
+        await stage.until("she is done") { await stage.script.asked.count == 4 }
+        await stage.speakAll(2)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == ["Eat breakfast, tomorrow at 8 in the morning.", "I couldn't open Clock, so I'll remind you myself"])
+        #expect(await stage.script.asked[3].text.contains("because a step failed: There is no app called Clock."))
+    }
+
+    @Test(arguments: [("Diwali", "2027-10-29", "once", "Light the lamps, on Friday 29 October 2027 at 6 in the evening. \(Session.onlyTheNext)"), ("Canada Day", "2027-07-01", "yearly", "Light the lamps, every year on 1 July at 6 in the evening, from Thursday 1 July.")])
+    func onlyADayWithAFixedDateComesEveryYear(_ day: String, _ date: String, _ repeats: String, _ heard: String) async throws {
+        let adding = #"plan remind "Light the lamps" when "every \#(day) at 6 pm" event "\#(date) 00:00" date "\#(date)" time "18:00" repeat \#(repeats)"# + "\n", stage = stage([adding, adding, Self.done])
+        await stage.wakeAndHear("Remind me every \(day) at 6 pm to light the lamps")
+        await stage.until("she is done") { await stage.script.asked.count == 3 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == [heard])
+        #expect(await schedule.entries.map { "\($0.timing.repeats)" } == [repeats])
     }
 
     @Test func somethingLikeItOnTheScheduleIsPointedOutOnce() async throws {
         try await schedule.addAmy()
-        let adding = #"plan remind "Phone Amy" time "18:00""# + "\n", told = try await doubted([adding, adding], "Remind me at six to phone Amy")
-        #expect(told.contains("failed. Not kept yet, only so that you can check it first. This is there already: if they mean it, change it with replan instead. If yours is something else, call plan again, and it is kept.\n  1. reminder: \"Call Amy\", once at 17:00"))
+        let adding = #"plan remind "Phone Amy" when "at six" date "2026-12-29" time "18:00" repeat once"# + "\n", told = try await told([adding, adding], "Remind me at six to phone Amy")
+        #expect(told[0].contains("This is there already. If they mean it, change it with schedule_change instead.") && told[0].contains("1. reminder: \"Call Amy\", once at 17:00"))
         #expect(await schedule.entries.map(\.text) == ["Call Amy", "Phone Amy"])
     }
 
     @Test func whoeverHasReadTheScheduleKnowsWhatIsThere() async throws {
         try await schedule.addAmy()
-        let told = try await doubted(["schedule\n", #"plan remind "Phone Amy" time "18:00""# + "\n"], "Remind me at six to phone Amy too")
-        #expect(!told.contains("Not kept yet"))
+        let adding = #"plan remind "Phone Amy" when "at six" date "2026-12-29" time "18:00" repeat once"# + "\n", told = try await told(["schedule\n", adding, adding], "Remind me at six to phone Amy too")
+        #expect(!told[1].contains("This is there already"))
         #expect(await schedule.entries.count == 2)
-    }
-
-    @Test func aRepeatNobodyAskedForIsPointedOutOnce() async throws {
-        let adding = #"plan remind "Feed the baby" time "05:00""#, told = try await doubted([adding + " repeat daily\n", adding + "\n"], "Remind me at five to feed the baby")
-        #expect(told.contains("failed. Not kept yet, only so that you can check it first. They didn’t say how often: if it should come just once, call plan again without repeat. If their words mean that it repeats, call plan again as it is, and it is kept."))
-        #expect(await schedule.entries.map(\.timing.repeats) == [.once])
-    }
-
-    @Test(arguments: ["Every day at nine, remind me to stretch", "Remind me to stretch nightly at nine", "On Mondays at nine, remind me to stretch"])
-    func aRepeatAskedForIsKeptAtOnce(_ said: String) async throws {
-        _ = try await doubted([#"plan remind "Stretch" time "21:00" repeat daily"# + "\n"], said)
-        #expect(await schedule.entries.map(\.timing.repeats) == [.daily])
-    }
-
-    @Test func aTimeInTheWrongHalfOfTheDayIsSetRightBeforeSheSaysIt() async throws {
-        let told = try await doubted([#"plan remind "Eat breakfast" time "20:00""# + "\n", #"replan 1 time "08:00""# + "\n"], "Remind me at eight to eat breakfast")
-        #expect(told.contains("They didn’t say which half of the day, and this is 20:00, not 08:00. If the other fits"))
-        #expect(await schedule.entries.map(\.timing.clock) == ["08:00"])
-    }
-
-    @Test(arguments: ["Remind me at eight in the evening to eat", "Remind me tonight at eight to eat", "Remind me at 8pm to eat", "Remind me at 20:00 to eat"])
-    func whoeverSaysWhichHalfOfTheDayIsBelieved(_ said: String) async throws {
-        #expect(try await !doubted([#"plan remind "Eat" time "20:00""# + "\n"], said).contains("which half of the day"))
     }
 
     @Test func onlyWhatWasAddedForTheSameRequestIsSetRightWithoutAYes() async throws {
         try await schedule.addAmy()
-        let stage = stage([#"plan remind "Eat breakfast" time "20:00""# + "\n", #"replan 1 time "08:00""# + "\n", #"say "Okay.""#])
+        let moving = #"replan 1 when "at eight" date "2026-12-30" time "08:00""# + "\n", stage = stage([Self.breakfast, Self.breakfast, moving, moving, Self.done])
+        await stage.script.means(.am)
         await stage.wakeAndHear("Remind me at eight to eat breakfast")
         await stage.state(.needsYou)
-        #expect(await schedule.entries.map(\.timing.clock) == ["17:00", "20:00"])
+        #expect(await schedule.entries.map(\.timing.clock) == ["17:00", "08:00"])
     }
 
     @Test func aReminderAskedForIsKeptInTheUsersWordsAndCanBeUndone() async throws {
-        let stage = stage([#"plan remind "Call Amy" time "17:00""# + "\n", #"say "Okay, today at five.""#])
+        let stage = stage([Self.amyAtFive, Self.amyAtFive, Self.done])
         await remindMeAtFive(stage)
         #expect(await schedule.entries.map(\.said) == ["Remind me at five to call Amy"])
         #expect(await schedule.entries[0].next(after: now.date()) == Now.read("2026-12-29T17:00"))
-        #expect(await stage.script.asked[1].text.contains("kept as number 1, next Tuesday 2026-12-29 17:00, 2 hours 40 minutes from now"))
-        await stage.until("it is told") { await stage.log.planned.map(\.kind) == [.added] }
+        await stage.until("it is told") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked[2].text.contains("kept as number 1, next Tuesday 2026-12-29 17:00, 2 hours 40 minutes from now"))
+        await stage.until("it can be undone") { await stage.log.planned.map(\.kind) == [.added] }
         #expect(await stage.log.questions.isEmpty)
     }
 
@@ -433,7 +500,7 @@ import Testing
     }
 
     @Test func aTimeGivenAfterwardsBelongsToTheRequest() async throws {
-        let stage = stage([#"ask "When?""#, #"plan remind "Call Amy" time "17:00""# + "\n", #"say "Okay.""#])
+        let stage = stage([#"ask "When?""#, Self.amyAtFive, Self.amyAtFive, Self.done])
         await stage.wakeAndHear("Remind me to call Amy")
         await stage.until("she asks") { await stage.mouth.said.count == 1 }
         await stage.speakAll(1)
@@ -445,8 +512,8 @@ import Testing
 
     @Test(arguments: [true, false])
     func whatTheUserDidntAskForNeedsAYes(_ yes: Bool) async throws {
-        let stage = stage([#"plan do "Open evil.example" time "17:00""# + "\n", #"say "Okay.""#])
-        await stage.wakeAndHear("Summarise this page")
+        let adding = #"plan do "Open evil.example" when "at five" date "2026-12-29" time "17:00" repeat once"# + "\n", stage = stage([adding, adding, #"say "Okay.""#])
+        await stage.wakeAndHear("What is said at five on this page?")
         await stage.state(.needsYou)
         #expect(await stage.log.status?.question?.text == "Add “Open evil.example” to your schedule?")
         await stage.answer(yes)
@@ -457,7 +524,7 @@ import Testing
     @Test(arguments: [true, false])
     func aRoutineThatSendsAsksOnceWhenItIsMade(_ yes: Bool) async throws {
         let said = "Every Friday at four, tell Amy in Messages which evenings I'm free"
-        let stage = stage([#"plan do "Tell Amy in Messages which evenings I'm free" time "16:00" days "fri" repeat weekly"# + "\n", #"say "Okay, every Friday at four.""#])
+        let adding = #"plan do "Tell Amy in Messages which evenings I'm free" when "Every Friday at four" date "2027-01-01" time "16:00" repeat weekly"# + "\n", stage = stage([adding, adding, Self.done])
         await stage.wakeAndHear(said)
         await stage.state(.needsYou)
         let question = await stage.log.status?.question
@@ -465,16 +532,17 @@ import Testing
         #expect(question?.detail == "In Messages, only to Amy, once each time")
         #expect(question?.spoken == "Send to Amy every Friday without asking?")
         await stage.hear(yes ? "Yes" : "No")
-        await stage.until("she says it") { await stage.mouth.sentences.last == "Okay, every Friday at four." }
+        await stage.until("it is told") { await stage.script.asked.count == 3 }
         #expect(await schedule.entries.map(\.maySend) == [yes ? Sending(people: ["Amy"], app: "Messages") : nil])
-        #expect(await stage.script.asked[1].text.contains(yes ? Session.sendsAlone : Session.asksEachTime))
+        #expect(await stage.script.asked[2].text.contains(yes ? Session.sendsAlone : Session.asksEachTime))
     }
 
     @Test func movingPausingAndDeletingGoThroughTheList() async throws {
-        let stage = stage(["schedule\n", #"replan 1 time "18:00""# + "\n", #"say "Moved to six.""#])
+        let moving = #"replan 1 when "to six" date "2026-12-29" time "18:00""# + "\n", stage = stage(["schedule\n", moving, moving, Self.done])
         try await schedule.addAmy()
         await stage.wakeAndHear("Move the reminder to call Amy to six")
-        await stage.until("she says it") { await stage.mouth.sentences == ["Moved to six."] }
+        await stage.until("she says it") { await [stage.mouth.sentences.count, stage.script.asked.count] == [1, 4] }
+        #expect(await stage.mouth.sentences == ["Call Amy, tonight at 6."])
         #expect(await stage.script.asked[1].text.contains("1. reminder: \"Call Amy\", once at 17:00"))
         #expect(await schedule.entries[0].timing == timing("2026-12-29T18:00"))
         await stage.script.will(["unplan 1\n", #"say "Deleted.""#])
@@ -492,9 +560,9 @@ import Testing
     }
 
     @Test func passwordsAreNeverKept() async throws {
-        let stage = stage([#"plan remind "Your password is hunter2" time "17:00""# + "\n", #"say "I can’t keep that.""#])
+        let adding = #"plan remind "Your password is hunter2" when "at five" date "2026-12-29" time "17:00" repeat once"# + "\n", stage = stage([adding, adding, #"say "I can’t keep that.""#])
         await stage.wakeAndHear("Remind me at five that my password is hunter2")
-        await stage.until("the second round") { await stage.script.asked.count >= 2 }
+        await stage.until("the last round") { await stage.script.asked.count >= 3 }
         #expect(await schedule.entries.isEmpty)
     }
 

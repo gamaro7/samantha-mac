@@ -269,6 +269,7 @@ Say “Remind me at five to call Amy”, and she tells you at five. Or let her d
 
 - **Reminders.** She chimes and says it, and it stays until you answer. While the Mac is locked or she is closed, macOS shows it instead, if you allowed notifications.
 - **Routines.** She does these with your AI, once nobody has touched the Mac for a minute. The Mac has to be on and unlocked. The window shows how the last times went.
+- **The time.** The app works it out, not the AI, and she says the one she kept: “Call Amy, today at 5 in the afternoon.” With only “at seven”, she takes the half of the day that fits, like the morning for breakfast. When it isn’t clear, she asks.
 - **Your yes.** If a routine sends a message, she asks when you make it whether she may send it each time, only to the person you named. If you say no, she asks at every run. Deleting and paying always ask.
 - **If the Mac was off,** a reminder comes once she's back. A routine still runs later the same day, or is marked as missed.
 

@@ -10,11 +10,6 @@ public struct Timing: Codable, Equatable, Hashable, Sendable {
         public static let working: Set<Day> = [.mon, .tue, .wed, .thu, .fri]
         public var name: String { ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][rawValue - 1] }
 
-        static func read(_ text: String) -> Set<Day>? {
-            let words = text.lowercased().split { !$0.isLetter }.filter { $0 != "and" }
-            let days = words.compactMap { word in allCases.first { word.count > 2 && $0.name.lowercased().hasPrefix(word.hasSuffix("s") ? word.dropLast() : word) || "\($0)" == word.prefix(3) && word.count <= 5 } }
-            return days.count == words.count ? Set(days) : nil
-        }
     }
 
     public let year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int
@@ -60,7 +55,6 @@ extension Timing {
     private static let english = Locale(identifier: "en_GB")
 
     public var clock: String { String(format: "%02d:%02d", hour, minute) }
-    public var otherHalf: String { String(format: "%02d:%02d", (hour + 12) % 24, minute) }
 
     public var often: String {
         switch repeats {
@@ -89,78 +83,68 @@ extension Timing {
         return (abs(away) > 300 ? style.year() : style).format(date).replacing(",", with: "")
     }
 
+    public func spoken(first: Date, at now: Date = .now, calendar: Calendar = .current) -> String {
+        let clock = Self.spokenClock(first, calendar), day = Self.day(of: first, at: now, calendar: calendar), isNear = ["today", "tomorrow"].contains(day), minutes = Int((first.timeIntervalSince(now) / 60).rounded())
+        if repeats != .once { return "\(oftenInASentence) at \(clock), from \(day)" }
+        if (1...90).contains(minutes) { return "in \(minutes) minute\(minutes == 1 ? "" : "s"), at \(clock)" }
+        if day == "today", calendar.component(.hour, from: first) >= 18 { return "tonight at \(clock.split(separator: " ")[0])" }
+        return "\(isNear ? "" : "on ")\(day) at \(clock)"
+    }
+
+    static func spokenClock(_ date: Date, _ calendar: Calendar) -> String {
+        let hour = calendar.component(.hour, from: date), minute = calendar.component(.minute, from: date)
+        if minute == 0, hour % 12 == 0 { return hour == 0 ? "midnight, as that day begins" : "noon" }
+        let part = switch hour { case 0..<12: "in the morning"; case 12..<18: "in the afternoon"; default: "in the evening" }
+        return "\((hour + 11) % 12 + 1)\(minute == 0 ? "" : String(format: ":%02d", minute)) \(part)"
+    }
+
     public static func moment(_ date: Date, at now: Date = .now, calendar: Calendar = .current) -> String { "\(day(of: date, at: now, calendar: calendar)) at \(shown(date))" }
 }
 
 extension Timing {
     public struct Asked: Equatable, Sendable {
-        public var time = "", minutes: Int?, date = "", days = "", repeats: Repeat?
+        public var words = "", event = "", date = "", time = "", repeats: Repeat?
 
-        public init(time: String = "", minutes: Int? = nil, date: String = "", days: String = "", repeats: Repeat? = nil) {
-            (self.time, self.minutes, self.date, self.days, self.repeats) = (time, minutes, date, days, repeats)
-        }
+        public init(words: String = "", event: String = "", date: String = "", time: String = "", repeats: Repeat? = nil) { (self.words, self.event, self.date, self.time, self.repeats) = (words, event, date, time, repeats) }
 
         var line: String {
             func field(_ name: String, _ value: String) -> String { value.isEmpty ? "" : " \(name) \(Snapshot.quote(value, .max))" }
-            return field("time", time) + (minutes.map { " minutes \($0)" } ?? "") + field("date", date) + field("days", days) + (repeats.map { " repeat \($0.rawValue)" } ?? "")
+            return field("when", words) + field("event", event) + field("date", date) + field("time", time) + (repeats.map { " repeat \($0.rawValue)" } ?? "")
         }
 
         public var isEmpty: Bool { self == Asked() }
+    }
 
-        public func check(against said: String) throws(Problem) {
-            let words = Words.normalized(said), minutes = time.split(separator: ":").last.flatMap { Int($0) }
-            func isHour(_ word: String) -> Bool { ["noon", "midday", "midnight", "the"].contains(word) || Words.number([word]) != nil }
-            let heard = words.indices.dropLast(3).first { at in
-                ["at", "by", "around", "from"].contains(words[at]) && words[at + 2] == "to" && !isHour(words[at + 3]) && Words.number([words[at + 1]]).map { (1...12).contains($0) && 60 - $0 == minutes } == true
+    struct Parts: Equatable, Sendable {
+        var hour: Int?, minute = 0, minutes: Int?, date: Date?, days: Set<Day> = [], repeats: Repeat?
+
+        func changing(_ old: Timing, at now: Date, _ calendar: Calendar) throws(Problem) -> Timing {
+            var parts = self
+            if hour == nil { (parts.hour, parts.minute) = (old.hour, old.minute) }
+            parts.repeats = repeats ?? (days.isEmpty || old.repeats == .once ? old.repeats : .weekly)
+            if days.isEmpty, parts.repeats == .weekly { parts.days = old.days }
+            let keepsItsDate = date == nil && days.isEmpty && parts.repeats == old.repeats && [.once, .monthly, .yearly].contains(old.repeats)
+            guard keepsItsDate else { return try parts.timing(at: now, calendar) }
+            let next = parts
+            parts.date = calendar.date(from: DateComponents(year: old.year, month: old.month, day: old.day))
+            do throws(Problem) { return try parts.timing(at: now, calendar) } catch {
+                guard parts.repeats == .once else { throw error }
+                return try next.timing(at: now, calendar)
             }
-            if let heard { throw Problem("“\(words[heard...(heard + 3)].joined(separator: " "))” means \(words[heard + 1]) o’clock, not minutes to the hour, so \(time) is wrong. Give the full hour.") }
-            let hours = words.indices.dropLast().filter { ["at", "around"].contains(words[$0]) }.compactMap { at in
-                let next = words[(at + 2)...].prefix(2)
-                return Self.hour(words[at + 1]).map { (said: words[at + 1], hour: $0, isMinutes: next.first?.hasPrefix("minute") == true || next.count == 2 && next.first == "to" && isHour(next.last!)) }
-            }
-            guard let given = time.split(separator: ":").first.flatMap({ Int($0) }), let first = hours.first, !words.contains(where: Self.shifting.contains), !hours.contains(where: { $0.isMinutes || $0.hour % 12 == given % 12 }) else { return }
-            throw Problem("The user said at \(first.said), so \(time) is wrong. Give the hour they said, or ask when if that is the time of something else.")
         }
 
-        private static let shifting: Set<String> = ["before", "after", "earlier", "later", "early", "ahead", "time", "past", "half", "quarter", "noon", "midday", "midnight"]
-
-        private static func hour(_ word: String) -> Int? {
-            (word.wholeMatch(of: /(\d{1,2})(:\d{2})?(am|pm)?/).flatMap { Int($0.1) } ?? Words.number([word])).flatMap { (1...23).contains($0) ? $0 : nil }
-        }
-
-        public func changing(_ old: Timing, at now: Date = .now, calendar: Calendar = .current) -> Result<Timing, Problem> {
-            var asked = self
-            if time.isEmpty { asked.time = old.clock }
-            asked.repeats = repeats ?? (days.isEmpty || old.repeats == .once ? old.repeats : .weekly)
-            if days.isEmpty, asked.repeats == .weekly { asked.days = old.days.map { "\($0)" }.joined(separator: " ") }
-            if date.isEmpty, days.isEmpty, asked.repeats == old.repeats, [.once, .monthly, .yearly].contains(old.repeats) { asked.date = String(format: "%04d-%02d-%02d", old.year, old.month, old.day) }
-            let timing = asked.timing(at: now, calendar: calendar)
-            guard date.isEmpty, days.isEmpty, asked.repeats == .once, case .failure(Self.passed) = timing else { return timing }
-            asked.date = ""
-            return asked.timing(at: now, calendar: calendar)
-        }
-
-        private static let passed = Problem("That time has passed.")
-
-        public func timing(at now: Date = .now, calendar: Calendar = .current) -> Result<Timing, Problem> {
-            guard let named = Day.read(days) else { return .failure(Problem("“\(days)” names no days. Give them like mon wed.")) }
+        func timing(at now: Date, _ calendar: Calendar) throws(Problem) -> Timing {
             let repeats = repeats ?? .once
-            if let minutes {
-                guard minutes > 0 else { return .failure(Problem("minutes has to be more than 0.")) }
-                return .success(Timing(from: now.addingTimeInterval(Double(minutes) * 60), repeats, on: named, calendar: calendar))
-            }
-            guard let clock = time.wholeMatch(of: #/(\d{1,2}):(\d{2})/#), let hour = Int(clock.1), let minute = Int(clock.2), hour < 24, minute < 60 else {
-                return .failure(Problem("There is no time. Ask the user for it, then give it like 17:00."))
-            }
-            guard !date.isEmpty || repeats != .monthly && repeats != .yearly else { return .failure(Problem("Give the date of the first one too.")) }
-            guard let day = date.isEmpty ? calendar.startOfDay(for: now) : LocalTime.day(date, calendar: calendar) else { return .failure(Problem("“\(date)” isn’t a date. Give it like 2026-12-24.")) }
-            let days = date.isEmpty && repeats == .once ? named : []
-            let first = (0...7).lazy.compactMap { calendar.date(byAdding: .day, value: $0, to: day) }
+            if let minutes { return Timing(from: now.addingTimeInterval(Double(minutes) * 60), repeats, on: days, calendar: calendar) }
+            guard let hour else { throw Problem("They gave no time of day. Ask them for it.") }
+            guard date != nil || repeats != .monthly && repeats != .yearly else { throw Problem("They gave no date for it. Ask them which day it comes.") }
+            let from = date ?? calendar.startOfDay(for: now), days = date == nil && repeats == .once ? days : []
+            let first = (0...7).lazy.compactMap { calendar.date(byAdding: .day, value: $0, to: from) }
                 .filter { days.isEmpty || Day(rawValue: calendar.component(.weekday, from: $0)).map(days.contains) == true }
                 .compactMap { calendar.date(bySettingHour: hour, minute: minute, second: 0, of: $0) }
-                .first { !date.isEmpty || repeats != .once || $0 > now }
-            guard let first, repeats != .once || first > now else { return .failure(Self.passed) }
-            return .success(Timing(from: first, repeats, on: named, calendar: calendar))
+                .first { date != nil || repeats != .once || $0 > now }
+            guard let first, repeats != .once || first > now else { throw Problem("That time has passed.") }
+            return Timing(from: first, repeats, on: self.days, calendar: calendar)
         }
     }
 }

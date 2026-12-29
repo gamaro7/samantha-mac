@@ -29,6 +29,8 @@ public enum LocalTime {
         return time.date > start ? "\(apart) from now" : "\(apart) ago"
     }
 
+    static func moment(_ text: String, calendar: Calendar = .current) -> Date? { read(text, calendar).flatMap { $0.hasTime ? $0.date : nil } }
+
     static func day(_ text: String, calendar: Calendar = .current) -> Date? { read(text, calendar).map { calendar.startOfDay(for: $0.date) } }
 
     private static func counted(_ count: Int, _ unit: String) -> String { "\(count) \(unit)\(count == 1 ? "" : "s")" }

@@ -30,12 +30,20 @@ actor Script {
     var replies: [String]
     var asked: [TurnInput] = []
     var error: BrainError?, errors: [Int: BrainError] = [:]
-    private(set) var time: Duration
+    private(set) var time: Duration, halves: [TurnInput] = [], share = 95
+    private var isMorning = false
     init(_ replies: [String], error: BrainError? = nil, time: Duration = .zero) { (self.replies, self.error, self.time) = (replies, error, time) }
     func take(_ time: Duration) { self.time = time }
     func will(_ replies: [String]) { self.replies = replies }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
+    func means(_ half: HalfOfTheDay.Half, share: Int = 95) { (isMorning, self.share) = (half == .am, share) }
+    private func half(_ input: TurnInput) -> String {
+        halves.append(input)
+        let clocks = input.text.matches(of: #/(?m)^- (\d{2}):(\d{2}),/#).map { (hour: Int($0.1)!, clock: "\($0.1):\($0.2)") }
+        return clocks.map { "\($0.clock): \(($0.hour < 12) == isMorning ? share : 100 - share)" }.joined(separator: "\n")
+    }
     func next(_ input: TurnInput) throws -> String {
+        if input.isAside, input.thinksHard { return half(input) }
         asked.append(input)
         if let error = error ?? errors[asked.count] { throw error }
         return replies.isEmpty ? "" : replies.removeFirst()

@@ -36,6 +36,14 @@ public struct Entry: Codable, Equatable, Identifiable, Sendable {
         return [later, timing.next(after: max(handled, now), calendar: calendar)].compactMap { $0 }.min()
     }
 
+    func spoken(at now: Date, calendar: Calendar = .current) -> String? {
+        guard let first = next(after: now, calendar: calendar) else { return nil }
+        let title = title.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)), when = timing.spoken(first: first, at: now, calendar: calendar)
+        return "\(errand == .act || title.count > Self.longestSpoken || title.contains(". ") ? "That’s set" : title), \(when)."
+    }
+
+    private static let longestSpoken = 60
+
     public func coming(_ most: Int = .max, after now: Date, before end: Date = .distantFuture, calendar: Calendar = .current) -> [Date] {
         guard isOn else { return [] }
         var all = [later].compactMap { $0 }.filter { $0 > now && $0 < end }, last = max(handled, now)
@@ -258,24 +266,19 @@ extension Schedule {
         return "\(entry.id). \(entry.kind): \(entry.name.isEmpty ? "" : "\(Snapshot.quote(entry.name, 60)), ")\(Snapshot.quote(entry.text, 200)), \(entry.timing.oftenInASentence) at \(entry.timing.clock), \(state)\(last)"
     }
 
-    func doubt(_ errand: Errand, _ text: String, _ asked: Timing.Asked, said: String, besides planned: Set<Int>, isKnown: Bool) -> String? {
-        let now = date(), calendar = calendar(), alike = isKnown ? [] : like(errand, text).filter { !planned.contains($0.id) }.map { line($0, at: now, calendar) }
-        let doubts = [
-            [nil, .once].contains(asked.repeats) || RequestKind.mayRepeat(said) ? nil : Self.repeatsUnasked,
-            alike.isEmpty ? nil : Self.isLike + "\n" + alike.joined(separator: "\n"),
-        ].compactMap { $0 }
-        return doubts.isEmpty ? nil : "Not kept yet, only so that you can check it first. " + doubts.joined(separator: " ")
+    func alike(_ errand: Errand, _ text: String, besides planned: Set<Int>) -> String {
+        let now = date(), calendar = calendar(), alike = like(errand, text).filter { !planned.contains($0.id) }.map { line($0, at: now, calendar) }
+        return alike.isEmpty ? "" : "\n" + Self.isLike + "\n" + alike.joined(separator: "\n")
     }
 
-    private static let repeatsUnasked = "They didn’t say how often: if it should come just once, call plan again without repeat. If their words mean that it repeats, call plan again as it is, and it is kept."
-    private static let isLike = "This is there already: if they mean it, change it with replan instead. If yours is something else, call plan again, and it is kept."
+    private static let isLike = "This is there already. If they mean it, change it with schedule_change instead. If theirs is something else, call schedule_add again."
 
     static func written(_ change: Change, at now: Date, calendar: Calendar = .current) -> String {
         let entry = change.entry, when = entry.timing.repeats == .once ? "" : "\(entry.timing.oftenInASentence) at \(entry.timing.clock), "
         let next = entry.next(after: now, calendar: calendar).map { "\(when)next \(LocalTime.now($0, calendar: calendar)), \(LocalTime.apart(now, $0, calendar: calendar)) from now" } ?? "paused"
         return switch change.kind {
-        case .added: "kept as number \(entry.id), \(next). Tell the user that time in a few words, unless you did"
-        case .changed: "changed, \(next). Tell the user the new time in a few words, unless you did"
+        case .added: "kept as number \(entry.id), \(next)"
+        case .changed: "changed, \(next)"
         case .deleted: "deleted"
         }
     }

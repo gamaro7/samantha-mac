@@ -13,7 +13,6 @@ extension RequestKind {
     private static let days: Set<String> = Set(Timing.Day.allCases.flatMap { [$0.name.lowercased(), $0.name.lowercased() + "s"] })
     private static let spans: Set<String> = Set(["second", "minute", "hour", "day", "week", "weekday", "weekend", "month", "year"].flatMap { [$0, $0 + "s"] })
     private static let parts: Set<String> = ["morning", "afternoon", "evening", "night", "lunchtime"]
-    private static let halves = parts.union(["tonight", "noon", "midday", "midnight", "nightly"])
     private static let soon: Set<String> = ["tomorrow", "tonight", "noon", "midday", "midnight", "o'clock"]
     private static let often: Set<String> = ["daily", "weekly", "monthly", "yearly", "hourly", "weekdays"]
     private static let rough: Set<String> = ["a", "an", "half", "one", "couple", "few"]
@@ -28,7 +27,6 @@ extension RequestKind {
     private static let unneeded: [[String]] = ["need", "want"].flatMap { verb in ["don't", "dont", "no longer"].map { Words.normalized("\($0) \(verb)") } }
     private static let itself: Set<String> = ["it", "that", "them", "this", "one"]
     private static let longestBareTime = 6
-    private static let repeating = Set(Timing.Day.allCases.map { $0.name.lowercased() + "s" }).union(["weekends", "mornings", "evenings", "nights", "nightly", "regularly", "repeat", "repeating"])
     private static let keeping: Set<String> = ["put", "add", "write", "save", "note", "enter", "log", "make", "create", "book"]
     private static let toldOf = [["tell", "me"], ["let", "me", "know"]]
     private static let joining: Set<String> = ["the", "and", "for", "with", "that", "this", "what", "what's", "out", "off", "from", "into", "your", "his", "her", "our", "their"]
@@ -55,6 +53,7 @@ extension RequestKind {
             guard let first = next.first else { return false }
             return switch words[i] {
             case _ where leads.contains(words[i]): ["half", "quarter"].contains(first) || Words.number([first]).map { $0 < 60 } == true && !next.dropFirst().prefix(2).contains(where: spans.contains)
+            case _ where spans.contains(words[i]): next.starts(with: ["from", "now"]) && next.dropFirst(2).first != "on"
             case "in": (rough.contains(first) || Words.number([first]) != nil) && next.prefix(6).contains(where: spans.contains)
             default: false
             }
@@ -64,12 +63,6 @@ extension RequestKind {
     public static func asksToDelete(_ request: String) -> Bool { names(["delet", "eras", "trash", "empty", "wipe"], Words.normalized(request)) }
 
     public static func saysHowOften(_ request: String) -> Bool { repeats(Words.normalized(request.replacing(SafetyGate.quotes, with: ""))) }
-
-    public static func mayRepeat(_ request: String) -> Bool { saysHowOften(request) || Words.normalized(request).contains(where: repeating.contains) }
-
-    public static func saysWhichHalf(_ request: String) -> Bool {
-        Words.normalized(request).contains { halves.contains($0) || halves.contains(String($0.dropLast())) } || request.lowercased().contains(/\b(\d{1,2}(:\d{2})? ?[ap]\.? ?m\b|(1[3-9]|2[0-3]):\d{2})/)
-    }
 
     static func isForAnApp(_ request: String) -> Bool {
         let all = Words.normalized(request), isForReminders = Words.appears(["reminders", "app"], in: all)

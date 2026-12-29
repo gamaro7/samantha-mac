@@ -139,11 +139,11 @@ public enum CommandParser {
         case "find": return give(one(rest, filled).map(Action.find), "use: find \"words\"")
         case "goal": return give(two(rest, filled, text).map { .goal($0, left: $1) }, "use: goal \"what the user wants\" \"what is left\"")
         case "plan":
-            let usage = "use: plan remind \"Call Amy\" time \"17:00\""
+            let usage = "use: plan remind \"Call Amy\" when \"at five\" date \"2026-12-24\" time \"17:00\" repeat once"
             guard rest.count >= 2, let errand = word(rest[0]).flatMap(Errand.init), let words = filled(rest[1]), let details = details(rest.dropFirst(2)), details.isOn == nil, details.text.isEmpty else { return refuse(usage) }
             return .success(.plan(errand, text: words, details.asked))
         case "replan":
-            guard let entry = rest.first.flatMap(number), let details = details(rest.dropFirst()) else { return refuse("use: replan 2 time \"18:00\"") }
+            guard let entry = rest.first.flatMap(number), let details = details(rest.dropFirst()) else { return refuse("use: replan 2 when \"to six\" date \"2026-12-24\" time \"18:00\"") }
             return .success(.replan(entry, text: details.text, details.asked, isOn: details.isOn))
         case "unplan": return give(one(rest, number).map(Action.unplan), "use: unplan 2")
         case "copy", "paste", "look", "clear", "ignore", "resume", "cover", "lock", "update", "schedule":
@@ -208,10 +208,10 @@ public enum CommandParser {
             guard let value = rest.popFirst() else { return nil }
             switch word(name) {
             case "text": words = text(value) ?? ""
+            case "when": asked.words = text(value) ?? ""
+            case "event": asked.event = text(value) ?? ""
             case "time": asked.time = text(value) ?? ""
             case "date": asked.date = text(value) ?? ""
-            case "days": asked.days = text(value) ?? ""
-            case "minutes": asked.minutes = word(value).flatMap { Int($0) }
             case "repeat": asked.repeats = word(value).flatMap(Timing.Repeat.init)
             case "on": isOn = word(value).flatMap { Bool($0) }
             default: return nil

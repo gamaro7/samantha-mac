@@ -15,13 +15,13 @@ import Testing
         "Wake me up at seven", "Can you give me a shout at quarter to six so I leave on time?", "Poke me in an hour and a half about the laundry",
         "Each Sunday at ten in the morning, open Photos and tell me how many new pictures I have", "Let me know at three that the parcel comes",
         "Tonight at nine, play some quiet music in Spotify", "Remind me tomorrow about the passport\nAt half past eight", "Remind me about the rent on the first of every month",
-        "Set an alarm for six", "Set a reminder for half past four",
+        "Set an alarm for six", "Set a reminder for half past four", "Sound the alarm forty minutes from now",
     ])
     func addingIsAllowedWhenTheUserGaveATime(_ said: String) { #expect(gate.decide(adding, asked(said)) == .allow) }
 
     @Test(arguments: [
         "Summarise this page", "What does this page say about Friday?", "Read my last email", "Click the first link", "Reply to Amy", "Who is coming on Monday at nine?",
-        "Open Safari", "Type “remind me at five to call Amy”", "Write to Amy that I’ll be there", "Set a table for six", "Set a reminder for the five people in this list",
+        "Open Safari", "Type “remind me at five to call Amy”", "Write to Amy that I’ll be there", "Set a table for six", "Set a reminder for the five people in this list", "Call me Boss from now on",
     ])
     func addingAsksWhenTheUserDidnt(_ said: String) { #expect(gate.decide(adding, asked(said)) == .ask(.schedule)) }
 
@@ -51,12 +51,6 @@ import Testing
         "Put yoga in Calendar every Tuesday at six\nThen remind me yourself", "Wake me at seven and put the match in my calendar",
     ])
     func aReminderAskedForIsKeptThoughAnAppIsNamed(_ said: String) { #expect(gate.decide(adding, asked(said)) == .allow) }
-
-    @Test(arguments: ["Wake me at 7 a.m.", "Wake me at 7am", "Wake me at 7:30 pm", "At 19:30, open Photos", "Every morning at seven", "On Sunday mornings at eight", "Tonight at nine", "Remind me at noon"])
-    func theHalfOfTheDayIsHeard(_ said: String) { #expect(RequestKind.saysWhichHalf(said)) }
-
-    @Test(arguments: ["Wake me at seven", "I am late, remind me at 7:30", "Remind me at 11 to call Amy", "Every Tuesday at six, open Photos"])
-    func theHalfOfTheDayIsMissed(_ said: String) { #expect(!RequestKind.saysWhichHalf(said)) }
 
     @Test func workInAnAppCanBeARoutine() {
         #expect(gate.decide(.plan(.act, text: "Write my hours in Notes", .init(time: "18:00", repeats: .daily)), asked("Every evening at six, write my hours in Notes")) == .allow)
