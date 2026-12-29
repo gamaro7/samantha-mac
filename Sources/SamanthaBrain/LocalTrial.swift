@@ -273,6 +273,6 @@ public enum LocalTrial {
 private extension TurnInput {
     mutating func goOn(after steps: [(line: String, found: String)], _ thoughts: [Thought]) {
         history += [.init(.user, text), .init(.assistant, steps.map(\.line).joined(separator: "\n"), thoughts: thoughts)]
-        text = Snapshot.turn(LocalTrial.request, on: LocalTrial.screen.text, results: steps.map { Snapshot.result(of: $0.line, $0.found) })
+        text = Snapshot.turn(LocalTrial.request, on: LocalTrial.screen.text, results: steps.map { Snapshot.result(of: $0.line, $0.found) }, isGoingOn: true)
     }
 }

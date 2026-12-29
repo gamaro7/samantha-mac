@@ -27,12 +27,26 @@ enum Tools {
     private struct Field {
         let name: String, kind: Kind, about: String
         var isRequired = true
+
+        var rule: String { if case .choice(let options) = kind { "\(name), one of \(options.joined(separator: ", ")): \(about)" } else { "\(name): \(about)" } }
+
+        func takes(_ value: Any?) -> Bool {
+            guard let value, !(value is NSNull) else { return !isRequired }
+            return switch kind {
+            case .number, .decimal: value is NSNumber || (value as? String).flatMap(Double.init) != nil
+            case .text: value is String
+            case .flag: value is Bool
+            case .choice(let options): (value as? String).map(options.contains) == true
+            }
+        }
     }
 
     private struct Tool {
         let name: String, about: String
         var fields: [Field] = []
     }
+
+    private enum Then: String, CaseIterable { case goBack = "go-back", stay }
 
     private static let control = Field(name: "control", kind: .number, about: "The control's number, from Screen or find")
     private static let entry = Field(name: "entry", kind: .number, about: "Its number on your schedule. Get the schedule first")
@@ -42,8 +56,8 @@ enum Tools {
 
     private static let all: [Tool] = [
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
-        Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says"),
-            Field(name: "back", kind: .flag, about: "true when they only wanted it done, like a message sent, a note or reminder added or a setting changed: the app they were in comes back to the front. false when they want to be in the app you are in: they asked to open, show, find, read, watch or play something, or you left something there for them to check, finish or send"),
+        Tool(name: "done", about: "The task is finished.", fields: [Field(name: "say", kind: .text, about: "What the user hears now, if you said nothing yet. When they asked something, or wanted something read or listed, it is the answer itself with its names, times and numbers. They can’t see what you looked up, so never say just that you read or listed it. Otherwise it is the result in a few words, like Sent"),
+            Field(name: "then", kind: .choice(Then.allCases.map(\.rawValue)), about: "Which app the user is in now. go-back: the app they were in comes back to the front, when they only wanted it done, like a message sent, a note or reminder added or a setting changed. stay: the app you are in stays in front, when they want to be in it: they asked to open, show, find, read, watch or play something, or you left something there for them to check, finish or send. Also stay when no app was needed"),
         ]),
         Tool(name: "ignore", about: "What the user said is meant for someone else, not you. Do nothing and say nothing."),
         Tool(name: "resume", about: "Take up again the task that Results says you stopped in the middle of, with what the user just said added to it, then end your reply. Only when what they said is about that task."),
@@ -183,8 +197,9 @@ enum Tools {
         guard let tool = (all + [run]).first(where: { $0.name == call.name }) else {
             return .failure(.init(line: line, reason: "there is no tool called \(call.name)"))
         }
-        if let action = built(call.name, given ?? [:]), case .success(let checked) = CommandParser.parse(action.line) { return .success(checked) }
-        let needs = tool.fields.filter(\.isRequired).map { "\($0.name): \($0.about)" }
+        let wrong = tool.fields.filter { !$0.takes(given?[$0.name]) }
+        if wrong.isEmpty, let action = built(call.name, given ?? [:]), case .success(let checked) = CommandParser.parse(action.line) { return .success(checked) }
+        let needs = (wrong.isEmpty ? tool.fields.filter(\.isRequired) : wrong).map(\.rule)
         return .failure(.init(line: line, reason: "\(tool.name) needs \(needs.joined(separator: "; "))"))
     }
 
@@ -199,7 +214,7 @@ enum Tools {
         case "schedule_change": number("entry").map { .replan($0, text: text("text") ?? "", asked, isOn: given["on"] as? Bool) }
         case "schedule_delete": number("entry").map(Action.unplan)
         case "ask": text("question").map(Action.ask)
-        case "done": text("summary").map { .done($0, isBack: given["back"] as? Bool ?? false) }
+        case "done": text("say").map { .done($0, isBack: text("then") == Then.goBack.rawValue) }
         case "look": .look
         case "ignore": .ignore
         case "resume": .resume
@@ -218,7 +233,7 @@ enum Tools {
         case "key": text("keys").flatMap { KeyCombo($0) }.map(Action.key)
         case "scroll":
             text("direction").flatMap(Action.Direction.init).flatMap { direction in
-                let speed = text("pace").map(Glide.speed), goal = decimal("percent")
+                let speed = text("pace").flatMap(Glide.Pace.init)?.speed, goal = decimal("percent")
                 return speed == nil && goal == nil ? number("pixels").map { .scroll(control: number("control"), direction, pixels: $0) } : .glide(control: number("control"), Glide(direction, speed: speed, goal: goal))
             }
         case "click":
@@ -233,7 +248,7 @@ enum Tools {
         case "menu": text("path").map { .menu($0.split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) }) }
         case "window": text("app").flatMap { app in text("placement").flatMap(Action.Placement.init).map { .window(app: app, $0) } }
         case "wait": number("milliseconds").map { .wait(milliseconds: $0) }
-        case "write": text("app").flatMap { app in text("text").map { .write(app: app, text: $0, send: given["send"] as? Bool ?? false) } }
+        case "write": text("app").flatMap { app in text("text").map { .write(app: app, text: $0, send: given["send"] as? Bool == true) } }
         case "point": number("control").flatMap { control in text("label").map { .point(control: control, label: $0) } }
         case "circle": number("x").flatMap { x in number("y").flatMap { y in number("radius").map { .circle(x: x, y: y, radius: $0) } } }
         case "run": text("command").map(Action.run)
@@ -256,7 +271,7 @@ enum Tools {
         switch action {
         case .say, .unlock: nil
         case .ask(let question): ("ask", ["question": question])
-        case .done(let summary, let isBack): ("done", ["summary": summary, "back": isBack])
+        case .done(let words, let isBack): ("done", ["say": words, "then": (isBack ? Then.goBack : .stay).rawValue])
         case .look: ("look", [:])
         case .ignore: ("ignore", [:])
         case .resume: ("resume", [:])
@@ -349,7 +364,7 @@ enum Tools {
             }
             if let steps {
                 let id = "call_\(index)_\(uses.count)"
-                uses.append(Use(id: id, name: "done", input: ["summary": spoken.joined(separator: " ")]))
+                uses.append(Use(id: id, name: "done", input: ["say": spoken.joined(separator: " ")]))
                 waiting.append(Waiting(id: id, line: Snapshot.did(steps), result: "Your steps on the Mac: \(steps)"))
                 spoken = []
             }

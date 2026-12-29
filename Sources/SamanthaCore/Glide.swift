@@ -33,8 +33,6 @@ public struct Glide: Equatable, Sendable {
         }
     }
 
-    public static func speed(saying pace: String) -> Int { Steering.speed(saying: Words.normalized(pace)) ?? Pace.steady.speed }
-
     public static func isPaused(by text: String) -> Bool { Steering.pauses(Words.normalized(text)) }
 }
 

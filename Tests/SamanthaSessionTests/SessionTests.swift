@@ -2890,7 +2890,7 @@ struct Stage {
         await stage.until("the end") { await stage.mouth.sentences == ["Both done."] }
         #expect(await stage.log.commands == [.cover])
         #expect(await stage.hands.lines == ["press #1", "press #2"])
-        #expect(await stage.script.asked.allSatisfy { $0.text.hasSuffix(#""make two notes""#) })
+        #expect(await stage.script.asked.allSatisfy { $0.text.contains("User said\n\"make two notes\"") })
         #expect(await stage.log.moments.contains("did Cover the screen, please. by Samantha"))
     }
 

@@ -35,14 +35,12 @@ import Testing
         ("scroll", #"{"direction": "up", "pixels": 300, "control": 3}"#, "scroll #3 up 300"),
         ("scroll", #"{"direction": "down", "pace": "slow"}"#, "glide down 80"),
         ("scroll", #"{"direction": "right", "pace": "fast", "control": 3}"#, "glide #3 right 900"),
-        ("scroll", #"{"direction": "down", "pace": "gentle"}"#, "glide down 80"), ("scroll", #"{"direction": "down", "pace": "Very slowly"}"#, "glide down 40"),
-        ("scroll", #"{"direction": "down", "pace": "whatever suits"}"#, "glide down 240"),
         ("scroll", #"{"direction": "down", "percent": 50}"#, "glide down to 50%"),
         ("scroll", #"{"direction": "up", "pace": "steady", "percent": 12.5}"#, "glide up 240 to 12.5%"),
         ("key", #"{"keys": "cmd+shift+t"}"#, "key cmd+shift+t"),
         ("menu", #"{"path": "File > Export"}"#, #"menu "File > Export""#),
         ("click", #"{"x": 10, "y": 20, "button": "double"}"#, "click 10 20 double"),
-        ("done", #"{"summary": "Sent"}"#, #"done "Sent""#),
+        ("done", #"{"say": "Sent", "then": "stay"}"#, #"done "Sent""#), ("done", #"{"say": "Sent", "then": "go-back"}"#, #"done "Sent" back"#),
         ("look", "{}", "look"),
         ("look", "", "look"),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-04T18:30", "search": "Amy"}"#, #"history 2026-03-02 2026-03-04T18:30 "Amy""#),
@@ -54,9 +52,9 @@ import Testing
     }
 
     @Test(arguments: [
-        ("press", "{}", "press {}", "press needs control"), ("type", #"{"control": 4}"#, #"type {"control":4}"#, "type needs control: The control's number"),
+        ("press", "{}", "press {}", "press needs control"), ("type", #"{"control": 4}"#, #"type {"control":4}"#, "type needs text"),
         ("open", "not\njson", "open not json", "open needs target"), ("fly", "{}", "fly {}", "there is no tool called fly"),
-        ("history", #"{"from": "2026-03-02"}"#, #"history {"from":"2026-03-02"}"#, "history needs from"),
+        ("history", #"{"from": "2026-03-02"}"#, #"history {"from":"2026-03-02"}"#, "history needs to"),
         ("history", #"{"from": "2026-03-04", "to": "2026-03-02"}"#, #"history {"from":"2026-03-04","to":"2026-03-02"}"#, "to: End"),
         ("history", #"{"from": "yesterday", "to": "today"}"#, #"history {"from":"yesterday","to":"today"}"#, "like 2026-03-02"),
         ("until", #"{"time": "midnight"}"#, #"until {"time":"midnight"}"#, "Like 2026-03-02T18:00"),
@@ -147,6 +145,16 @@ import Testing
         #expect(openAI.map { $0["type"] as? String } == [nil, nil, "reasoning", "function_call", "function_call_output", nil] && Tools.json(openAI[2]) == item)
     }
 
+    @Test(arguments: [
+        ("done", #"{"say":"Sent"}"#, "then, one of go-back, stay"), ("done", #"{"say":"Sent","then":"leave"}"#, "then, one of go-back, stay"), ("write", #"{"app":"Notes","text":"Hi"}"#, "send"), ("press", #"{"control":"three"}"#, "control"),
+        ("scroll", #"{"direction":"sideways","pixels":600}"#, "direction, one of up, down, left, right"),
+        ("scroll", #"{"direction":"down","pixels":600,"pace":"quick"}"#, "pace, one of"),
+    ])
+    func aFieldLeftOutOrWrongIsNamedWithWhatItTakes(_ tool: String, _ arguments: String, _ named: String) throws {
+        guard case .failure(let refusal) = Tools.action(.init(name: tool, arguments: arguments)) else { Issue.record("Taken"); return }
+        #expect(refusal.reason.hasPrefix("\(tool) needs \(named)"), "\(refusal.reason)")
+    }
+
     @Test func pastRoundsBecomeToolCallsAndTheirResultsLeaveTheText() throws {
         let history: [TurnInput.Message] = [
             .init(.user, "Screen\nApp: \"Finder\"\n\nUser said\n\"tell Amy\""),
@@ -230,7 +238,7 @@ import Testing
             ]
             let turns = Tools.turns(history + [.init(.user, "Screen\nx\n\nUser said\n\"thanks\"")], offering: .mac)
             let done = try #require(assistant(turns[1])), next = try #require(user(turns[2]))
-            #expect(done.spoken.isEmpty && done.uses.map(\.name) == ["done"] && done.uses[0].input["summary"] as? String == words)
+            #expect(done.spoken.isEmpty && done.uses.map(\.name) == ["done"] && done.uses[0].input["say"] as? String == words)
             #expect(next.answers == [.init(id: done.uses[0].id, result: "Your steps on the Mac: Opened WhatsApp, Typed \"hi\" to Amy")])
             #expect(next.text == "Screen\nx\n\nUser said\n\"thanks\"")
         }

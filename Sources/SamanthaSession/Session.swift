@@ -157,7 +157,7 @@ public actor Session {
         var tried: String?
         var stoppedFor = ""
         var before = ""
-        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, hasDoubted = false
+        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, hasDoubted = false, closing = Closing.open
         mutating func leave(for place: String) {
             defer { self.place = place }
             guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
@@ -1115,6 +1115,8 @@ public actor Session {
         }
     }
 
+    private enum Closing { case open, asked, over }
+
     private enum Next { case finished, again(isLookAsked: Bool), declined(String), ignored, resumed, stuck, problem(Notice), gone }
 
     private func run(_ id: Int) async {
@@ -1209,7 +1211,7 @@ public actor Session {
         let place = await hands.place()
         var screen = place + "\n" + Snapshot.unread, picture: Photograph?, failure: String?
         pictured = nil
-        if isLookAsked || !now.rounds.isEmpty || RequestKind.needsScreen(now.request.said) || now.learned?.isEmpty == false {
+        if now.closing != .asked, isLookAsked || !now.rounds.isEmpty || RequestKind.needsScreen(now.request.said) || now.learned?.isEmpty == false {
             do {
                 do { picture = try await hands.photograph(longEdge: brain.pictureEdge) } catch {
                     if isLookAsked {
@@ -1257,10 +1259,10 @@ public actor Session {
         let screenshot = picture.map { TurnInput.Screenshot(jpeg: $0.jpeg) }
         var input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting, isGoingOn: !now.rounds.isEmpty), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
         (input.isSeeing, input.mustAnswer) = (shown != nil || pictured != nil, now.looks.isOver)
-        func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned) }
+        func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, isGoingOn: !now.rounds.isEmpty) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
         let told = now.results
         now.results = []
@@ -1312,10 +1314,16 @@ public actor Session {
         if lines.isEmpty { return .problem(Self.noAnswer) }
         work?.forgetPictures()
         work?.lastSeen = seen
+        if now.closing == .asked { work?.closing = .over }
         work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"), thoughts: thoughts)]
         work?.limits.ended(failure, took: clock.now() - started - waited)
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }
+        if now.hasActed, now.closing == .open {
+            work?.closing = .asked
+            work?.results.append(Self.notEnded)
+            return .again(isLookAsked: false)
+        }
         guard now.rounds.isEmpty, now.steps.isEmpty, !now.isNudged, !isOnlyCalled(now.request.said),
             RequestKind.needsScreen(now.request.said) || RequestKind.promises(reply?.sentences.joined(separator: " ") ?? "")
         else { return .finished }
@@ -1378,6 +1386,8 @@ public actor Session {
     }
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
+    static let notEnded = "The user heard your words, but you didn't end the task. If all they asked for is done, call done now, with the then that fits, and write nothing else: what you put in it isn't said again. If something is left, do it now."
+
     private func unsaid(_ event: CommandStream.Event) -> String? {
         switch event {
         case .sentence(let words), .action(.ask(let words)): words
@@ -1417,8 +1427,8 @@ public actor Session {
                 work?.isAsking = true
                 await say(question, id)
                 return .finished
-            case .done(let summary, let isBack):
-                if reply?.sentences.count == saidBeforeRound { await say(closing(summary), id) }
+            case .done(let words, let isBack):
+                if reply?.sentences.count == saidBeforeRound, work?.closing != .asked { await say(closing(words), id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
             case .resume:

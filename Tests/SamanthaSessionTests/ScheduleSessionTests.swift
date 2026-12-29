@@ -327,7 +327,7 @@ import Testing
     }
 
     @Test func anAIThatStopsAnsweringMidwayIsAskedAgain() async throws {
-        let clock = HandClock(), stage = stage([#"open "Calendar""# + "\n", #"say "Two meetings.""#], clock: clock.timekeeper)
+        let clock = HandClock(), stage = stage([#"open "Calendar""# + "\n", #"done "Two meetings.""#], clock: clock.timekeeper)
         await stage.script.fail(2...3, .unavailable)
         try await schedule.addMyDay()
         await itIs("2026-12-30T09:00", stage)
@@ -420,6 +420,16 @@ import Testing
         #expect(await stage.script.asked[1].text.contains("kept as number 1, next Tuesday 2026-12-29 17:00, 2 hours 40 minutes from now"))
         await stage.until("it is told") { await stage.log.planned.map(\.kind) == [.added] }
         #expect(await stage.log.questions.isEmpty)
+    }
+
+    @Test func aTaskThatActedEndsWithDone() async throws {
+        let stage = stage(["key cmd+n\n", #"say "There’s a new note.""#, #"done "Made a new note""#])
+        await stage.wakeAndHear("Make a new note")
+        await stage.until("she ends it") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked[2].text.contains(Session.notEnded))
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == ["There’s a new note."])
     }
 
     @Test func aTimeGivenAfterwardsBelongsToTheRequest() async throws {

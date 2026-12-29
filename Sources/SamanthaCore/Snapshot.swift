@@ -161,7 +161,7 @@ public struct Snapshot: Equatable, Sendable {
 
     public var place: String { "App: \(Self.quote(app, Self.maxLabel)), window: \(Self.quote(window, Self.maxLabel))" }
 
-    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "", goal: String = "", you: String = "", heard: String = "", greeting: String = "") -> String {
+    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "", goal: String = "", you: String = "", heard: String = "", greeting: String = "", isGoingOn: Bool = false) -> String {
         var parts = time.map { ["Now\n\(LocalTime.now($0))"] } ?? []
         if !you.isEmpty { parts.append("You\n\(you)") }
         if !goal.isEmpty { parts.append("Goal\n\(goal)") }
@@ -171,9 +171,11 @@ public struct Snapshot: Equatable, Sendable {
         if !heard.isEmpty { parts.append("Heard\n\(heard)") }
         if !greeting.isEmpty { parts.append("Greeting\n\(greeting)") }
         parts.append("Speak English, whatever the language below")
-        parts.append("User said\n\(quote(request, 4_000))")
+        parts.append("User said\n\(quote(request, 4_000))" + (isGoingOn ? "\n\(saidOnce)" : ""))
         return parts.joined(separator: "\n\n")
     }
+
+    static let saidOnce = "They said this once, before your steps above, and not again. Go on from your last step, or call done if everything they asked for is done."
 
     public static func result(of line: String, _ result: String) -> String {
         "\(called(line)): \(result.replacing("\n", with: "\n  "))"

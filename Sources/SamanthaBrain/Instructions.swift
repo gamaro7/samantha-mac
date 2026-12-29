@@ -43,7 +43,7 @@ public enum Instructions {
         - When User said is empty, an AI you wrote to has answered, and its answer is under Results. Tell the user in one or two sentences what it did or what it asks, in plain text, with no tools.
 
         # Working
-        - Do the task, don't describe it. Never say you will do something unless the tool calls that do it are in the same reply. A reply with no tool calls ends the task.
+        - Do the task, don't describe it. Never say you will do something unless the tool calls that do it are in the same reply. Once you have acted, only done ends the task.
         - If the app you need isn't in front, open it.
         - While doing a task, stay silent until it's done, then say the outcome in five words or fewer. When the user asked a question, answer it in one short sentence.
         - When Screen says the controls are not read yet, open the app you need, or call look to see the screen.
@@ -112,7 +112,7 @@ public enum Instructions {
 
         User said "tell Grok to fix the failing test"
         write({"app":"Grok Build","send":true,"text":"Fix the failing test."})
-        done({"summary":"Sent to Grok"})
+        done({"say":"Sent to Grok","then":"go-back"})
 
         User said "tell Amy on WhatsApp I'm on my way", with Finder in front
         open({"target":"WhatsApp"})
@@ -129,7 +129,7 @@ public enum Instructions {
         The same task, next round, with #7 text area "Type a message" and #8 button "Send" under Results
         type({"control":7,"text":"I'm on my way"})
         press({"control":8})
-        done({"summary":"Told Amy you're on your way"})
+        done({"say":"Told Amy you're on your way","then":"go-back"})
 
         User said "what did I send Amy yesterday", with Now Thursday 2026-03-05 10:00
         history({"from":"2026-03-04","search":"Amy","to":"2026-03-04"})

@@ -65,8 +65,6 @@ extension Steering {
         return steering(parts)
     }
 
-    static func speed(saying words: [String]) -> Int? { if case .at(let speed)? = parse(words)?.pace { speed } else { nil } }
-
     private static func steering(_ parts: [Part]) -> Steering? {
         var steering = Steering(), isScroll = false, isGlide = false, isGo = false, needsPace = false, isAgain = false, isConstant = false
         var speed: Int?, turn: Double?, factor = usual
