@@ -99,12 +99,15 @@ package final class AppModel {
     @ObservationIgnored private var unlocking: Task<String?, Never>?
     @ObservationIgnored private let own: OwnData
     let history: History, recall: Recall, lessons: Lessons
+    package let planner: ScheduleKeeper
+    @ObservationIgnored private var early: [(entry: Int, answer: ReminderAnswer)] = []
     private(set) var pastChanged = 0 { didSet { remote.refreshSettings() } }
     @ObservationIgnored var makeSettings: () -> Void = {}
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
     @ObservationIgnored var openSetup: () -> Void = {}
     @ObservationIgnored var iconFromRight: (() -> Double?)?
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
+    @ObservationIgnored var openSchedule: () -> Void = {}
     @ObservationIgnored private var keys: Shortcut?
     @ObservationIgnored private let keepAwake = KeepAwake("Keep this Mac awake")
     @ObservationIgnored let login = OpenAtLogin()
@@ -115,11 +118,12 @@ package final class AppModel {
 
     init(
         _ store: ProfileStore, _ preferences: Preferences, own: OwnData, ai: AISettings? = nil, remote: RemoteService? = nil, hearing: AsyncStream<AudioEngine.Frame>? = nil,
-        cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine(), isLocked: @escaping @MainActor () -> Bool = { ScreenLock.isLocked }
+        cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine(), alerts: (any AlertCenter)? = MacAlertCenter.ofThisApp, isLocked: @escaping @MainActor () -> Bool = { ScreenLock.isLocked }
     ) {
         (self.store, self.preferences, self.own, self.audio, heard) = (store, preferences, own, audio, hearing ?? audio.frames)
         (self.ai, self.remote) = (ai ?? AISettings(folder: own.folder), remote ?? RemoteService(own))
         (history, recall, lessons) = (History(folder: own.history), Recall(file: own.memories), Lessons(file: own.lessons))
+        planner = ScheduleKeeper(Schedule(file: own.schedule), Alerts(alerts))
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
@@ -127,6 +131,8 @@ package final class AppModel {
         wasLocked = self.isLocked
         wireCover()
         wireRemote()
+        planner.alerts.look = { [weak self] in (self?.status.profile.name ?? "Samantha", self?.preferences.values.hasChimes != false) }
+        planner.alerts.listen { entry, answer in Task { @MainActor [weak self] in await self?.answered(entry, answer) } }
         updates.changed = { [weak self] state in
             self?.remote.follow(state)
             if case .downloading = state { return }
@@ -151,6 +157,7 @@ package final class AppModel {
         Task { await ai.findLevels() }
         lookAtLogin()
         follow(.now)
+        planner.start()
         Task {
             await audio.watch()
             for await change in audio.changes { await changed(change) }
@@ -164,6 +171,7 @@ package final class AppModel {
         Task { [weak self] in
             while true {
                 self?.updates.checkDaily()
+                await self?.planner.alerts.hand()
                 try? await Task.sleep(for: .seconds(3_600))
             }
         }
@@ -172,6 +180,7 @@ package final class AppModel {
                 guard let self else { return }
                 recheckLock()
                 let isWhole = missing != nil || second % 5 == 0
+                if isWhole { await planner.alerts.recheck() }
                 recheckPermissions(await Permission.allowed(checking: isWhole ? Permission.allCases : [.accessibility], known: allowed))
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -480,7 +489,7 @@ package final class AppModel {
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
             hands: hands,
-            history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true },
+            history: history, lessons: lessons, schedule: planner.schedule, isInUse: { [weak self] in await self?.isMacInUse() ?? true }, mayAsk: { [weak self] in await self?.spent.isLimitReached != true },
             settings: { [weak self] in await self?.ownSettings() ?? [] })
         parts = Parts(session: session, listener: listener, speaker: speaker, route: route, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
@@ -500,6 +509,12 @@ package final class AppModel {
         remote.followReadiness()
 
         Task { for await update in session.updates { await received(update) } }
+        Task {
+            await session.isMacLocked(isLocked)
+            for (entry, answer) in early { await session.answer(reminder: entry, answer) }
+            early = []
+            await session.keepSchedule()
+        }
         Task.detached { [weak self, phoneEars] in
             for await heard in listener.events where await self?.isTrying(heard) != true {
                 guard let (event, place) = phoneEars.placed(heard) else { continue }
@@ -561,11 +576,15 @@ package final class AppModel {
             remote.record(moment)
             pastChanged += 1
         case .conversationEnded: Task { await settle() }
+        case .planned(let change):
+            show(planner.add(change, isFirst: brief?.button != .undo), for: .seconds(8))
+            if change.kind == .added, change.entry.errand == .remind, isUserHere { planner.alerts.askOnce() }
         case .face(let wish): Task { await face?.wish(wish) }
         case .status(let new):
             let old = status
             status = new
             remote.follow(new)
+            planner.follow(new.reminders)
             if new.state != old.state { log.notice("Now \(String(describing: new.state), privacy: .public)") }
             if new.profile != old.profile {
                 UserDefaults.standard.set(new.profile.id, forKey: "profile")
@@ -765,6 +784,33 @@ package final class AppModel {
         if let session = parts?.session { Task { await session.answer(yes, to: question) } }
     }
 
+    func settle(_ due: Due, _ yes: Bool) {
+        guard let session = parts?.session else { return }
+        Task {
+            switch due.entry.errand {
+            case .remind: await session.answer(reminder: due.id, yes ? .done : .usual)
+            case .act: if yes { await session.run(routine: due.id) } else { await session.skip(routine: due.id) }
+            }
+        }
+    }
+
+    func run(_ routine: Entry) {
+        if let session = parts?.session { Task { await session.run(routine: routine.id) } }
+    }
+
+    private func answered(_ entry: Int, _ answer: ReminderAnswer) async {
+        guard let session = parts?.session else { return early.append((entry, answer)) }
+        await session.answer(reminder: entry, answer)
+    }
+
+    private static let calmBeforeARoutine = 60.0
+
+    private func isMacInUse() async -> Bool {
+        guard isUserHere else { return false }
+        if FaceKeeper.idle < Self.calmBeforeARoutine { return true }
+        return await ShownWindow.playing(front: NSWorkspace.shared.frontmostApplication, neverSeen: preferences.values.rules.neverSeen) != nil
+    }
+
     func use(_ id: String) {
         if let session = parts?.session { Task { await session.use(id) } } else if let profile = profiles.first(where: { $0.id == id }) {
             status.profile = profile
@@ -840,6 +886,7 @@ package final class AppModel {
     func deleteEverything() async throws {
         await letGo(saying: "Everything Samantha kept on your Mac was deleted, so Remote has ended.")
         await ai.leavePlans()
+        await planner.alerts.plan([])
         do {
             try await own.deleteAll()
         } catch {
@@ -913,6 +960,7 @@ package final class AppModel {
         let isLocked = isLocked
         guard isLocked != wasLocked else { return }
         withMutation(keyPath: \.isLocked) { wasLocked = isLocked }
+        if let session = parts?.session { Task { await session.isMacLocked(isLocked) } }
         Task { await updateMicrophone() }
         keepAwake.keepsDisplayOn = !isLocked
         guard isLocked else { return remote.unlocked() }
@@ -947,6 +995,9 @@ package final class AppModel {
         case .useMacs: useMacs()
         case .disconnect: remote.disconnect()
         case .otherShortcut: openSettings(.general)
+        case .undo:
+            hideBrief()
+            Task { do { try await planner.undo() } catch { show(Pill(.problem, error.explained), for: nil) } }
         case .download: updates.press(.download)
         case .retry:
             guard problem?.stopsHer == true else { return updates.press(.tryAgain) }
@@ -983,6 +1034,7 @@ package final class AppModel {
     var pill: Pill? {
         if isTyping { return .typing }
         if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy) }
+        if let due = status.reminders.first, mayShow(due) { return Pill(reminder: due) }
         let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download, !isSettingUp {
@@ -992,10 +1044,20 @@ package final class AppModel {
                 fraction: Double(download.done) / Double(max(download.total, 1)))
         }
         if let notice = status.notice { return Pill(notice) }
-        if let brief, !isBusy { return brief }
-        guard var pill = Pill(status, isSlow: isSlow) else { return lostDevice?.pill ?? updates.pill ?? phone }
+        if let brief, !isBusy || brief.button == .undo { return brief }
+        guard var pill = Pill(status, isSlow: isSlow) else { return lostDevice?.pill ?? waiting ?? updates.pill ?? phone }
         pill.isAloud = isAloud
         return pill
+    }
+
+    private var waiting: Pill? { status.routine.map(Pill.init(waiting:)) }
+
+    private func mayShow(_ reminder: Due) -> Bool {
+        switch status.state {
+        case .asleep, .listening, .paused: status.heard.isEmpty
+        case .speaking: status.saying.contains(reminder.entry.text.trimmingCharacters(in: CharacterSet(charactersIn: ". ")))
+        case .thinking, .acting, .needsYou: false
+        }
     }
 
     var floating: Pill? {
@@ -1008,7 +1070,7 @@ package final class AppModel {
     func putAway(_ pill: Pill) { putAway = pill }
 
     func forgetWhatIsOver() {
-        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, lostDevice?.pill, updates.pill, phone].contains(putAway) { self.putAway = nil }
+        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, lostDevice?.pill, waiting, updates.pill, phone].contains(putAway) { self.putAway = nil }
     }
 
     func notReady(isLoaded: Bool) -> String? { isLoaded && missing == nil ? nil : doing }

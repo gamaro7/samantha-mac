@@ -78,7 +78,7 @@ func drawWebsitePictures(to folder: URL) async throws {
     let port = 8_767, work = FileManager.default.temporaryDirectory.appending(path: "samantha-picture-\(UUID().uuidString)", directoryHint: .isDirectory)
     let server = try await serveDocs(of: URL(filePath: FileManager.default.currentDirectoryPath), on: port)
     defer { end(server) }
-    let website = try await ChromePhone(page: nil, address: "http://localhost:\(port)/index.html", folder: work)
+    let website = try await ChromePhone(page: nil, address: "http://localhost:\(port)/index.html", folder: work, isStill: true)
     defer {
         website.stop()
         try? FileManager.default.removeItem(at: work)
@@ -86,9 +86,12 @@ func drawWebsitePictures(to folder: URL) async throws {
     try await website.when("document.querySelector('.away') && document.getElementById('hills')")
     _ = try await website.command("Emulation.setDefaultBackgroundColorOverride", ["color": ["r": 0, "g": 0, "b": 0, "a": 0]])
     _ = try await website.command("Emulation.setLocaleOverride", ["locale": "en-GB"])
+    _ = try await website.evaluate("window.isOld = true")
+    _ = try await website.command("Page.reload", [:])
+    try await website.when("!window.isOld && document.readyState === 'complete' && document.querySelector('.passing .pill canvas')")
     _ = try await website.evaluate("(() => { Date.now = () => new Date(2026, 11, 19, 14, 20).getTime(); setClocks(); return {} })()")
     _ = try await website.evaluate(
-        "(() => { Object.defineProperty(still, 'matches', {value: true}); for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
+        "(() => { for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
     )
     let roomyWindow = CGSize(width: 1_280, height: 900)
     func shoot(_ name: String, width: Double, height: Double, isDark: Bool = false) async throws {
@@ -108,6 +111,7 @@ func drawWebsitePictures(to folder: URL) async throws {
     }
     let scenes: [(String, Double, Double, String)] = [
         ("device", 640, 426, "show('.away', 'top:20px;left:20px;width:600px')"),
+        ("schedule", 960, 600, "show('.passing', 'top:0;left:0;width:960px').querySelector('.desk').style.cssText = 'margin:0;width:960px;box-shadow:none'"),
         ("places", 860, 480, "show('.places', 'top:0;left:0;width:860px;height:480px;zoom:1;box-shadow:none')"),
         (
             "menu-bar", 860, 480,

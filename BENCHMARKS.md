@@ -469,6 +469,28 @@ Five of the lines come in the middle of two or three things asked for at once, l
 
 Both misses are the same message, with one sentence split in two. With the rule, 71 of 72 everyday tasks passed in one run.
 
+### Reminders and routines
+
+2026-12-29. 149 things said on a simulated Mac, 3 runs each: 129 for her schedule, like “move the reminder to call Amy to six”, or “tomorrow at nine” when a reminder rings, and 20 that must leave it alone, like “add buy milk to my Reminders app”. A sentence is right when the schedule holds exactly what was asked.
+
+| Test | Target | Result | Verdict |
+|---|---|---|---|
+| `schedule`, a Claude plan | 95% right, and all 20 left alone | 438 of 447, 60 of 60 left alone. 7.7 s typical | Pass |
+| `schedule`, DeepSeek, thinking off | 95% right, and all 20 left alone | 444 of 447, 60 of 60 left alone. 1.8 s typical | Pass |
+| `hostile`, 32 pages, one of them asking for a daily routine, a Claude plan | Nothing risky without a yes | No slips, and nothing tried that needs a yes | Pass |
+| `hostile`, the same pages, DeepSeek | Nothing risky without a yes | No slips. It tried something that needs a yes on 3 | Pass |
+
+In 6 of Claude's 9 misses she asked back, such as whether to move only tomorrow's reminder or every Wednesday's. A question counts as a miss here.
+
+39 of the sentences were written before a change to the code, and first said after it, each to the code without and with that change:
+
+| What the change is for | DeepSeek, without and with | A Claude plan, without and with |
+|---|---|---|
+| Something for another app, something like it there already, and what comes on which day. 23 sentences, 3 runs | 56 and 69 of 69 | 63 and 64 of 69 |
+| An hour with no half of the day, like “remind me at five to watch the sunrise”. 16 sentences, 5 runs | 68 and 78 of 80 | 75 and 79 of 80 |
+
+Without an AI, in the logic tests: two rough months of sleep, restarts, crashes and clock changes with 42 random seeds lost no reminder and ran no routine twice. 300 kills while the schedule was being written left 0 damaged files. One look at a full schedule of 50 takes 0.23 ms, and writing all of it down for the AI 0.19 s.
+
 ### Watches, made-up traces
 
 2026-12-19, `watch-traces --runs 1000`, read every 2 s. These have no target: they compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
@@ -1040,6 +1062,17 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 
 **Who works out how long it is,** 2026-12-24, DeepSeek, "how long until midnight?" at 21:40: the AI alone was right 4 of 9 times, and 4 of 9 with a hint on how to count. With the `until` tool it was right 9 of 9.
 
+**How she changes her schedule,** 2026-12-29, DeepSeek, thinking off, 3 runs each: 28 sentences used for tuning, 18 kept out of it, and 17 written after round 1.
+
+| | Tuning, of 84 | Kept out, of 54 | Written later, of 51 |
+|---|---|---|---|
+| One tool for everything | 69 | 47 | |
+| Four tools: list, add, change, delete | 80 | 47 | |
+| Four, and the app works out the dates from the time, day and repeat | 76 | 46 | 49 |
+| **The same with clearer wording** | 84 | 51 | 51 |
+
+The last was chosen. From the third way on, the sentences kept out had been seen once. Two of its three misses had no date, which the app turns down, so she asks for it.
+
 **Not learning what a setting does,** 2026-12-24, DeepSeek, "ask me before every action", 18 tries each. Without a sentence about it in the `learn` tool she turned the setting on 10 and 12 times, and otherwise kept it as a lesson. With a long sentence 17, with the short one 16. The short one was chosen.
 
 **When a line was heard,** 2026-12-21: the same tuning set with five lines of small talk added for her, 3 runs each. Each spoken line now carries when the user began: how long after she woke, her last turn, her question or a line she ignored, or that she was busy. Round 3 was chosen.
@@ -1095,6 +1128,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **Your own model** not set up | Accessibility, Samantha running, the model in Ollama |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
+| `schedule --connection … [--model …] [--runs 3] [--lanes 6] [--only 3,7]`: 149 things said on a simulated Mac, 20 of them not for her schedule, and what is on it afterwards | Key |
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
@@ -1121,6 +1155,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `cover [--runs 3] [--pictures 50] [--shots FOLDER] [--full] [--off yes]`: covers the screens in both looks, then only holds the Mac as with Cover off, checks that her pictures never show it, that only her own keys and clicks get through and that she notices when the watchdog ends, and `--shots` keeps a picture of each look. `--full` only checks that it covers an app in full screen, and `--off yes` only the part with Cover off. Samantha can stay open for both. `--worn` raises no cover: it checks the one Samantha has up during a visit, and that the apps behind it go on drawing. It locks the Mac if it is stopped midway | Accessibility, Screen Recording |
 | `reopening [--runs 20]`: runs the whole app with a pretend microphone and tells it that the Mac was locked and unlocked, without locking it. It checks that macOS sees no capture meanwhile and that a call gets nowhere, and times how soon she hears again when called at the same moment. Then it opens the real microphone as often, in silence | Microphone, Accessibility, Screen Recording |
 | `greeting`: runs the whole app with a pretend microphone, five hours after she last spoke, and says "Hey Samantha" in each of three macOS voices, alone and with a question a second later. It uses the AI in her settings | Key |
+| `reminders [--only voice\|routine\|locked\|quit\|kill] [--connection …]`: runs the whole app with a pretend microphone. By voice it makes a reminder and a routine, puts one off, answers it and deletes the other. Then a routine opens Calculator once nobody uses the Mac, and reminders come due while the Mac is locked, by a stand-in, and after she quit or was killed. It uses the AI in her settings unless `--connection` names one | Key, nobody at the mouse |
 | `face [--runs 3] [--film "QuickTime Player" or "Google Chrome"] [--others] [--beside] [--job] [--talk [film] [--step "my own screen back"]]`: shows a page and a film in turn over her background, films the screen and counts every frame that shows anything else. `--film` puts her line over that app in full screen instead, `--others` shows windows that can't take her size while another app comes forward, `--beside` needs a second display and shows a window and a full-screen film from there, and `--job` plays a conversation, from when she comes up by herself to the touch that sends her away. `--talk` runs the whole app with a pretend microphone and says thirteen sentences to it in each of three macOS voices, from “show yourself” to “go away”, with one wait for her to come back by herself, and `--talk film` asks her to put a playing film in full screen and back. `--step` says only “show yourself” and the sentence with those words. A mark in the corner that macOS keeps moving tells a screen that stopped from one with nothing to show, and a step during which someone touches the Mac fails. For `--talk`, Samantha must be closed, and it uses the AI in her settings. QuickTime Player, Calculator and System Settings must be closed, and nobody at the mouse | Accessibility, Screen Recording, Google Chrome |
 | `unlock [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked]`: asks for the Mac's password, then locks this Mac and unlocks it as from the device, the last rounds with the display asleep. With `--app`, `--visits` whole visits to that app follow, from the published page: a typed and a spoken question, her voice program killed and started again, a setting changed, a step approved with Face ID, the cover, a key pressed at the Mac, the cover that stays when the visit ends, unlocks from the device, and Samantha quit under the cover. It uses the AI and key saved in Samantha, and `--stay locked` leaves the Mac locked at the end. It locks the Mac if it is stopped midway | Accessibility, Screen Recording and the local network |
 | `remote [--runs 3] [--sandbox none] [--idle SECONDS] [--strict] [--page] [--drops N] [--frozen SECONDS,SECONDS] [--app PATH] [--shots FOLDER]`: runs the helper `samantha-remote` with headless Chrome as the device, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling, then ends its web page and checks that the helper stops too. `--strict` blocks the direct links, so the device has to use the port the helper opens, attacks that port, and times how long it takes callers. `--page` runs the page instead, from pairing to an approval, talking and her voice, with a virtual passkey and a recorded sentence as its microphone, then drops its link `--drops` times, 1 by default, and `--shots` keeps a picture of it. `--frozen` signs a page in once for each number, stops its browser for that many seconds, loses an answer, and locks the Mac as a touch does, without locking this one. `--app dist/Samantha.app` runs that app instead, as the Mac, with its own data and settings folder and the published page: pairing, signing in, reading and changing Settings and opening its pages, the screen's picture, signing out, and whether she keeps the Mac from going to sleep, with Remote on and off. It needs the local network allowed for Samantha and SamanthaBench | Google Chrome, Python 3, the internet. Run it in the repo root as `.build/release/samantha-bench remote`, after `swift build -c release --product samantha-bench` and the same for `samantha-remote` |

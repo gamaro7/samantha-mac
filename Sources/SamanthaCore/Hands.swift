@@ -32,9 +32,10 @@ public struct UserRequest: Sendable, Equatable {
     public private(set) var place: Place
     public private(set) var said: String
     public private(set) var order: String
-    public init(_ said: String, from place: Place = .mac) {
+    public let routine: ActionContext.Routine?
+    public init(_ said: String, from place: Place = .mac, routine: ActionContext.Routine? = nil) {
         id = UUID()
-        (task, self.place, self.said, order) = (id, place, said, said)
+        (task, self.place, self.said, order, self.routine) = (id, place, said, said, routine)
     }
 
     public mutating func isPart(of task: UUID) { self.task = task }

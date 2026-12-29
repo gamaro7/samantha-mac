@@ -92,7 +92,7 @@ final class ChromePhone: @unchecked Sendable {
     private var socket: URLSessionWebSocketTask?
     private var number = 0
 
-    init(page: String?, address: String?, folder: URL, microphone: URL? = nil) async throws {
+    init(page: String?, address: String?, folder: URL, microphone: URL? = nil, isStill: Bool = false) async throws {
         self.folder = folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: "phone.html")
@@ -100,7 +100,7 @@ final class ChromePhone: @unchecked Sendable {
         let start = address ?? file.absoluteString
         process.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         let fakeMicrophone = microphone.map { ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=AudioServiceSandbox", "--use-file-for-fake-audio-capture=\($0.path)"] } ?? []
-        process.arguments = ["--headless=new", "--mute-audio", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check"] + fakeMicrophone + [start]
+        process.arguments = ["--headless=new", "--mute-audio", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check"] + fakeMicrophone + (isStill ? ["--force-prefers-reduced-motion"] : []) + [start]
         process.standardError = FileHandle.nullDevice
         try process.run()
         let portFile = folder.appending(path: "profile/DevToolsActivePort")

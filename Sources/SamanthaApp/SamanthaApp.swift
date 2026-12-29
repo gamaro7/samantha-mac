@@ -30,7 +30,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var parts: [AnyObject] = []
     private var setup: SetupWindow?
     private var settings: SettingsWindow?
-    private var history: HistoryWindow?
+    private var history: HistoryWindow?, schedule: ScheduleWindow?
     private let hearing: AsyncStream<AudioEngine.Frame>?, isLocked: @MainActor () -> Bool, started: (AppModel) -> Void
 
     init(_ hearing: AsyncStream<AudioEngine.Frame>?, _ isLocked: @escaping @MainActor () -> Bool, _ started: @escaping (AppModel) -> Void) {
@@ -53,7 +53,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         let settings = SettingsWindow(model)
         self.settings = settings
-        history = HistoryWindow(model)
+        (history, schedule) = (HistoryWindow(model), ScheduleWindow(model))
         NSApp.mainMenu = Self.mainMenu(settings)
         parts = [MenuBarItem(model), PillWindow(model)]
         Task { if await Updater.finishLast(at: Bundle.main.bundleURL, version: Updates.current) { model.tellUpdated() } }

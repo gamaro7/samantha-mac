@@ -10,6 +10,8 @@ public enum LocalTime {
 
     public static func now(_ date: Date = .now, calendar: Calendar = .current) -> String { written(date, "EEEE yyyy-MM-dd HH:mm", calendar) }
 
+    public static func day(_ date: Date, calendar: Calendar = .current) -> String { written(date, "EEEE yyyy-MM-dd", calendar) }
+
     public static func short(_ date: Date, calendar: Calendar = .current) -> String { written(date, "yyyy-MM-dd HH:mm", calendar) }
 
     public static func apart(_ one: Date, _ other: Date, calendar: Calendar = .current) -> String {
@@ -26,6 +28,8 @@ public enum LocalTime {
         let apart = isDay ? counted(abs(calendar.dateComponents([.day], from: start, to: time.date).day ?? 0), "day") : apart(start, time.date, calendar: calendar)
         return time.date > start ? "\(apart) from now" : "\(apart) ago"
     }
+
+    static func day(_ text: String, calendar: Calendar = .current) -> Date? { read(text, calendar).map { calendar.startOfDay(for: $0.date) } }
 
     private static func counted(_ count: Int, _ unit: String) -> String { "\(count) \(unit)\(count == 1 ? "" : "s")" }
 

@@ -90,8 +90,7 @@
     <div class="foot"><div class="steps" role="img" aria-label="Step 1 of 6"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><button class="b go">Continue</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Three permissions</h3>
-    <div id="perms"></div>
-    <p class="sub">I need all three. macOS asks you to confirm each one.</p>
+    <div id="perms" style="display:grid;gap:12px"></div>
     <div class="group"><div><span>Open at login<small>Starts again after you restart the Mac</small></span><button class="sw" role="switch" aria-checked="false" aria-label="Open at login"></button></div></div></div>
     <div class="foot"><div class="steps" role="img" aria-label="Step 2 of 6"><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div><button class="b go" disabled>Continue</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
@@ -233,15 +232,28 @@
 <div id="hbody"></div></div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="schedule"><div class="in">
+<h2>Schedule</h2>
+<p class="lead" id="slead"></p>
+<div class="win sched"><header><div class="lights"><i></i><i></i><i></i></div><b style="font-size:14px">Schedule</b><button class="b">New…</button></header>
+<nav class="entries" id="entries" aria-label="Reminders and routines"></nav><div class="pane" id="entry"></div></div>
+<h3 style="margin-top:44px">New… and Edit…</h3>
+<p class="lead">A sheet over the window, with one choice at the top.</p>
+<div class="two" id="entryforms"></div>
+<h3 style="margin-top:44px">When the time comes</h3>
+<p class="lead">From her icon, as for any other question. Each one is also a state under On the desktop, for the pill.</p>
+<div class="two" id="entrydue"></div>
+</div></section>
+
 </main>
 <script>
 {
-let state='listening',tab='General',htab='Conversations',heard=-1;
+let state='listening',tab='General',htab='Conversations',heard=-1,entry='day';
 const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
 const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds. Its question drops',click:'The same raised point, with a dot, as a spoken yes isn’t enough',
- paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',updating:'Her icon as it is, over a bar that fills with the new version. A question or a problem takes its place',updated:'The swell of speaking, for three seconds after she has opened again',notUpdated:'The same break, with a dot. It drops for eight seconds and says why',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while Remote is&nbsp;connected'};
+ paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',updating:'Her icon as it is, over a bar that fills with the new version. A question or a problem takes its place',updated:'The swell of speaking, for three seconds after she has opened again',notUpdated:'The same break, with a dot. It drops for eight seconds and says why',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while Remote is&nbsp;connected',due:'The raised point, without a bar, as nothing runs out. It drops and stays until you answer',wait:'Her icon as it is. It drops for eight seconds, and the menu keeps it'};
 function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
  $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();
  $('#mic').innerHTML=icon(layout.isBar?state:s.muted?'muted':s.awake?'awake':'asleep');$('#mic').title=layout.isBar?`${P[who].n} ${s.st}, ${mic(s)}`:`${P[who].n}, ${mic(s)}`;
@@ -253,7 +265,7 @@ const menuStatus=s=>it(`${P[who].n} ${s.st}`,'',1)+(s.broken?it('Try again'):s.m
 const menuItems=(s,update='',isOpen)=>{const p=P[who],off=s.notReady||s.broken;
  return ['',it('Type a request…','⌘T',off)+`<div${isOpen?' class="h"':''}><span>Character</span><span>›</span>${isOpen?`<div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div>`:''}</div>`,
   it(s.muted?'Unmute':'Mute','⌘M')+(s.awake?it('Go to sleep'):'')+it('Activate cover','⌘K',off)+it('Activate lock','⌘L',off),
-  it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+menuUpdate(update,it),it('Quit','⌘Q')].join('<hr>')};
+  it('Schedule…','⌘S')+it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+menuUpdate(update,it),it('Quit','⌘Q')].join('<hr>')};
 const UNLOCKED='This Mac didn’t lock with ⌃⌘Q after 10 tries.';
 const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a visit'],['Black','','Black, the other look in Settings, Remote'],
  ['Her animation',UNLOCKED,'After a touch, if macOS doesn’t lock. The cover stays, with the error in place of its words, and she keeps trying'],['Black',UNLOCKED,'Black shows words only then, and keeps trying too']];
@@ -281,6 +293,39 @@ function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed'
  $('#hbody').innerHTML=htab==='Conversations'
   ?`<div class="hl" tabindex="0" role="group" aria-label="History">${DAYS.map(([d,ms])=>`<p class="day">${d}</p>`+ms.map(([at,k,by,t,n])=>`<div class="mo"><time>${at}</time>${ic(...KIND[k])}<span><small>${by}</small>${t}${n?`<small${k==='failed'?' style="color:var(--warn)"':''}>${n}</small>`:''}</span></div>`).join('')).join('')}</div><div class="lr hf"><span class="sub">Kept for a month, on this Mac only</span>${btn('Clear History…')}</div>`
   :`<div class="hl" tabindex="0" role="group" aria-label="Memories">${NOTES.map(([d,t])=>`<div class="mo mm"><span><small>${d}</small>${t}</span>${btn('Forget')}</div>`).join('')}<p class="sub" style="padding:8px 16px">These notes go to your AI with each request, so ${P[who].n} remembers. Forget any you’d rather keep to yourself.</p></div><div class="lr hf"><span></span>${btn('Forget All…')}</div>`}
+
+const ENTRIES={
+ call:{day:'Today',name:'Call Amy',at:'17:00',when:'Once, today at 17:00',next:'In 2 hours 40 minutes',ran:[]},
+ plants:{day:'Today',name:'Water the plants',at:'19:00',when:'Every Wednesday and Saturday at 19:00',next:'Today at 19:00',ran:[['did','You said done','Wed 23 Dec, 19:04'],['did','You said done','Sat 19 Dec, 19:00']]},
+ day:{day:'Monday',name:'My day',acts:1,at:'09:00',when:'Every weekday at 09:00',next:'Monday at 09:00',what:'Open Calendar and tell me what’s on today',ran:[['did','Nothing today','Fri 25 Dec, 09:00'],['did','Two meetings, then dinner with Amy','Thu 24 Dec, 09:12. 12 minutes late, as you were using the Mac'],['failed','Calendar didn’t open','Wed 23 Dec, 09:00']]},
+ trash:{day:'Tomorrow',name:'Empty the Trash',acts:1,at:'20:00',when:'Every Sunday at 20:00',next:'Tomorrow at 20:00',what:'Empty the Trash in Finder',needs:['Empty the Trash','Deleting asks you each time. Without your yes it isn’t done.',val('Asks')],ran:[['failed','Not done, as nobody said yes','Sun 20 Dec, 20:00'],['did','Emptied the Trash','Sun 13 Dec, 20:01']]},
+ amy:{day:'Later',name:'Plans with Amy',acts:1,at:'Fri',when:'Every Friday at 16:00',next:'Friday 1 January at 16:00',what:'Look at next week in Calendar and tell Amy in Messages which evenings I’m free',needs:['Send to Amy in Messages','Without asking you. Only to Amy, once each time.',sw(true,'Send to Amy in Messages without asking')],ran:[['did','Told Amy that Tuesday and Thursday are free','Fri 25 Dec, 16:01'],['did','Told Amy that Monday and Wednesday are free','Fri 18 Dec, 16:00']]},
+ rent:{day:'Later',name:'Pay the rent',at:'1 Jan',when:'Every month on the 1st at 10:00',next:'Friday 1 January at 10:00',ran:[['did','You said done','Tue 1 Dec, 11:30. This Mac was off at 10:00']]},
+ downloads:{day:'Later',name:'Tidy Downloads',acts:1,at:'31 Jan',when:'Every month on the last day at 18:00',next:'Sunday 31 January at 18:00',isOff:true,what:'In Finder, move everything in Downloads older than a month to the folder Old',ran:[['did','Moved 14 files to Old','Mon 30 Nov, 18:00']]}};
+const entryIcon=p=>p.ran[0]?.[0]==='failed'?ic(...KIND.failed):ic(p.acts?'cursor':'bell');
+function drawSchedule(){const n=P[who].n,[s,o]=she(),S1=cap(s),p=ENTRIES[entry],groups={};
+ for(const[k,x]of Object.entries(ENTRIES))(groups[x.isOff?'Paused':x.day]??=[]).push([k,x]);
+ $('#slead').textContent=`Opens from Schedule… in the menu bar. A reminder is something ${s} tells you, and a routine is something ${s} does. Make one here, or say “Remind me at five to call Amy”. Say “move it to six” or “what’s on my schedule?” and ${s} does that too.`;
+ $('#entries').innerHTML=['Today','Tomorrow','Monday','Later','Paused'].filter(d=>groups[d]).map(d=>`<p class="day">${d}</p>`+groups[d].map(([k,x])=>`<button class="entry" data-entry="${k}" aria-pressed="${k===entry}">${entryIn(entryIcon(x),x.name,x.when.replace(/ at \d.*|, today.*/,''),x.at)}</button>`).join('')).join('');
+ $('#entry').innerHTML=`<div class="lr"><span><h3>${p.name}</h3><span class="sub">${p.acts?`Routine: ${n} does it`:`Reminder: ${n} tells you`}</span></span>${p.when.startsWith('Once')?'':`<button class="sw" role="switch" data-pauses="1" aria-checked="${!p.isOff}" aria-label="${p.name}"></button>`}</div>`
+ +g(p.what?r('What to do',p.what,''):'',r('When','',val(p.when)),r('Next','',val(p.isOff?'Paused':p.next)),p.needs?r(...p.needs):'')
+ +(p.ran.length?sh('Last times')+g(...p.ran.map(([k,words,at])=>`<div style="justify-content:start"><span class="ic">${ic(...KIND[k])}</span><span>${words}<small>${lines(at)}</small></span></div>`)):'')
+ +`<div class="lr">${btn('Delete…')}<span class="acts">${p.acts?btn('Run now'):''}${btn('Edit…')}</span></div>`;
+ const form=(acts,fields,rows,sum,more='')=>`<div class="win"><div class="body" style="padding-top:20px"><div class="seg" role="group" aria-label="Kind" style="justify-self:center"><button aria-pressed="${!acts}">Remind me</button><button aria-pressed="${!!acts}">Do something</button></div>${fields}${g(...rows)}<p><b>${sum}</b></p>${more}</div><div class="foot"><span></span><span class="acts">${btn('Cancel')}<button class="b go">Add</button></span></div></div>`,
+  field=(name,words,isLong)=>`<label class="fld"><span>${name}</span>${isLong?`<textarea class="inp" style="min-height:74px">${words}</textarea>`:`<input class="inp" value="${words}">`}</label>`;
+ $('#entryforms').innerHTML=form(0,field('What should I say?','Call Amy'),[r('Repeat','',pop('Never')),r('Day','',pop('Today, 26 December')),r('Time','',pop('17:00'))],'Today at 17:00, in 2 hours 40 minutes')
+ +form(1,field('What should I do?','Open Calendar and tell me what’s on today',1)+field('Name','My day'),[r('Repeat','',pop('On chosen days')),r('Days','',`<span class="three" role="img" aria-label="Monday to Friday">${[...'MTWTFSS'].map((d,i)=>`<i class="${i<5?'on':''}">${d}</i>`).join('')}</span>`),r('Time','',pop('09:00'))],'Every weekday at 09:00, from Monday',note('I need this Mac on and unlocked. The cover can stay up. While you use the Mac, I wait. Each run uses your AI.'))
+ +form(1,field('What should I do?','Look at next week in Calendar and tell Amy in Messages which evenings I’m free',1)+field('Name','Plans with Amy'),[r('Repeat','',pop('Every week')),r('Day','',pop('Friday')),r('Time','',pop('16:00')),r('Send to Amy in Messages','Without asking you. Only to Amy, once each time.',sw(true,'Send to Amy in Messages without asking'))],'Every Friday at 16:00, from 1 January',note('This shows when what you write will need your yes, and starts off. Left off, I ask each time. Paying, deleting and passwords always ask.'));
+ const bar=k=>`<div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}${clock()}</div>`,at=(title,body,why)=>`<div class="update"><h3>${title}</h3>${body}<p class="sub">${lines(why)}</p></div>`,drop=(k,h=S[k].h())=>`<div class="wall">${bar(k)}<div class="pill small">${h.replace('<canvas',`<canvas data-l="${S[k].f}"`)}</div></div>`;
+ $('#entrydue').innerHTML=at('“Remind me at five to call Amy”',drop('speaking',row('Call Amy<small>Today at 17:00</small>',b('Undo'))),`${S1} says the time back: “Okay, today at five.” It drops for eight seconds, so a time heard wrong is easy to see.`)
+ +at('A reminder',drop('due'),S.due.w())
+ +at('A routine, while you use the Mac',drop('wait'),S.wait.w())
+ +at('“Every Friday at four, tell Amy which evenings I’m free”',drop('needs',row('Send to Amy every Friday without asking?<small>In Messages, only to Amy, once each time</small>')+more('','Ask each time','Allow')),`${S1} asks when you make it, if ${s} sees that it will need your yes. Say yes or no, or click. Without a yes the routine is kept, and asks each time.`)
+ +at('A step that wasn’t allowed before',drop('needs'),`The usual question, with 20 seconds to answer. Without a yes it isn’t done, and Last times says so.`)
+ +at('This Mac was off or asleep',drop('due',row('Call Amy<small>Due at 13:00, while this Mac was off</small>')+unhurried('','In 10 minutes','Done')),`A missed reminder comes as soon as this Mac is back. A missed routine runs then too, if it’s still the same day. After that it only says so under Last times.`)
+ +at('This Mac is locked',locked(clock(),'Take the bread out'),`A macOS notification, with a chime. Allow them in setup, or when you make your first reminder. A routine waits until this Mac is unlocked.`)
+ +at('The menu',`<div class="wall">${bar('listening')}<div class="menu">${menuStatus(S.listening)}${menuItems(S.listening).replace('<div><span>Schedule…',it('Next: Call Amy, 17:00','',1)+'<div><span>Schedule…')}</div></div>`,'The next one shows above Schedule…, when there is one.')
+ +at('Nothing planned',`<div class="win nothing">${ic('clock')}<h3>Nothing planned</h3><p class="sub">${lines('Say “Remind me at five to call Amy”. Or make one here.')}</p>${btn('New…')}</div>`,'')}
 
 function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}${clock()}</div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${menuStatus(S.asleep)+menuItems(S.asleep,k)}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
@@ -392,7 +437,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawModels();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist()}
+ drawPill();drawLayout();drawModels();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist();drawSchedule()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;
@@ -416,6 +461,8 @@ document.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)r
  else if(x.closest('#where')||'only' in x.dataset){layout.isBar=x.dataset.v===undefined?!layout.isBar:!!x.dataset.v;const at='only' in x.dataset&&(x.closest('#pane')?'#pane':'#pillrows');drawPill();drawLayout();if(at)$(at+' [data-only]').focus()}
  else if(x.dataset.t){tab=x.dataset.t;drawPane();drawPreviews()}
  else if(x.dataset.h){htab=x.dataset.h;drawHist();if(x.closest('#pane'))$('#history').scrollIntoView({behavior:'smooth'})}
+ else if(x.dataset.entry){entry=x.dataset.entry;drawSchedule()}
+ else if(x.dataset.pauses){ENTRIES[entry].isOff=!ENTRIES[entry].isOff;drawSchedule()}
  else if(x.dataset.f){flags[x.dataset.f]=!flags[x.dataset.f];drawMenu()}
  else if(x.id==='start'){heard=2;trial()}
  else if(x.matches('.sw'))x.setAttribute('aria-checked',x.getAttribute('aria-checked')!=='true')});

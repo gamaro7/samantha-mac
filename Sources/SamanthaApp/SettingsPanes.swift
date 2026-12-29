@@ -351,7 +351,7 @@ struct SentList: View {
     static let sent = [
         "What is heard while awake, as text, with the date and time, and when you last talked", "The character in use, and what it calls you", "Its settings, whether Face to Face is up, and the browser you use through Remote", "The name of the app and window in front, and in a task those of its other windows and tabs", "A picture of the screen, in a task or when you ask about it", "The control with the cursor, the ones looked up by name, and the items of a list or menu",
         "The text of a page or box, when a task needs it read", "The answer of an AI tool, after a message was sent to it", "What a terminal command prints, if you turned those on", "The goal of a task in progress, and what is left",
-        "Each conversation as it ends, and notes from past ones, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request",
+        "Each conversation as it ends, and notes from past ones, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request", "How many things are on your schedule, and what they are when you ask about it or add to it", "A reminder she just told you, and a routine when it starts",
     ]
 
     static func throughRemote(_ name: String) -> String { "With Remote on, the conversation, \(name)’s voice, pictures of the screen, these settings, and the history and notes you open there also go to the browser you connect, encrypted." }

@@ -14,7 +14,7 @@ enum GreetingBench {
                     try? FileManager.default.removeItem(at: folder)
                 }
                 own.use(#"{"isRemoteOn":false,"hasFace":false,"wakesByName":true}"#)
-                try own.useAI()
+                try own.use(Connections.hers(options))
                 let opened = Date.now
                 try await history.add(Moment(.reply, "Talk to you later.", by: "Samantha", at: opened.addingTimeInterval(-5 * 3_600)))
                 let samantha = try await own.launch(Bundle.main.bundleURL, ["greeting", "--talking", voice, "--goes-on", "\(isGoingOn)", "--log", log.path])

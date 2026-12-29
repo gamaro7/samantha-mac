@@ -35,6 +35,7 @@ enum Tools {
     }
 
     private static let control = Field(name: "control", kind: .number, about: "The control's number, from Screen or find")
+    private static let entry = Field(name: "entry", kind: .number, about: "Its number on your schedule. Get the schedule first")
     private static func point(_ prefix: String = "") -> [Field] {
         [Field(name: prefix + "x", kind: .number, about: "Pixels from the screenshot's left edge"), Field(name: prefix + "y", kind: .number, about: "Pixels from the screenshot's top edge")]
     }
@@ -110,6 +111,27 @@ enum Tools {
             Field(name: "goal", kind: .text, about: "What the user wants in the end, like send Amy the report"),
             Field(name: "left", kind: .text, about: "What is still to do, like press Send. Empty when it is finished"),
         ]),
+        Tool(name: "schedule", about: "Read the user's reminders and routines. You keep them yourself, on your own schedule, not in an app. Call it for anything about their reminders, their routines, what is planned or what you will do, and before you change or delete one: you don't know what is on it until you do. Then end your reply. Apple's Reminders is another list, only for when they name that app."),
+        Tool(name: "schedule_add", about: "Add a reminder or a routine to your schedule, when the user wants to be told something later, or something done later or regularly, instead of doing it now. Not when they name another app to keep it in, like Reminders or Calendar.", fields: [
+            Field(name: "kind", kind: .choice(Errand.allCases.map(\.rawValue)), about: "remind when you only tell them something at that time, like waking them. do when you act or find something out for them at that time"),
+            Field(name: "text", kind: .text, about: "remind: what to tell them, like Call Amy. do: the whole request in their words, without the time"),
+            Field(name: "time", kind: .text, about: "The time of day they said, 24 hours: at five in the afternoon is 17:00. When they don't say which half of the day, don't ask: take the one that fits what it is for, else the next to come. Never make a time up: when they gave none, ask", isRequired: false),
+            Field(name: "minutes", kind: .number, about: "Instead of time, when they say in how long: in two hours is 120", isRequired: false),
+            Field(name: "date", kind: .text, about: "The date of the first one, like 2026-12-24, for tomorrow, a day of a month, every month and every year. Leave it out for today, and for a day of the week", isRequired: false),
+            Field(name: "days", kind: .text, about: "Days of the week they named, like mon or wed sat, also for one time only", isRequired: false),
+            Field(name: "repeat", kind: .choice(Timing.Repeat.allCases.map(\.rawValue)), about: "once unless they say every, each or on weekdays. weekly for named days of the week", isRequired: false),
+        ]),
+        Tool(name: "schedule_change", about: "Change, pause or turn on one thing on your own schedule. Give only what changes.", fields: [
+            entry,
+            Field(name: "text", kind: .text, about: "What to tell them or do instead", isRequired: false),
+            Field(name: "time", kind: .text, about: "Like 17:00", isRequired: false),
+            Field(name: "minutes", kind: .number, about: "Instead of time, how long from now", isRequired: false),
+            Field(name: "date", kind: .text, about: "Like 2026-12-24", isRequired: false),
+            Field(name: "days", kind: .text, about: "Like mon or wed sat", isRequired: false),
+            Field(name: "repeat", kind: .choice(Timing.Repeat.allCases.map(\.rawValue)), about: "How often", isRequired: false),
+            Field(name: "on", kind: .flag, about: "false pauses it, true turns it on again", isRequired: false),
+        ]),
+        Tool(name: "schedule_delete", about: "Delete one thing from your own schedule.", fields: [entry]),
     ]
 
     private static let run = Tool(name: "run", about: "Run a shell command on this Mac and get what it prints. The user is asked first.", fields: [Field(name: "command", kind: .text, about: "The command")])
@@ -168,7 +190,12 @@ enum Tools {
         func number(_ name: String) -> Int? { (given[name] as? NSNumber).map(\.intValue) ?? (given[name] as? String).flatMap { Int($0) } }
         func decimal(_ name: String) -> Double? { (given[name] as? NSNumber).map(\.doubleValue) ?? (given[name] as? String).flatMap { Double($0) } }
         func text(_ name: String) -> String? { given[name] as? String }
+        let asked = Timing.Asked(time: text("time") ?? "", minutes: number("minutes"), date: text("date") ?? "", days: text("days") ?? "", repeats: text("repeat").flatMap(Timing.Repeat.init))
         return switch name {
+        case "schedule": .schedule
+        case "schedule_add": text("kind").flatMap(Errand.init).flatMap { errand in text("text").map { .plan(errand, text: $0, asked) } }
+        case "schedule_change": number("entry").map { .replan($0, text: text("text") ?? "", asked, isOn: given["on"] as? Bool) }
+        case "schedule_delete": number("entry").map(Action.unplan)
         case "ask": text("question").map(Action.ask)
         case "done": text("summary").map { .done($0, isBack: given["back"] as? Bool ?? false) }
         case "look": .look
@@ -218,6 +245,11 @@ enum Tools {
         }
     }
 
+    private static func input(_ text: String, _ asked: Timing.Asked) -> [String: Any] {
+        let given: [String: Any?] = ["text": text, "time": asked.time, "minutes": asked.minutes, "date": asked.date, "days": asked.days, "repeat": asked.repeats?.rawValue]
+        return given.compactMapValues { $0 }.filter { $0.value as? String != "" }
+    }
+
     private static func use(for action: Action) -> (name: String, input: [String: Any])? {
         switch action {
         case .say, .unlock: nil
@@ -232,6 +264,10 @@ enum Tools {
         case .cover: ("cover", [:])
         case .lock: ("lock", [:])
         case .update: ("update", [:])
+        case .schedule: ("schedule", [:])
+        case .plan(let errand, let text, let asked): ("schedule_add", input(text, asked).merging(["kind": errand.rawValue]) { $1 })
+        case .replan(let entry, let text, let asked, let isOn): ("schedule_change", input(text, asked).merging(["entry": entry]) { $1 }.merging(isOn.map { ["on": $0] } ?? [:]) { $1 })
+        case .unplan(let entry): ("schedule_delete", ["entry": entry])
         case .press(let control, _): ("press", ["control": control ?? 0])
         case .type(let control, let text): ("type", ["control": control ?? 0, "text": text])
         case .select(let control, let option): ("select", ["control": control, "option": option])

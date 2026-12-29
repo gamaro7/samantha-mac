@@ -6,6 +6,7 @@ enum PillSize: String, Codable, CaseIterable {
     var name: String { rawValue.capitalized }
     func space(_ points: Double) -> Double { self == .large ? points : (points / 1.41).rounded() }
     func text(_ points: Double) -> Double { self == .large ? points : (points / 1.19).rounded() }
+    var below: EdgeInsets { EdgeInsets(top: space(2), leading: space(14), bottom: space(14), trailing: space(14)) }
 }
 
 enum PillPlace: String, Codable, CaseIterable {

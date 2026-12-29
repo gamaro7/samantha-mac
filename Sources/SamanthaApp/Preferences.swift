@@ -74,7 +74,7 @@ final class Preferences {
         habits.answering = values.everyoneAnswers ? Set(profiles.map(\.id)) : []
         habits.awake = .seconds(60 * values.minutesAwake)
         (habits.wakesByName, habits.mayBeInterrupted) = (values.wakesByName, values.mayBeInterrupted)
-        (habits.mayRunCommands, habits.writesIn, habits.learns) = (values.rules.mayRunCommands, values.writesIn, values.learns)
+        (habits.mayRunCommands, habits.asksEveryTime, habits.writesIn, habits.learns) = (values.rules.mayRunCommands, values.rules.asksEveryTime, values.writesIn, values.learns)
         return habits
     }
 }

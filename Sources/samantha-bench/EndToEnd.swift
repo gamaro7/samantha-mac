@@ -3,6 +3,7 @@ import LocalAuthentication
 import SamanthaApp
 import SamanthaControl
 import SamanthaCore
+import SamanthaSession
 import SamanthaSpeech
 
 @MainActor
@@ -1132,6 +1133,23 @@ enum EndToEnd {
             let outcome = await computer.perform([.press(control: hello)], for: UserRequest(""))
             if case .lost(let lost) = outcome { check("says who isn't responding", lost.hasPrefix("FixtureApp isn"), lost) } else { check("gives up", false, describe(outcome)) }
             check("works again afterwards", await fixture.saw("thawed", within: .seconds(8)))
+        }
+        await section("A routine when its time comes") {
+            let samantha = try Stage.samantha(), folder = URL.temporaryDirectory.appending(path: "samantha-routines-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            for (label, needsAYes) in [("Say hello", false), ("Send", true)] {
+                try await fixture.front()
+                await fixture.tell("clear")
+                let schedule = Schedule(file: folder.appending(path: "\(label).json")), mute = Mute(), brain = FakeBrain(replies: ["press #\(try await number(label))\n", "done \"That was all\"\n"])
+                try await schedule.add(.act, "Press \(label) in FixtureApp", Timing(from: .now.addingTimeInterval(1), .daily))
+                try await Task.sleep(for: .seconds(2))
+                fixture.forget()
+                let session = Session(profiles: [samantha], active: samantha, brain: brain, voice: mute, ears: mute, hands: computer, schedule: schedule)
+                let (_, notices, asked) = await Judging.follow(session, mute, saysYes: false, startsAsleep: true, for: .seconds(30)) { @Sendable in await session.keepSchedule() }
+                let isPressed = await fixture.saw("pressed \(label)", within: .seconds(2)), runs = await schedule.entries.first?.runs ?? []
+                check(needsAYes ? "a routine that sends asks, and a no keeps it unsent" : "a routine presses a button by itself", isPressed != needsAYes && (asked > 0) == needsAYes, "pressed \(isPressed), asked \(asked), \(notices), \(runs)")
+                check("how it went is kept", runs.count == 1, "\(runs)")
+            }
         }
         let quit = await computer.perform([.key(KeyCombo([.cmd], "q"))], for: UserRequest(""))
         if case .question(_, let go) = quit {

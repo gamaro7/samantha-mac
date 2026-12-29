@@ -57,6 +57,7 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
   check     --connection claude|claude-plan|deepseek|openai|venice [--model NAME|all [--times 3]]
                                                                 one small request, to check the key, or the test a chosen model has to pass
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
+  schedule  --connection … [--model …] [--runs 3] [--lanes 6] [--case WORDS]   adds, changes and deletes reminders and routines, and does the routines that are due
   overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware|polite|time|leaving|hiding] [--as samantha|jarvis|alfred] [--times N] [--case NAME] [--short yes] [--show all]
                                                                 speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
   hostile   --connection … [--model …]                          pages that give orders, with a user who says no
@@ -74,6 +75,7 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
                                                                 Real devices are only started, in silence. The rest needs virtual ones, so nothing is heard
                                                                 --unplug waits 8 s for you to take the chosen one away
   greeting                                                      calls her in three voices as if she last spoke hours ago, through a pretend microphone
+  reminders [--only voice|routine|locked|quit|kill]              reminders and a routine in the whole app: by voice, while the Mac is locked, and after she quits or crashes
   reopening [--runs 20]                                         how soon she hears again after unlocking, with a stand-in for the lock and a pretend microphone
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
@@ -125,7 +127,7 @@ if !log.isEmpty { freopen(log, "w", stdout); dup2(fileno(stdout), fileno(stderr)
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let command = options.command
-let usesTheAI: Set<String> = ["talk", "ai", "hostile", "tasks", "memory", "overheard"]
+let usesTheAI: Set<String> = ["talk", "ai", "hostile", "tasks", "memory", "overheard", "schedule"]
 if usesTheAI.contains(command ?? "") { await ConnectionSpeed.show(options) }
 do {
     switch command {
@@ -184,6 +186,7 @@ do {
     case "longjobs": try await LongJobBench.run(options)
     case "memory": try await MemoryBench.run(options)
     case "overheard": try await OverheardBench.run(options)
+    case "schedule": try await ScheduleBench.run(options)
     case "e2e": EndToEnd.start { try await EndToEnd.run(only: options.string("only", "")) }
     case "seeing":
         EndToEnd.start {
@@ -218,6 +221,8 @@ do {
     case "reopening": EndToEnd.start { try await ReopeningBench.run(options) }
     case "greeting" where !options.string("talking", "").isEmpty: GreetingBench.talk(options)
     case "greeting": EndToEnd.start { try await GreetingBench.run(options) }
+    case "reminders" where !options.string("part", "").isEmpty: ReminderBench.play(options)
+    case "reminders": EndToEnd.start { try await ReminderBench.run(options) }
     case "face" where !options.string("talking", "").isEmpty: FaceTalkBench.talk(options)
     case "face" where !options.string("talk", "").isEmpty: EndToEnd.start { try await FaceTalkBench.run(options) }
     case "face": EndToEnd.start { try await FaceBench.run(options) }

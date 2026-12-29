@@ -126,7 +126,7 @@ public actor SimulatedMac: Hands {
         var address: String { get { tab.address } set { tab.address = newValue } }
         var searched: String? { tab.searched }
         var pane = "General"
-        var isDark = false
+        public var isDark = false
         public var notes = [
             "Shopping": "Shopping\nmilk\neggs\ncoffee",
             "Ideas": "Ideas\nPaint the hallway green\nA birthday picnic for Rita",
@@ -288,6 +288,7 @@ public actor SimulatedMac: Hands {
         }
         let focus = world.focus.flatMap { parts.firstIndex(of: $0) }.flatMap { target($0 + 1) }
         var context = ActionContext(origin, said: request.order, app: world.front)
+        context.routine = request.routine
         context.window = snapshot.window
         (context.isOwn, context.place) = (world.front == "Samantha", request.place)
         context.recipients = world.recipients(in: world.front)
@@ -317,6 +318,7 @@ public actor SimulatedMac: Hands {
         case .write(let app, _, let andSend):
             if andSend, let problem = world.alreadyWritten(in: app) { return .problem(problem) }
             context = ActionContext(origin, said: request.order, app: app)
+            context.routine = request.routine
             (context.window, context.recipients) = (world.title(of: app), world.recipients(in: app))
             context.target = .init("text area", world.messageField(in: app), isWeb: false)
             context.focus = context.target

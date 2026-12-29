@@ -138,9 +138,17 @@ public enum CommandParser {
         case "learn": return give(two(rest, filled, filled).map { .learn(when: $0, how: $1) }, "use: learn \"what the user says\" \"what to do\"")
         case "find": return give(one(rest, filled).map(Action.find), "use: find \"words\"")
         case "goal": return give(two(rest, filled, text).map { .goal($0, left: $1) }, "use: goal \"what the user wants\" \"what is left\"")
-        case "copy", "paste", "look", "clear", "ignore", "resume", "cover", "lock", "update":
+        case "plan":
+            let usage = "use: plan remind \"Call Amy\" time \"17:00\""
+            guard rest.count >= 2, let errand = word(rest[0]).flatMap(Errand.init), let words = filled(rest[1]), let details = details(rest.dropFirst(2)), details.isOn == nil, details.text.isEmpty else { return refuse(usage) }
+            return .success(.plan(errand, text: words, details.asked))
+        case "replan":
+            guard let entry = rest.first.flatMap(number), let details = details(rest.dropFirst()) else { return refuse("use: replan 2 time \"18:00\"") }
+            return .success(.replan(entry, text: details.text, details.asked, isOn: details.isOn))
+        case "unplan": return give(one(rest, number).map(Action.unplan), "use: unplan 2")
+        case "copy", "paste", "look", "clear", "ignore", "resume", "cover", "lock", "update", "schedule":
             guard rest.isEmpty else { return refuse("\(verb) takes nothing after it") }
-            return .success(["copy": Action.copy, "paste": .paste, "look": .look, "clear": .clear, "ignore": .ignore, "resume": .resume, "cover": .cover, "lock": .lock, "update": .update][verb]!)
+            return .success(["copy": Action.copy, "paste": .paste, "look": .look, "clear": .clear, "ignore": .ignore, "resume": .resume, "cover": .cover, "lock": .lock, "update": .update, "schedule": .schedule][verb]!)
         default: return refuse("unknown command \(verb)")
         }
     }
@@ -193,6 +201,23 @@ public enum CommandParser {
     private static func numbers(_ tokens: ArraySlice<Token>) -> [Int]? {
         let values = tokens.compactMap(number)
         return values.count == tokens.count ? values : nil
+    }
+    private static func details(_ tokens: ArraySlice<Token>) -> (text: String, asked: Timing.Asked, isOn: Bool?)? {
+        var asked = Timing.Asked(), words = "", isOn: Bool?, rest = tokens
+        while let name = rest.popFirst() {
+            guard let value = rest.popFirst() else { return nil }
+            switch word(name) {
+            case "text": words = text(value) ?? ""
+            case "time": asked.time = text(value) ?? ""
+            case "date": asked.date = text(value) ?? ""
+            case "days": asked.days = text(value) ?? ""
+            case "minutes": asked.minutes = word(value).flatMap { Int($0) }
+            case "repeat": asked.repeats = word(value).flatMap(Timing.Repeat.init)
+            case "on": isOn = word(value).flatMap { Bool($0) }
+            default: return nil
+            }
+        }
+        return (words, asked, isOn)
     }
     private static func control(_ token: Token) -> Int? {
         guard let value = word(token), value.hasPrefix("#"), let n = number(.word(String(value.dropFirst()))), n > 0

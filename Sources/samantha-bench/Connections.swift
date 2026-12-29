@@ -17,16 +17,19 @@ enum Connections {
         return model
     }
 
-    private static let providers: [String: Connection.Provider] = ["claude": .claude, "deepseek": .deepSeek, "openai": .openAI, "venice": .venice]
+    private static let providers: [String: Connection.Provider] = ["claude": .claude, "claude-plan": .claudePlan, "deepseek": .deepSeek, "openai": .openAI, "chatgpt": .chatGPT, "venice": .venice]
 
     static let plan: ChatGPTPlan = {
         let folder = URL.applicationSupportDirectory.appending(path: "Samantha Bench", directoryHint: .isDirectory)
         return ChatGPTPlan(store: .sealed(in: folder.appending(path: "ChatGPT plan"), by: Sealer(folder: folder)))
     }()
 
-    static func server(_ options: Options) -> URL? {
-        let chosen = options.string("connection", "")
-        return (chosen == "chatgpt" ? .openAI : chosen == "claude-plan" ? .claude : providers[chosen]).map { Connection($0).server }
+    static func server(_ options: Options) -> URL? { providers[options.string("connection", "")].map { Connection($0).server } }
+
+    static func hers(_ options: Options) throws -> Connection {
+        if let chosen = providers[options.string("connection", "")] { return Connection(chosen) }
+        guard let saved = UserDefaults(suiteName: Samantha.identifier)?.data(forKey: "connection") else { throw BenchError("Connect an AI in Samantha first") }
+        return try JSONDecoder().decode(Connection.self, from: saved)
     }
 
     private static func planBrain(_ options: Options, level: String?) throws -> (any Brain, name: String) {
@@ -47,7 +50,7 @@ enum Connections {
     }
 
     static func all(_ options: Options) async throws -> [(any Brain, name: String)] {
-        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --model all with --connection claude, openai or venice") }
+        guard let provider = providers[options.string("connection", "")], provider.plan == nil else { throw BenchError("Use --model all with --connection claude, openai or venice") }
         let key = try savedKey(provider)
         return try await Connection(provider).models(key: key).map { model in
             let connection = Connection(provider, model: model)

@@ -74,9 +74,15 @@ struct PermissionList: View {
     var body: some View {
         Form {
             Section {
-                ForEach(Permission.allCases, id: \.self) { row($0) }
+                ForEach(Permission.allCases, id: \.self) { permission in
+                    let isAllowed = model.allowed.contains(permission)
+                    row(permission.name, isAllowed ? permission.why : permission.whyAndHow, isAllowed: isAllowed) { permission.ask() }
+                }
             } footer: {
                 Note(isInSettings ? "I work only with all three allowed." : "I need all three. macOS asks you to confirm each one.")
+            }
+            Section("Optional") {
+                row(Alerts.name, Alerts.why, isAllowed: model.planner.alerts.permission == .allowed) { model.planner.alerts.ask() }
             }
             if !isInSettings {
                 Section { LoginToggle(login: model.login) }
@@ -95,16 +101,16 @@ struct PermissionList: View {
         .onChange(of: model.allowed) { old, new in if !new.isSubset(of: old) { bringForward() } }
     }
 
-    private func row(_ permission: Permission) -> some View {
+    private func row(_ name: String, _ why: String, isAllowed: Bool, ask: @escaping () -> Void) -> some View {
         LabeledContent {
-            if model.allowed.contains(permission) {
+            if isAllowed {
                 Text("\(Image(systemName: "checkmark")) Allowed").foregroundStyle(.green)
             } else {
-                Button("Allow") { permission.ask() }.accessibilityLabel("Allow \(permission.name)")
+                Button("Allow", action: ask).accessibilityLabel("Allow \(name)")
             }
         } label: {
-            Text(permission.name)
-            Text(model.allowed.contains(permission) ? permission.why : permission.whyAndHow)
+            Text(name)
+            Text(why.aSentencePerLine)
         }
     }
 }

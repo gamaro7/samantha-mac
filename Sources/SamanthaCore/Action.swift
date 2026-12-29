@@ -39,10 +39,16 @@ public enum Action: Equatable, Sendable {
     case face(FaceWish)
     case learn(when: String, how: String)
     case goal(String, left: String)
+    case schedule
+    case plan(Errand, text: String, Timing.Asked)
+    case replan(Int, text: String, Timing.Asked, isOn: Bool?)
+    case unplan(Int)
     case cover, lock
     case update
     case unlock
 }
+
+public enum Errand: String, Codable, CaseIterable, Sendable { case remind, act = "do" }
 
 public struct KeyCombo: Equatable, Hashable, Sendable {
     public enum Modifier: String, CaseIterable, Sendable {

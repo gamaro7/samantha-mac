@@ -29,12 +29,18 @@ public struct Question: Hashable, Sendable {
     private(set) var isCheckedOnADevice = false
     public private(set) var isNameless = false, carriesText = false
     public private(set) var isOffer = false
+    private var isReadOut = true
 
     public var isAboutUpdating: Bool { step == Action.update.line }
     public var needsFaceID: Bool { needsHand || isCheckedOnADevice }
 
     public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, isMessage: Bool = false, window: String = "") {
         (self.text, self.detail, self.yes, self.no, self.needsHand, self.isMessage, self.window) = (text, detail, yes, no, needsHand, isMessage, window)
+    }
+
+    public init(before sending: Sending, _ when: String) {
+        self.init("Send to \(sending.to) \(when) without asking?", detail: (sending.app.isEmpty ? "Only" : "In \(sending.app), only") + " to \(sending.to), once each time", yes: "Allow", no: "Ask each time")
+        (isReadOut, kind) = (false, "let this routine send to them without asking each time")
     }
 
     private static let longestRead = 240
@@ -51,7 +57,7 @@ public struct Question: Hashable, Sendable {
     }
 
     public var spoken: String {
-        let asked = readable.map { "\(text) It says: \($0.cut(to: Self.longestRead))" } ?? text
+        let asked = (isReadOut ? readable : nil).map { "\(text) It says: \($0.cut(to: Self.longestRead))" } ?? text
         return needsHand ? "\(asked) Click \(yes) if you’re sure." : asked
     }
 
@@ -97,6 +103,11 @@ public struct Question: Hashable, Sendable {
         case (.cover, _): self.init("Cover the screen?", yes: "Cover it", no: "Not now")
         case (.lock, _): self.init("Lock this Mac?", yes: "Lock it", no: "Not now")
         case (.update, _): self.init("Update Samantha now?", yes: "Update", no: "Not now")
+        case (.schedule, .plan(_, let text, let asked)):
+            self.init("Add “\(Self.short(text))” to your schedule?", detail: asked.time.isEmpty ? nil : [asked.date, asked.time].filter { !$0.isEmpty }.joined(separator: " "), yes: "Add it", no: "Don’t")
+            isReadOut = false
+        case (.schedule, .unplan): self.init("Delete “\(label)” from your schedule?", yes: "Delete", no: "Keep it")
+        case (.schedule, _): self.init("Change “\(label)” on your schedule?", yes: "Change it", no: "Don’t")
         case (.leak, _):
             let address = if case .website(let url)? = c.opening { url.absoluteString } else { draft ?? "" }
             self.init("Open “\(Self.short(address))”? It may carry text from your screen.", yes: "Open", no: "Don’t open")
@@ -151,6 +162,9 @@ public struct Question: Hashable, Sendable {
         case (.cover, _): "cover the screen"
         case (.lock, _): "lock this Mac"
         case (.update, _): "update Samantha"
+        case (.schedule, .plan): "add it to the schedule"
+        case (.schedule, .unplan): "delete it from the schedule"
+        case (.schedule, _): "change it on the schedule"
         case (_, .open):
             switch c.opening {
             case .website, .link: "open the website"

@@ -20,7 +20,7 @@ extension Question {
     static let forgettingMemories = sure("Forget every memory?", "Notes from past conversations are deleted.\nYour history stays.", yes: "Forget All", no: "Keep them")
 
     static func deletingEverything(from place: UserRequest.Place) -> Question {
-        let all = "Models, keys, sign-ins, settings, history, memories, what was learned, the characters you made, your passkeys and the Mac’s password.\nThis can’t be undone.\nExport a character first if you want to keep it."
+        let all = "Models, keys, sign-ins, settings, schedule, history, memories, what was learned, the characters you made, your passkeys and the Mac’s password.\nThis can’t be undone.\nExport a character first if you want to keep it."
         return sure("Delete everything Samantha keeps on this Mac?", place == .mac ? all : all + "\nRemote ends too, and only someone at the Mac can set it up again.", yes: "Delete and quit")
     }
 

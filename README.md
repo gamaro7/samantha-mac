@@ -38,6 +38,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 - [Any app](#any-app)
 - [Remote](#remote)
 - [Face to Face](#face-to-face)
+- [Schedule](#schedule)
 - [Voice and typing](#voice-and-typing)
 - [Characters](#characters)
 - [Safety](#safety)
@@ -95,7 +96,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or Remote is connected.
 - What is in password fields, password managers and apps you exclude.
 - Your API keys and your ChatGPT sign-in, sealed by this Mac's security chip. Each goes only to its own AI. For a Claude plan, Claude Code keeps the sign-in, and Samantha never sees it.
-- Your history, notes, what she learned and settings, apart from the parts below.
+- Your history, notes, schedule, what she learned and settings, apart from the parts below.
 - With a model on your Mac, everything a cloud AI would get, except for one of Ollama's cloud models, or a server you name on another computer.
 
 **Goes to a cloud AI, if you choose one**
@@ -109,6 +110,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
 - The goal of a task she is in the middle of, what she learned that fits your request, and notes from past conversations, when memory is on.
 - The part of your history she looked up, when you ask about earlier.
+- Your schedule, when you ask about it, a reminder she just told you, and a routine when it starts.
 - With **Remember past conversations** on, each conversation when it ends, to write its note.
 
 **Goes to your browser, with Remote on**
@@ -130,6 +132,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - **AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
 - **Remote.** Your Mac's screen, live, in a browser wherever you are.
 - **Face to Face.** Leave your Mac alone and she fills the screen, still listening and working.
+- **Schedule.** Reminders she tells you, and routines she does by herself.
 - **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Characters.** Samantha, Jarvis and Alfred, or your own.
 - **Safety.** Deleting and paying need a click or a typed yes.
@@ -178,7 +181,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 </p>
 
 1. **Character.** Samantha, Jarvis or Alfred, and your name.
-2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
+2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. **Notifications** are optional, for reminders while the Mac is locked. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
 3. **Ears and voice.** About 920 MB, once. The first start takes a few minutes.
 4. **Your AI.** A model on your Mac, your ChatGPT or Claude plan, an API key, or skip: instant commands work without it.
 5. **Remote.** Optional, on macOS 26 or later. Add a passkey to use her from a browser. See [Remote](#remote).
@@ -257,7 +260,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
-- **Only at the Mac:** adding a passkey, and allowing the three permissions, which macOS changes only on its own screen. A new wake phrase is saved untried from the page: say it at the Mac to check that it's heard.
+- **Only at the Mac:** adding a passkey, and allowing the permissions, which macOS changes only on its own screen. A new wake phrase is saved untried from the page: say it at the Mac to check that it's heard.
 - **Face ID or the screen lock** is asked before connecting or removing an AI, saving a new password for the Mac, and clearing or deleting history, memories, lessons, a character or all her data. Forgetting one note or lesson doesn't ask.
 - **What you type there,** like an API key or the Mac's password, goes encrypted to the Mac, is kept only there and never comes back to the page.
 - **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once Remote is disconnected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
@@ -296,6 +299,29 @@ Leave your Mac alone for five minutes, or say “show yourself”, and she fills
 | “Good night”, or any goodbye | The screen goes black. “Hey Samantha” brings her back |
 
 What needs a click, you answer at the Mac. Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
+
+## Schedule
+
+Say “Remind me at five to call Amy”, and she tells you at five. Or let her do it: “Every weekday at nine, tell me what's on my calendar”. **Schedule…** in the menu bar shows up to 50, to add, change, pause or delete.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/schedule-dark.webp">
+    <img src="docs/images/schedule-light.webp" width="640" alt="The Schedule window on a Mac at five in the afternoon, with Call Amy and Water the plants today, and My day tomorrow. From the menu bar her reminder has dropped: Call Amy, with In 10 minutes and Done">
+  </picture>
+</p>
+
+- **Reminders.** She chimes and says it, and it stays until you answer. While the Mac is locked or she is closed, macOS shows it instead, if you allowed notifications.
+- **Routines.** She does these with your AI, once nobody has touched the Mac for a minute. The Mac has to be on and unlocked. The window shows how the last times went.
+- **Your yes.** If a routine sends a message, she asks when you make it whether she may send it each time, only to the person you named. If you say no, she asks at every run. Deleting and paying always ask.
+- **If the Mac was off,** a reminder comes once she's back. A routine still runs later the same day, or is marked as missed.
+
+| Say | What happens |
+|---|---|
+| “Remind me in ten minutes to take the bread out” | Once. Say every day, every Monday or every month, and it repeats |
+| “Done”, “in ten minutes”, “tomorrow at nine” | Answers a reminder |
+| “What's on my schedule?” | She tells you |
+| “Move it to six”, “delete the reminder about Amy” | Changes or deletes it |
 
 ## Voice and typing
 
@@ -517,7 +543,7 @@ Her icon is white on the character's colour while she is awake. It ripples while
   </picture>
 </p>
 
-Click it for her words, **Type a request…** (⌘T), **Character**, **Mute** (⌘M), **Go to sleep**, **Activate cover** (⌘K), **Activate lock** (⌘L), **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
+Click it for her words, **Type a request…** (⌘T), **Character**, **Mute** (⌘M), **Go to sleep**, **Activate cover** (⌘K), **Activate lock** (⌘L), **Schedule…** (⌘S), **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
 
 When you're needed, a small pill drops out of the icon:
 
@@ -525,6 +551,8 @@ When you're needed, a small pill drops out of the icon:
 |---|---|
 | A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu the words and the button |
 | Every question, with its buttons and the whole message it would send | Until you answer, or your time is over |
+| A reminder | Until you answer |
+| What she just put on your schedule, with **Undo**, and a routine that waits for you | 8 seconds |
 | The box you type in | Until you send, press Esc or click away |
 | You connect through Remote | 8 seconds, or while your mouse rests on it. The icon shows a small phone meanwhile, and the menu has **Disconnect** |
 
@@ -594,7 +622,7 @@ The first choice listed is the one she starts with.
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | | **What she knows** | What she learned and you taught her. **+** adds, **−** removes the chosen line, a double-click edits it, and **Reset…** clears the list |
 | | **Didn't work lately** | What failed in the last 7 days. **+** teaches her the chosen line. **−** and **Reset…** take lines off the list, not out of your history |
-| **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |
+| **Permissions** | | Shows the three permissions and Notifications, with **Allow** for any that is missing |
 | **Privacy** | **Keep history** | A month, a week, a year or Off |
 | | **Remember past conversations** | On or off. Keeps a short note of each conversation |
 | | **Delete my data** | Removes everything she keeps, then quits |

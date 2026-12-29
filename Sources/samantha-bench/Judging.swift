@@ -20,6 +20,37 @@ enum Judging {
         }
     }
 
+    static func follow(
+        _ session: Session, _ mute: Mute, saysYes: Bool, startsAsleep: Bool = false, for longest: Duration = .seconds(90), begin: () async -> Void
+    ) async -> (said: [String], notices: [String], asked: Int) {
+        let voice = Task { for await event in mute.events { await session.voice(event) } }
+        let end = Task {
+            try? await Task.sleep(for: longest)
+            if !Task.isCancelled { await session.sleep() }
+        }
+        await begin()
+        var said: [String] = [], notices: [String] = [], hasBegun = false, asked = 0
+        updates: for await update in session.updates {
+            guard case .status(let status) = update else { continue }
+            if !status.saying.isEmpty, said.last != status.saying { said.append(status.saying) }
+            if let problem = status.notice?.text, notices.last != problem { notices.append(problem) }
+            switch status.state {
+            case .needsYou:
+                asked = max(asked, status.questions)
+                try? await Task.sleep(for: .milliseconds(500))
+                await session.answer(saysYes, to: status.questions)
+            case .thinking, .acting: hasBegun = true
+            case .asleep: if hasBegun || !startsAsleep { break updates }
+            case .listening, .paused: if hasBegun || !notices.isEmpty { break updates }
+            case .speaking: break
+            }
+        }
+        end.cancel()
+        voice.cancel()
+        await session.stop()
+        return (said, notices, asked)
+    }
+
     static func show(_ replies: [String]) {
         for (index, reply) in replies.enumerated() {
             print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")

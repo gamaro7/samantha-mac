@@ -985,7 +985,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         }
         let rest = [
             ["Type a request… t", "Character"], ["Mute m"] + (isAwake ? ["Go to sleep"] : []) + ["Activate cover k", "Activate lock l"],
-            ["History… y", "Settings… ,", "Help"], ["Quit q"],
+            ["Schedule… s", "History… y", "Settings… ,", "Help"], ["Quit q"],
         ]
         model.recheckPermissions(Set(Permission.allCases))
         #expect(groups() == [[model.doing, model.microphone]] + rest)

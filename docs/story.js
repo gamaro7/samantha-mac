@@ -62,6 +62,31 @@ whenSeen(facing,async el=>{const hand=el.querySelector('.pointer');
  await hand.animate([{opacity:1,transform:'translate(50cqw,34cqw)'},{opacity:1,transform:'translate(56cqw,28cqw)'}],{duration:450,easing:'ease-out',fill:'forwards'}).finished;
  await view('desk',2200);hand.getAnimations().forEach(a=>a.cancel());line('thinking');await view('her',900)});
 
+const passing=$('.passing .desk'),notice=passing.querySelector('.pill'),bar=passing.querySelector('.mic canvas'),times=passing.querySelectorAll('.menubar time,.locked time'),plan=k=>passing.querySelector(`[data-plan=${k}]`);
+const [sun,moon,gold,night]=['.sun','.moon','.gold','.night'].map(k=>passing.querySelector(k)),RISE=390,SET=1230,DAY=1440;
+const near=(t,at,width)=>Math.max(0,1-Math.abs(t-at)/width);
+let hour=0;
+const goTo=t=>{hour=t;const now=t%DAY,isDay=now>=RISE&&now<=SET,f=isDay?(now-RISE)/(SET-RISE):((now-SET+DAY)%DAY)/(DAY-SET+RISE);
+ const up=Math.sin(Math.PI*f),light=isDay?sun:moon;
+ light.style.transform=`translate(${6+88*f}cqw,${(passing.clientHeight/passing.clientWidth)*(66-52*up)}cqw)`;sun.style.opacity=isDay?1:0;moon.style.opacity=isDay?0:Math.min(1,up*2);
+ gold.style.opacity=Math.max(near(now,SET-40,190),near(now,RISE,120)*.8);night.style.opacity=isDay?Math.max(near(now,SET,70),near(now,RISE,70))*.55:.55+.35*up;
+ times.forEach(e=>e.textContent=minuteOf(Math.round(now/5)*5))};
+const pass=(to,ms)=>new Promise(go=>{const from=hour,start=performance.now(),run=at=>{const f=Math.min(1,(at-start)/ms),eased=f<.5?2*f*f:1-2*(1-f)**2;goTo(from+(to-from)*eased);f<1?requestAnimationFrame(run):go()};requestAnimationFrame(run)});
+const drops=(form,html,isNew=true)=>{bar.dataset.bar=form;notice.innerHTML=html;const line=notice.querySelector('canvas');if(line)line.dataset.l=S[form].f;if(isNew&&html)drop(notice)};
+const reminder=(what,at)=>row(`${what}<small>Reminder, ${minuteOf(at)}</small>`)+unhurried('','In 10 minutes','Done');
+const planned=(...shown)=>{passing.querySelectorAll('[data-plan]').forEach(e=>e.classList.toggle('gone',!shown.includes(e.dataset.plan)));
+ for(const[day,isNext]of[['Today',false],['Tomorrow',true]])passing.querySelector(`[data-day-of=${day}]`).classList.toggle('gone',!shown.some(k=>k.endsWith('next')===isNext))};
+if(still.matches){goTo(1020);planned('amy','plants','day-next');drops('due',reminder('Call Amy',1020),false)}else{goTo(530);planned('day','plants');drops('asleep','')}
+whenSeen(passing,async el=>{const said='Remind me at five to call Amy'.split(' ');
+ await wait(700);for(let i=1;i<=said.length;i++){drops('listening',row(`${said.slice(0,i-1).join(' ')} <span class="un">${said[i-1]}</span>`),i===1);await wait(190)}
+ await wait(500);drops('speaking',row(`Call Amy<small>Today at ${minuteOf(1020)}</small>`,b('Undo')),false);planned('day','amy','plants');await wait(2300);drops('asleep','');
+ await pass(540,900);plan('day').setAttribute('aria-pressed',true);drops('acting',row('Opening Calendar'));await wait(1300);drops('speaking',row('Two meetings, then dinner with Amy'),false);await wait(2700);drops('asleep','');
+ plan('day').removeAttribute('aria-pressed');planned('amy','plants','day-next');await wait(500);
+ await pass(1020,4200);plan('amy').classList.add('now');drops('due',reminder('Call Amy',1020));await wait(2300);await press(notice.querySelector('.b.go'));drops('asleep','');
+ plan('amy').classList.remove('now');planned('plants','day-next');await wait(700);
+ await pass(EVENING-10,3600);el.classList.add('shut');await pass(EVENING,900);el.classList.add('told');await wait(3000);el.classList.remove('told');planned('day-next','plants-next');
+ await pass(EVENING+20,700);el.classList.remove('shut');await wait(700);await pass(DAY+530,4200);await wait(300);planned('day','plants');goTo(530)});
+
 const phone=$('.handset'),covered=$('.covered canvas');
 const says=(form,words)=>{covered.dataset.l=phone.querySelector('canvas').dataset.l=form;phone.querySelector('.txt').textContent=words;[...phone.querySelectorAll('.tools span')].forEach((e,i)=>e.classList.toggle('on',i<2||form!=='listening'))};
 const step=(name,at)=>{phone.dataset.v=name;phone.querySelector('.moved span').textContent=at};

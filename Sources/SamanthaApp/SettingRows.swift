@@ -168,8 +168,8 @@ extension PhoneSetting {
         return Self(.remote, "Mac’s password", note: note, .info)
     }
 
-    static func permission(_ permission: Permission, isAllowed: Bool) -> Self {
-        Self(.permissions, permission.name, note: permission.why, .info, value: isAllowed ? "Allowed" : "Not allowed")
+    static func permission(_ name: String, _ why: String, isAllowed: Bool) -> Self {
+        Self(.permissions, name, note: why, .info, value: isAllowed ? "Allowed" : "Not allowed")
     }
 
     static func keepHistory(_ days: Int, _ name: String) -> Self {
@@ -336,7 +336,7 @@ extension AppModel {
         rows.append(row(.remembers(values.remembers, profile.name), \.remembers).section("Memory"))
         if !forAI { rows += keptRows }
         rows.append(SettingRow(.deleteMyData(), [.act("Delete…", asks: .deletingEverything(from: .phone)) { [self] in try await deleteEverything() }]).section())
-        rows += Permission.allCases.map { SettingRow(.permission($0, isAllowed: allowed.contains($0))) }
+        rows += Permission.allCases.map { SettingRow(.permission($0.name, $0.why, isAllowed: allowed.contains($0))) } + [SettingRow(.permission(Alerts.name, Alerts.why, isAllowed: planner.alerts.permission == .allowed))]
         return forAI ? rows : rows + [aboutPermissions]
     }
 

@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaCore
+import SamanthaSession
 import SwiftUI
 import Synchronization
 
@@ -48,7 +49,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         item.button?.setAccessibilityLabel(title)
         item.button?.toolTip = title
         if let line = updates.state.menuLine(name), line.act == nil { updateLine?.title = line.words }
-        if let inMenu, inMenu.question != nil, pill?.question == nil || pill?.number != inMenu.number { menu.cancelTracking() }
+        if let inMenu, inMenu.question != nil && (pill?.question == nil || pill?.number != inMenu.number) || inMenu.due != nil && inMenu.due != pill?.due { menu.cancelTracking() }
         let isSettled = pill.map(model.isPutAway) ?? false, rate = isStill || isSettled ? 1 : Self.framesPerSecond
         isMoving = look.moves && !isSettled && (!isStill || pill?.question != nil)
         draw(rate)
@@ -97,6 +98,9 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         }, answer: { [model, menu] in
             menu.cancelTracking()
             model.answer($0, to: $1)
+        }, settle: { [model, menu] in
+            menu.cancelTracking()
+            model.settle($1, $0)
         }) else { return nil }
         inMenu = pill
         let host = NSHostingView(rootView: head.frame(width: Self.headWidth, alignment: .leading))
@@ -139,6 +143,8 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
                 MenuAction("Activate lock", key: "l", isReady ? { model.choose(.lock) } : nil),
             ],
             [
+                model.planner.next().map { MenuAction("Next: \($0.entry.title.cut(to: 28)), \($0.entry.time(of: $0.at))") },
+                MenuAction("Schedule…", key: "s") { model.openSchedule() },
                 MenuAction("History…", key: "y") { model.openHistory(.conversations) },
                 MenuAction("Settings…", key: ",") { model.openSettings(nil) },
                 MenuAction("Help") { model.openSettings(.help) },
@@ -230,10 +236,14 @@ struct MenuHead: View {
     let accentHex: String
     let press: (Pill.Button) -> Void
     let answer: (Bool, Int) -> Void
+    let settle: (Bool, Due) -> Void
 
-    init?(pill: Pill, accentHex: String, press: @escaping (Pill.Button) -> Void = { _ in }, answer: @escaping (Bool, Int) -> Void = { _, _ in }) {
+    init?(
+        pill: Pill, accentHex: String, press: @escaping (Pill.Button) -> Void = { _ in }, answer: @escaping (Bool, Int) -> Void = { _, _ in },
+        settle: @escaping (Bool, Due) -> Void = { _, _ in }
+    ) {
         guard pill.form != .thinking, !pill.text.isEmpty else { return nil }
-        (self.pill, self.accentHex, self.press, self.answer) = (pill, accentHex, press, answer)
+        (self.pill, self.accentHex, self.press, self.answer, self.settle) = (pill, accentHex, press, answer, settle)
     }
 
     var body: some View {
@@ -246,6 +256,8 @@ struct MenuHead: View {
             .padding(.horizontal, Self.inset)
             if let question = pill.question {
                 QuestionView(pill: pill, question: question, accent: Color(profile: accentHex), answer: { answer($0, pill.number) }).padding(.horizontal, Self.inset - 10)
+            } else if let due = pill.due, let choice = pill.choice {
+                Choices(no: choice.no, yes: choice.yes, accent: Color(profile: accentHex)) { settle($0, due) }.padding(.horizontal, Self.inset)
             } else if let button = pill.button {
                 Button(button.rawValue) { if !Pill.isPressedByHer { press(button) } }.buttonStyle(PillButton()).padding(.horizontal, Self.inset)
             }

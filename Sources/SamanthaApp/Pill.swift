@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", manageUsage = "Manage usage", signIn = "Sign in", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", useMacs = "Use the Mac’s", download = "Download", otherShortcut = "Choose another" }
+    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", manageUsage = "Manage usage", signIn = "Sign in", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", useMacs = "Use the Mac’s", download = "Download", otherShortcut = "Choose another", undo = "Undo" }
 
     var form: Band.Form
     var text = LiveText()
@@ -17,6 +17,7 @@ package struct Pill: Equatable {
     var answerBy: Date?
     var isAloud = true
     var isNews = false
+    private(set) var due: Due?
 
     package init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: [.problem, .muted].contains(form) ? text.aSentencePerLine : text).withoutLastDot(), detail, button, fraction)
@@ -54,17 +55,40 @@ package struct Pill: Equatable {
         self.init(.problem, notice.text, button: button)
     }
 
+    init(reminder due: Due, at now: Date = .now) {
+        let day = Timing.day(of: due.at, at: now), time = Timing.shown(due.at)
+        self.init(.needsYou, due.entry.title, detail: due.why.isEmpty ? "Reminder, \(time)" : "Due \(day == "today" ? "" : "\(day) ")at \(time), \(due.why)")
+        self.due = due
+    }
+
+    init(waiting due: Due) {
+        self.init(.paused, due.entry.title, detail: "Starts when you stop using the Mac")
+        self.due = due
+    }
+
+    init(changes: [Schedule.Change], at now: Date = .now) {
+        if changes.count == 1, let change = changes.first {
+            self.init(.speaking, change.entry.title, detail: change.kind == .deleted ? "Deleted" : change.entry.planned(at: now), button: .undo)
+        } else {
+            let kinds = Set(changes.map(\.kind)), what = kinds == [.added] ? "added" : kinds == [.deleted] ? "deleted" : "changed"
+            self.init(.speaking, "\(changes.count) \(what)", detail: changes.map(\.entry.title).formatted(), button: .undo)
+        }
+    }
+
+    static let done = "Done", later = "In 10 minutes"
+    var choice: (no: String, yes: String)? { due.map { $0.entry.errand == .remind ? (Self.later, Self.done) : ("Skip", "Start now") } }
+
     package static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
 
     var message: String? { form == .listening && !text.isEmpty ? nil : text.text }
 
-    var waitsForYou: Bool { isTyping || question != nil || button != nil }
+    var waitsForYou: Bool { isTyping || question != nil || button != nil || due != nil }
 
-    var mustShow: Bool { question != nil || isTyping || isNews || form == .problem || form == .speaking && !isAloud || (button != nil && button != .unmute) }
+    var mustShow: Bool { question != nil || due != nil || isTyping || isNews || form == .problem || form == .speaking && !isAloud || (button != nil && button != .unmute) }
 
-    var leavesByItself: Bool { mustShow && question == nil && !isTyping }
+    var leavesByItself: Bool { mustShow && question == nil && due?.entry.errand != .remind && !isTyping }
 
-    var leavesIconAlone: Bool { button == .disconnect }
+    var leavesIconAlone: Bool { button == .disconnect || due?.entry.errand == .act }
 
     static func phone(_ name: String, since: Date) -> Pill {
         Pill(.speaking, "Remote connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
@@ -99,6 +123,7 @@ struct PillView: View {
     var press: (Pill.Button) -> Void = { _ in }
     var type: (String?) -> Void = { _ in }
     var answer: (Bool, Int) -> Void = { _, _ in }
+    var settle: (Bool, Due) -> Void = { _, _ in }
     var drew: (CGRect) -> Void = { _ in }
 
     nonisolated static let stage = "stage"
@@ -120,6 +145,10 @@ struct PillView: View {
             .frame(minHeight: size.space(48))
             .fixedSize(horizontal: false, vertical: true)
             if let question = pill.question { QuestionView(pill: pill, question: question, accent: accent, answer: { answer($0, pill.number) }).id(pill.number).transition(change) }
+            if let due = pill.due, let choice = pill.choice {
+                Choices(no: choice.no, yes: choice.yes, accent: accent) { settle($0, due) }
+                    .padding(size.below).id(due.id).transition(change)
+            }
         }
         .font(.system(size: size.text(15.5)))
         .modifier(Glass())
@@ -201,10 +230,7 @@ struct QuestionView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .background(.primary.opacity(0.08), in: .rect(cornerRadius: size.space(12)))
             }
-            HStack(spacing: 8) {
-                button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: size.space(11)))
-                button(question.yes, true).foregroundStyle(.white).background(accent, in: .rect(cornerRadius: size.space(11)))
-            }
+            Choices(no: question.no, yes: question.yes, accent: accent, answer: answer)
             TimelineView(.animation(minimumInterval: 1 / 30, paused: pill.answerBy == nil)) { timeline in
                 Capsule().fill(.primary.opacity(0.14)).frame(height: 3)
                     .overlay { Capsule().fill(accent).scaleEffect(x: pill.timeLeft(at: timeline.date), anchor: .leading) }
@@ -212,7 +238,20 @@ struct QuestionView: View {
             }
             .accessibilityHidden(true)
         }
-        .padding(.init(top: size.space(2), leading: size.space(14), bottom: size.space(14), trailing: size.space(14)))
+        .padding(size.below)
+    }
+}
+
+struct Choices: View {
+    let no: String, yes: String, accent: Color
+    let answer: (Bool) -> Void
+    @Environment(\.pillSize) private var size
+
+    var body: some View {
+        HStack(spacing: 8) {
+            button(no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: size.space(11)))
+            button(yes, true).foregroundStyle(.white).background(accent, in: .rect(cornerRadius: size.space(11)))
+        }
     }
 
     private func button(_ title: String, _ yes: Bool) -> some View {

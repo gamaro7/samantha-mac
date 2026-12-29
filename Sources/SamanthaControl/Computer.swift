@@ -644,7 +644,7 @@ public actor Computer: Hands {
         case .find:
             let app = try await frontApp()
             return Aim(action: action, app: app, context: plain(app, request))
-        case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .unlock: throw Problem("That isn't done with hands.")
+        case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .schedule, .plan, .replan, .unplan, .unlock: throw Problem("That isn't done with hands.")
         }
     }
 
@@ -660,9 +660,11 @@ public actor Computer: Hands {
         return Aim(action: action, app: app, context: plain(app, request), point: first.point, scrollers: places)
     }
 
-    private func plain(_ app: App, _ request: Request) -> ActionContext {
-        var context = ActionContext(request.origin, said: request.said, app: app.name)
-        (context.isOwn, context.place) = (app.isSamantha, request.words.place)
+    private func plain(_ app: App, _ request: Request) -> ActionContext { filled(ActionContext(request.origin, said: request.said, app: app.name), app, request) }
+
+    private func filled(_ context: ActionContext, _ app: App, _ request: Request) -> ActionContext {
+        var context = context
+        (context.isOwn, context.place, context.routine) = (app.isSamantha, request.words.place, request.words.routine)
         return context
     }
 
@@ -856,8 +858,7 @@ public actor Computer: Hands {
     func context(_ app: App, _ reading: Reading, _ request: Request) -> ActionContext {
         let window = reading.window ?? window(of: app), title = window?.label ?? ""
         let page = app.isBrowser && !reading.tree.hasPage ? window?.tab.page : nil
-        var context = ActionContext(request.origin, said: request.said, app: app.name, isBrowser: app.isBrowser, window: title, page: page, tree: reading.tree)
-        (context.isOwn, context.place) = (app.isSamantha, request.words.place)
+        var context = filled(ActionContext(request.origin, said: request.said, app: app.name, isBrowser: app.isBrowser, window: title, page: page, tree: reading.tree), app, request)
         if !app.isBrowser {
             let isEdited = window?.element(kAXCloseButtonAttribute)?.bool(kAXEditedAttribute) ?? window?.bool(kAXEditedAttribute)
             context.hasUnsavedWork = title.hasPrefix("●") ? true : isEdited
@@ -1026,7 +1027,7 @@ public actor Computer: Hands {
         case .update: return try await update()
         case .run(let command): return try await Shell.run(command)
         case .find(let words): return try find(words)
-        case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .unlock: break
+        case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .schedule, .plan, .replan, .unplan, .unlock: break
         }
         if SafetyGate.copies(aim.action, aim.context) { copied = request.words.id }
         if sends, !wasOff {

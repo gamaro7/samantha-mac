@@ -260,7 +260,7 @@ struct Memories: View {
     }
 }
 
-private struct Empty: View {
+struct Empty: View {
     let title: String, symbol: String, detail: String, button: String?
     let action: () -> Void
 

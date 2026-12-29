@@ -31,6 +31,8 @@ public actor Session {
         public var doing = ""
         public var steps: [String] = []
         public var isWorking = false
+        public var reminders: [Due] = []
+        public var routine: Due?
 
         public init(profile: Profile) { self.profile = profile }
     }
@@ -44,6 +46,7 @@ public actor Session {
         case happened(Moment)
         case conversationEnded
         case face(FaceWish)
+        case planned(Schedule.Change)
     }
 
     public struct Habits: Equatable, Sendable {
@@ -51,7 +54,7 @@ public actor Session {
         public var wakesByName = true
         public var awake = Duration.seconds(300)
         public var mayBeInterrupted = true
-        public var mayRunCommands = false
+        public var mayRunCommands = false, asksEveryTime = false
         public var writesIn: String?
         public var learns = true
         public init() {}
@@ -67,6 +70,7 @@ public actor Session {
         var apart = Duration.seconds(4 * 3_600)
         var quiet = Duration.seconds(2)
         var face = Duration.seconds(3)
+        var calm = Duration.seconds(30)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -85,6 +89,8 @@ public actor Session {
     private let limits: WorkLimits
     private let history: History?
     private let lessons: Lessons?
+    private let schedule: Schedule?
+    private let isInUse: @Sendable () async -> Bool
     private let mayAsk: @Sendable () async -> Bool
 
     private var status: Status {
@@ -116,7 +122,7 @@ public actor Session {
         var said = "", meaning: HeardAnswer.Meaning?
     }
     private var turnedDown: TurnedDown?
-    private var openTask: UUID?
+    private var openTask: (id: UUID, said: String)?
 
     private struct Work: Sendable {
         var request: UserRequest
@@ -150,6 +156,8 @@ public actor Session {
         var parting: SpokenControl?
         var tried: String?
         var stoppedFor = ""
+        var before = ""
+        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, hasDoubted = false
         mutating func leave(for place: String) {
             defer { self.place = place }
             guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
@@ -163,6 +171,7 @@ public actor Session {
             if let left, left > lastNew { self.left = nil }
         }
         mutating func forgetPictures() { for index in rounds.indices where index != left { rounds[index].screenshot = nil } }
+        var allSaid: String { before.isEmpty ? request.said : before + "\n" + request.said }
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
     private struct Held: Sendable {
@@ -204,7 +213,12 @@ public actor Session {
     private var replies = 0
     private var asking: Task<Void, Never>?
     private var watching: Task<Void, Never>?
-    private var isHearing = false, isFaceUp = false, isCovered = false
+    private var isHearing = false, isFaceUp = false, isCovered = false, isLocked = false
+    private var keeping: [Task<Void, Never>] = []
+    private var lookedAt: Date?, whys: [Int: String] = [:], settled: [Int: Date] = [:]
+    private var wanted: Int?, tries: [Int: Int] = [:]
+    private var blockedSince: ContinuousClock.Instant?
+    private var isVisiting = false
     private var device: String?
     private var own: [OwnSetting] = []
     private let settings: @Sendable () async -> [OwnSetting]
@@ -228,13 +242,14 @@ public actor Session {
 
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
-        hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil,
-        clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
+        hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil,
+        isInUse: @escaping @Sendable () async -> Bool = { false }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
         settings: @escaping @Sendable () async -> [OwnSetting] = { [] }
     ) {
         (self.clock, self.settings, self.date, openedAt, beganAt) = (clock, settings, date, date(), clock.now())
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
         (self.hands, self.waits, self.limits, self.history, self.lessons, self.mayAsk) = (hands, waits, limits, history, lessons, mayAsk)
+        (self.schedule, self.isInUse) = (schedule, isInUse)
         status = Status(profile: active)
         (updates, send) = AsyncStream.makeStream()
     }
@@ -351,6 +366,7 @@ public actor Session {
 
     public func showsFace(_ isUp: Bool) { isFaceUp = isUp }
     public func wearsCover(_ isUp: Bool) { isCovered = isUp }
+    public func isMacLocked(_ isLocked: Bool) { self.isLocked = isLocked }
     public func isUsed(from device: String?) { self.device = device }
 
     public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
@@ -396,6 +412,12 @@ public actor Session {
     static let spokeOnThePhone = "The user spoke into their paired device, so this is for you."
     static let leftOutHerName = " They didn't say your name. Settle first who they were talking to: you, or a person in the room or on the phone. If it was a person, call ignore and write nothing."
     static let whileFaceToFace = " Words about when you come up, go away or show your work are for you."
+
+    static func planned(_ count: Int, for request: UserRequest) -> String {
+        guard request.routine == nil else { return "" }
+        return (count == 0 ? "" : " \(count == 1 ? "One thing is" : "\(count) things are") on your schedule: look there before you say what is or isn't planned.")
+            + (RequestKind.saysHowOften(request.said) ? " They said how often, so that is for your schedule, not for now, unless it is something to write down or to keep in an app they named." : "")
+    }
 
     private func you(from place: UserRequest.Place) -> String {
         let device = device.map { ", \(Snapshot.quote($0, 60))," } ?? ""
@@ -520,6 +542,8 @@ public actor Session {
         status.notice = nil
         status.heard = LiveText(final: text)
         let profile = status.profile, words = WakePhrase(profile).withoutName(text)
+        if !status.reminders.isEmpty, let answer = ReminderAnswer.parse(words, isForHer: isForHer) { return await answered(answer) }
+        isVisiting = false
         if isGliding, Glide.isPaused(by: words) { return await stop() }
         let control = control(in: text, isForHer: isForHer)
         switch control {
@@ -803,6 +827,7 @@ public actor Session {
     private func letGo() {
         guard let left = held else { return }
         held = nil
+        ended(left.work, trouble: Self.stoppedRoutine)
         memory.add(
             asked: Snapshot.turn(left.work.request.said, on: left.place, at: date()),
             answered: Snapshot.did((left.work.ended + [Self.notFinished]).joined(separator: ", ")))
@@ -926,6 +951,7 @@ public actor Session {
 
     private func wake() async {
         memoryTimer?.cancel()
+        isVisiting = false
         status.heard = LiveText()
         isWakeCertain = true
         readAhead()
@@ -973,7 +999,7 @@ public actor Session {
     private func rest(until deadline: ContinuousClock.Instant? = nil) async {
         guard reply == nil, waiting == nil, status.state != .asleep else { return }
         if !status.hears, held == nil { return await sleep(nil, because: .muted) }
-        keepAwake(until: deadline)
+        keepAwake(until: deadline ?? (isVisiting ? clock.now() + waits.answer : nil))
         await enter(held == nil ? .listening : .paused, hasIgnored: deadline != nil)
     }
 
@@ -1044,7 +1070,11 @@ public actor Session {
         }
         held = nil
         await endReply()
-        if let openTask { next.request.isPart(of: openTask) }
+        if let openTask {
+            next.request.isPart(of: openTask.id)
+            next.before = openTask.said
+        }
+        if !status.reminders.isEmpty { next.results.append(Self.ringing(status.reminders)) }
         await start(next, before: before)
     }
 
@@ -1096,6 +1126,7 @@ public actor Session {
                 await learnFromWork()
                 return await finish(id)
             case .problem(let problem):
+                work?.trouble = problem.text
                 status.notice = problem
                 return await finish(id)
             case .ignored:
@@ -1105,8 +1136,9 @@ public actor Session {
                 }
                 return await overlook(before)
             case .resumed: return await resume()
-            case .stuck: return await giveBack()
+            case .stuck: return await giveBack(id)
             case .declined(let words):
+                work?.trouble = words
                 if !status.steps.isEmpty { status.steps.removeLast() }
                 work?.isAsking = words.hasSuffix(Self.whatToChange)
                 await enter(.thinking)
@@ -1114,7 +1146,7 @@ public actor Session {
                 return await finish(id)
             case .again(let asked):
                 isLookAsked = asked
-                guard let work, !work.limits.isReached else { return await giveBack() }
+                guard let work, !work.limits.isReached else { return await giveBack(id) }
                 if status.state != .speaking { await enter(.thinking) }
             }
         }
@@ -1151,9 +1183,13 @@ public actor Session {
         if reply?.sentences.isEmpty == true || isVoiceDone { await completeReply() }
     }
 
-    private func giveBack() async {
+    private func giveBack(_ id: Int) async {
         guard let work else { return }
         let isFailing = work.limits.keepsFailing
+        if work.routine != nil {
+            self.work?.trouble = isFailing ? work.problem ?? Self.keptFailing : Self.tookTooLong
+            return await finish(id)
+        }
         await setAside(work, because: Self.gaveBack)
         await announce(isFailing ? Self.keepsFailing(work.problem) : Self.tooLong)
     }
@@ -1221,11 +1257,12 @@ public actor Session {
         let screenshot = picture.map { TurnInput.Screenshot(jpeg: $0.jpeg) }
         var input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
         (input.isSeeing, input.mustAnswer) = (shown != nil || pictured != nil, now.looks.isOver)
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
+        let told = now.results
         now.results = []
         work = now
 
@@ -1260,7 +1297,15 @@ public actor Session {
         } catch {
             guard reply?.id == id else { return .gone }
             if let tried = now.tried, case .notConnected? = error as? BrainError { return .problem(Notice(tried)) }
-            return .problem(Self.notice(for: error))
+            guard now.routine != nil, !now.rounds.isEmpty || !lines.isEmpty, now.again < Self.mostAgain, (error as? BrainError)?.mayPass == true else { return .problem(Self.notice(for: error)) }
+            work?.again += 1
+            try? await clock.sleep(Self.beforeAgain)
+            guard reply?.id == id else { return .gone }
+            next = .again(isLookAsked: isLookAsked)
+            if lines.isEmpty {
+                work?.results.insert(contentsOf: told, at: 0)
+                return next!
+            }
         }
         guard reply?.id == id, !Task.isCancelled else { return .gone }
         if lines.isEmpty { return .problem(Self.noAnswer) }
@@ -1412,6 +1457,7 @@ public actor Session {
                 happened(.did, action.did(on: nil), detail: how)
                 note(action.line, "saved")
                 return nil
+            case .schedule, .plan, .replan, .unplan: return await arrange(action, id, &failure)
             default: break
             }
             work?.asked.append(action)
@@ -1539,6 +1585,296 @@ public actor Session {
         }
     }
 
+    static let notKept = "Nothing can be planned here."
+
+    private func arrange(_ action: Action, _ id: Int, _ failure: inout String?) async -> Next? {
+        func note(_ result: String) { work?.results.append(Snapshot.result(of: action.line, result)) }
+        guard let schedule, let work else {
+            note("failed. \(Self.notKept)")
+            return .again(isLookAsked: false)
+        }
+        if action == .schedule {
+            self.work?.knowsTheSchedule = true
+            note(await schedule.written(ringing: Set(status.reminders.map(\.id))))
+            return .again(isLookAsked: false)
+        }
+        let ending = await settle(await planned(action, work, schedule))
+        guard reply?.id == id else { return .gone }
+        switch ending {
+        case .text(let text):
+            note(text)
+            return nil
+        case .declined(let words): return .declined(words)
+        case .problem(let problem, _):
+            note("failed. \(problem)")
+            failure = problem
+            return .again(isLookAsked: false)
+        default: return nil
+        }
+    }
+
+    private func planned(_ action: Action, _ work: Work, _ schedule: Schedule) async -> ActionOutcome {
+        var rules = ControlRules(), context = ActionContext(.ai, said: work.allSaid, app: "Samantha"), judged = action
+        rules.asksEveryTime = habits.asksEveryTime
+        (context.place, context.routine) = (work.request.place, work.request.routine)
+        do throws(Problem) {
+            switch action {
+            case .plan(let errand, let text, let asked) where !work.hasDoubted:
+                guard let doubt = await schedule.doubt(errand, text, asked, said: work.allSaid, besides: work.planned, isKnown: work.knowsTheSchedule) else { break }
+                self.work?.hasDoubted = true
+                return .problem(doubt)
+            case .replan(let id, let text, let asked, _) where work.planned.contains(id):
+                judged = .plan(try await schedule.entry(id).errand, text: text, asked)
+            case .replan(let id, _, _, _), .unplan(let id):
+                let entry = try await schedule.entry(id)
+                context.target = .init(entry.kind, entry.title)
+            default: break
+            }
+        } catch { return .problem(error.text) }
+        switch SafetyGate(rules).decide(judged, context) {
+        case .allow: return await plan(action, work, schedule)
+        case .ask(let risk): return .question(Question(about: action, risk, context)) { await self.plan(action, work, schedule) }
+        case .refuse(let why): return .problem(why)
+        }
+    }
+
+    private func plan(_ action: Action, _ work: Work, _ schedule: Schedule) async -> ActionOutcome {
+        let now = date(), change: Schedule.Change
+        do throws(Problem) {
+            switch action {
+            case .plan(let errand, let text, let asked):
+                try asked.check(against: work.allSaid)
+                let timing = try asked.timing(at: now).get()
+                guard !work.isSecret, !Secret.isPrivate(text) else { return .problem("Passwords and codes are never kept.") }
+                if let same = await schedule.same(errand, text, timing), work.planned.contains(same.id) { return .text(Schedule.written(.init(kind: .added, entry: same), at: now)) }
+                change = .init(kind: .added, entry: try await schedule.add(errand, text, timing, said: work.allSaid))
+                self.work?.planned.insert(change.entry.id)
+            case .replan(let id, let text, let asked, let isOn):
+                try asked.check(against: work.allSaid)
+                let old = try await schedule.entry(id), isRinging = status.reminders.contains { $0.id == id }
+                if isRinging, old.timing.repeats != .once, text.isEmpty, isOn == nil, asked.repeats == nil {
+                    guard let later = try asked.timing(at: now).get().next(after: now) else { return .problem("That time has passed.") }
+                    await putOff(id, until: later)
+                    return .text("it comes again \(LocalTime.now(later)), and its usual times stay")
+                }
+                let timing = asked.isEmpty ? old.timing : try asked.changing(old.timing, at: now).get()
+                change = .init(kind: .changed, entry: try await schedule.change(id) { entry in
+                    if !text.isEmpty { (entry.text, entry.name, entry.said, entry.maySend) = (text, "", work.allSaid + "\n" + text, nil) }
+                    (entry.timing, entry.isOn) = (timing, isOn ?? (asked.isEmpty ? entry.isOn : true))
+                }, old: old)
+            case .unplan(let id):
+                let old = try await schedule.delete(id)
+                change = .init(kind: .deleted, entry: old, old: old)
+            default: return .done
+            }
+        } catch { return .problem(error.text) }
+        send.yield(.planned(change))
+        happened(.did, action.did(on: nil), detail: change.entry.title)
+        let result = Schedule.written(change, at: now) + (isHalfOpen(action, work) ? ". \(Self.whichHalf(change.entry.timing))" : "")
+        let isNewWork = switch action { case .plan: true; case .replan(_, let text, _, _): !text.isEmpty; default: false }
+        guard isNewWork, change.entry.errand == .act, let sending = RequestKind.message(in: change.entry.text) ?? RequestKind.message(in: work.allSaid) else { return .text(result) }
+        let mayIt = await mayItSend(change.entry, sending, schedule)
+        return .text("\(result). \(mayIt ? Self.sendsAlone : Self.asksEachTime)")
+    }
+
+    private func isHalfOpen(_ action: Action, _ work: Work) -> Bool {
+        switch action {
+        case .replan(let id, _, _, _) where work.planned.contains(id): false
+        case .plan(_, _, let asked), .replan(_, _, let asked, _): asked.minutes == nil && !asked.time.isEmpty && !RequestKind.saysWhichHalf(work.allSaid)
+        default: false
+        }
+    }
+
+    private static func whichHalf(_ timing: Timing) -> String {
+        "They didn’t say which half of the day, and this is \(timing.clock), not \(timing.otherHalf). If the other fits better what it is for, change it with replan before you tell them"
+    }
+
+    static let sendsAlone = "The user allowed it to send that message without asking each time"
+    static let asksEachTime = "The app asks the user each time before it sends the message, so don’t ask them about that"
+
+    private func mayItSend(_ entry: Entry, _ sending: Sending, _ schedule: Schedule) async -> Bool {
+        let question = Question(before: sending, entry.timing.oftenInASentence)
+        guard let verdict = await verdict(on: question) else { return false }
+        happened(.question, question.text, detail: verdict.kept)
+        await enter(.thinking)
+        guard verdict == .yes else { return false }
+        return (try? await schedule.change(entry.id) { $0.maySend = sending }) != nil
+    }
+
+    static let look = Duration.seconds(1)
+    private static let gap = 120.0, mostTries = 10, tryAgainAfter = 60.0
+    private static let passing = Set([BrainError.offline, .interrupted, .unavailable].map { notice(for: $0).text })
+    static let beforeAgain = Duration.seconds(20), mostAgain = 5
+    static let stoppedRoutine = "It was stopped before it was finished.", keptFailing = "It kept failing.", tookTooLong = "It took too long, so I stopped."
+    static let whileClosed = "while I wasn’t open", whileAsleep = "while this Mac was asleep", whileLocked = "while this Mac was locked", whileUsed = "as you were using the Mac"
+
+    public func keepSchedule() async {
+        guard let schedule, keeping.isEmpty else { return }
+        await schedule.tidy()
+        func everySecond(_ look: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
+            Task { [clock] in
+                while !Task.isCancelled {
+                    await look()
+                    try? await clock.sleep(Self.look)
+                }
+            }
+        }
+        keeping = [everySecond { await self.remind(from: schedule) }, everySecond { await self.startNext(from: schedule) }]
+    }
+
+    private func dueNow(on schedule: Schedule, _ errand: Errand) async -> (now: Date, due: [Due]) {
+        let now = date(), due = await schedule.due(at: now), last = lookedAt
+        if errand == .remind { lookedAt = now }
+        for one in due where whys[one.id] == nil && now.timeIntervalSince(one.at) > Self.gap {
+            whys[one.id] = one.at < openedAt ? Self.whileClosed : last.map { now.timeIntervalSince($0) > Self.gap && one.at > $0 } == true ? Self.whileAsleep : isLocked ? Self.whileLocked : ""
+        }
+        return (now, due.filter { $0.entry.errand == errand && settled[$0.id] != $0.at }.map { Due(entry: $0.entry, at: $0.at, why: whys[$0.id] ?? "") })
+    }
+
+    func remind(from schedule: Schedule) async {
+        let reminders = await dueNow(on: schedule, .remind).due
+        status.reminders.removeAll { shown in !reminders.contains { $0.id == shown.id && $0.at == shown.at } }
+        await remind(reminders.filter { one in !status.reminders.contains { $0.id == one.id } })
+    }
+
+    public var isNobodyHere: Bool { (isLocked || isCovered) && device == nil }
+
+    private func remind(_ new: [Due]) async {
+        guard !new.isEmpty else { return blockedSince = nil }
+        guard waiting == nil, !isNobodyHere else { return }
+        if isHearing {
+            let since = blockedSince ?? clock.now()
+            blockedSince = since
+            guard clock.now() - since > waits.calm else { return }
+        }
+        blockedSince = nil
+        status.reminders += new
+        send.yield(.chime(.question))
+        let sentence = Self.reminding(new)
+        guard reply == nil else {
+            reply?.news.append(Self.reminded(new))
+            return await sayMore(sentence)
+        }
+        let wasAsleep = status.state == .asleep
+        await announce(sentence, news: [Self.reminded(new)])
+        isVisiting = isVisiting || wasAsleep
+    }
+
+    static func reminding(_ due: [Due]) -> String {
+        let words = due.map { $0.entry.text.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) + "." }.joined(separator: " ")
+        return (due.count == 1 ? due[0].why.isEmpty ? "A reminder: " : "A reminder from earlier: " : "\(due.count) reminders: ") + words
+    }
+
+    private static func reminded(_ due: [Due]) -> String { "Due on your schedule, and you told the user: " + due.map { "number \($0.id), \(Snapshot.quote($0.entry.text, 200))" }.joined(separator: "; ") }
+
+    private static func ringing(_ due: [Due]) -> String {
+        reminded(due) + ". It shows until they answer. If they want to hear it again at another time, call schedule_change with its number and that time. If they talk about something else, leave it."
+    }
+
+    private func answered(_ answer: ReminderAnswer) async {
+        await endReply()
+        for due in status.reminders { await self.answer(reminder: due.id, answer) }
+        status.heard = LiveText()
+        let said = switch answer {
+        case .done: "Okay."
+        case .later(let minutes): "Okay, in \(minutes == 60 ? "an hour" : minutes == 1 ? "a minute" : minutes % 60 == 0 ? "\(minutes / 60) hours" : "\(minutes) minutes")."
+        }
+        await announce(said)
+    }
+
+    public func answer(reminder id: Int, _ answer: ReminderAnswer) async {
+        guard let schedule, let entry = try? await schedule.entry(id) else { return }
+        let now = date()
+        switch answer {
+        case .done:
+            let due = status.reminders.first { $0.id == id }
+            settled[id] = due?.at
+            await schedule.finish(id, .init(at: now, went: true, "You said done", note: due.map { note($0, now) } ?? ""))
+            happened(.did, "Reminder done", detail: entry.title)
+            settle(id)
+        case .later(let minutes): await putOff(id, until: now.addingTimeInterval(60 * Double(minutes)))
+        }
+    }
+
+    private func putOff(_ id: Int, until later: Date) async {
+        settled[id] = status.reminders.first { $0.id == id }?.at
+        try? await schedule?.putOff(id, until: later)
+        settle(id)
+    }
+
+    private func settle(_ id: Int) {
+        (whys[id], tries[id]) = (nil, nil)
+        status.reminders.removeAll { $0.id == id }
+        if status.routine?.id == id { status.routine = nil }
+    }
+
+    private func note(_ due: Due, _ began: Date) -> String {
+        guard began.timeIntervalSince(due.at) > Self.gap else { return "" }
+        return "\(LocalTime.apart(due.at, began)) late" + (due.why.isEmpty ? "" : ", \(due.why)")
+    }
+
+    public func run(routine id: Int) { wanted = id }
+
+    public func skip(routine id: Int) async {
+        guard let due = status.routine, due.id == id else { return }
+        settled[id] = due.at
+        await schedule?.finish(id, .init(at: date(), went: true, "You skipped it"))
+        settle(id)
+    }
+
+    func startNext(from schedule: Schedule) async {
+        let (now, due) = await dueNow(on: schedule, .act)
+        for missed in due where !Calendar.current.isDate(missed.at, inSameDayAs: now) {
+            settled[missed.id] = missed.at
+            await schedule.finish(missed.id, .init(at: missed.at, went: false, "Missed", note: missed.why))
+            settle(missed.id)
+        }
+        var next = due.first { Calendar.current.isDate($0.at, inSameDayAs: now) }
+        if let wanted, let entry = try? await schedule.entry(wanted) { next = due.first { $0.id == wanted } ?? Due(entry: entry, at: now) }
+        guard var next else { return status.routine = nil }
+        guard !isAtWork, !isHearing, blockedSince == nil else { return }
+        if wanted == nil {
+            guard !isLocked else { return }
+            let isTalkedTo = status.state != .asleep && turn.map { clock.now() - $0.at < waits.calm } == true
+            if await isInUse() || isTalkedTo {
+                if whys[next.id]?.isEmpty != false { whys[next.id] = Self.whileUsed }
+                return status.routine = next
+            }
+        }
+        guard !isAtWork, !isHearing else { return }
+        next.why = whys[next.id] ?? ""
+        await start(next, schedule)
+    }
+
+    private func start(_ due: Due, _ schedule: Schedule) async {
+        (wanted, settled[due.id]) = (nil, due.at)
+        do { try await schedule.begin(due.id) } catch { return failed(Notice(error.text)) }
+        whys[due.id] = nil
+        status.routine = nil
+        let wasAsleep = status.state == .asleep
+        if wasAsleep { await wake() }
+        isVisiting = wasAsleep
+        var work = Work(request: UserRequest(due.entry.said, routine: .init(maySend: due.entry.maySend)), limits: limits)
+        (work.routine, work.results) = ((due, date()), [Self.itIsTime(due.entry.text)])
+        happened(.did, "Started from the schedule", detail: due.entry.title)
+        await start(work)
+    }
+
+    static func itIsTime(_ text: String) -> String {
+        "The user planned this earlier, and it is due now. Do it now: \(Snapshot.quote(text, 1_000)). It is on your schedule already, so don’t add it again. "
+            + "They may not be at this Mac, so don’t ask anything you can settle yourself, and end by telling them the result in a sentence."
+    }
+
+    private func ended(_ work: Work, trouble: String?) {
+        guard let schedule, let (due, began) = work.routine else { return }
+        let mayPass = trouble.map(Self.passing.contains) == true && work.steps.isEmpty, tried = tries[due.id] ?? 0
+        let said = reply?.given ?? "", run = Entry.Run(at: began, went: trouble == nil, trouble ?? (said.isEmpty ? Self.doneAlready : said), note: note(due, began))
+        tries[due.id] = mayPass ? tried + 1 : nil
+        Task {
+            if mayPass, tried < Self.mostTries { try? await schedule.putOff(due.id, until: began.addingTimeInterval(Self.tryAgainAfter)) } else { await schedule.finish(due.id, run) }
+        }
+    }
+
     private static func refused(_ doing: String) -> String { "\(doing) (not done: the user didn't say yes)" }
 
     static let shownMoments = 60
@@ -1578,9 +1914,9 @@ public actor Session {
         await voice.say(sentence, as: status.profile.voice)
     }
 
-    private func announce(_ sentence: String) async {
+    private func announce(_ sentence: String, news: [String] = []) async {
         replies += 1
-        reply = Reply(id: replies, question: "")
+        reply = Reply(id: replies, question: "", news: news)
         reply?.isComplete = true
         await say(sentence, replies)
     }
@@ -1659,6 +1995,7 @@ public actor Session {
 
     private func completeReply() async {
         wasHers()
+        if let work { ended(work, trouble: work.trouble) }
         lastSpoken = reply?.spoken ?? ""
         remember()
         let parting = work?.steps.isEmpty == true && !hasAsked ? work?.parting : nil
@@ -1673,6 +2010,7 @@ public actor Session {
         guard reply != nil else { return }
         asking?.cancel()
         wasHers()
+        if isOver, let work { ended(work, trouble: reply?.isComplete == true ? work.trouble : Self.stoppedRoutine) }
         lastSpoken = reply?.spoken ?? ""
         if isOver { remember() }
         if isTalking { quietSince = clock.now() }
@@ -1684,7 +2022,7 @@ public actor Session {
         await voice.stop()
     }
 
-    private func leaveOpen() { openTask = work?.isAsking == true ? work?.request.task : nil }
+    private func leaveOpen() { openTask = work.flatMap { $0.isAsking ? ($0.request.task, $0.allSaid) : nil } }
 
     private func remember() {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }

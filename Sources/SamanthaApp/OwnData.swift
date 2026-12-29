@@ -14,6 +14,7 @@ struct OwnData {
     var history: URL { folder.appending(path: "History", directoryHint: .isDirectory) }
     var memories: URL { folder.appending(path: "Memories.json") }
     var lessons: URL { folder.appending(path: "Lessons.json") }
+    var schedule: URL { folder.appending(path: "Schedule.json") }
     var devices: URL { folder.appending(path: "Devices.json") }
     var passwordOfTheChipAlone: URL { folder.appending(path: "MacPassword") }
     private var caches: [URL] {

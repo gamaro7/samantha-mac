@@ -95,6 +95,12 @@ struct Note: View {
     }
 }
 
+struct ProblemText: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+}
+
 struct TryAgain: View {
     let problem: AppModel.Problem
     let model: AppModel

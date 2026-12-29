@@ -86,9 +86,7 @@ struct ProfileEditor: View {
                         Button(question.yes, role: .destructive) { finish { try model.delete(original.id) } }
                     } message: { Text(question.detail ?? "") }
             }
-            if let problem = problem ?? invalid {
-                Text(problem).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
+            if let problem = problem ?? invalid { ProblemText(problem) }
             Spacer()
             Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Save") { finish { try model.save(finished) } }

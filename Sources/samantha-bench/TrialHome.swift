@@ -23,14 +23,20 @@ struct TrialHome {
 
     func forgetSettings() { settings.removePersistentDomain(forName: Self.identifier) }
 
-    func useAI() throws {
-        guard let saved = UserDefaults(suiteName: Samantha.identifier)?.data(forKey: "connection") else { throw BenchError("Connect an AI in Samantha first") }
-        let connection = try JSONDecoder().decode(Connection.self, from: saved)
-        settings.set(saved, forKey: "connection")
-        if connection.provider != .local { try SavedKeys(settings: settings, folder: data).save(try Connections.savedKey(connection.provider), for: connection) }
+    func use(_ connection: Connection) throws {
+        settings.set(try JSONEncoder().encode(connection), forKey: "connection")
+        switch connection.provider {
+        case .local: break
+        case .claudePlan:
+            guard let program = ClaudeCode.find() else { throw BenchError("Install Claude Code and sign in to it with a plan") }
+            let programs = home.appending(path: ".local/bin")
+            try FileManager.default.createDirectory(at: programs, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: programs.appending(path: program.lastPathComponent), withDestinationURL: program)
+        default: try SavedKeys(settings: settings, folder: data).save(try Connections.savedKey(connection.provider), for: connection)
+        }
     }
 
-    func launch(_ app: URL, _ arguments: [String] = []) async throws -> NSRunningApplication {
+    nonisolated(nonsending) func launch(_ app: URL, _ arguments: [String] = []) async throws -> NSRunningApplication {
         let how = NSWorkspace.OpenConfiguration()
         (how.environment, how.arguments) = (["CFFIXED_USER_HOME": home.path], arguments)
         (how.createsNewApplicationInstance, how.activates, how.addsToRecentItems) = (true, false, false)

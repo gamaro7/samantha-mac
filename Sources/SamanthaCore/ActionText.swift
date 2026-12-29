@@ -47,6 +47,11 @@ extension Action {
         case .learn(let when, let how): "learn \(quote(when)) \(quote(how))"
         case .find(let words): "find \(quote(words))"
         case .goal(let goal, let left): "goal \(quote(goal)) \(quote(left))"
+        case .schedule: "schedule"
+        case .plan(let errand, let text, let asked): "plan \(errand.rawValue) \(quote(text))" + asked.line
+        case .replan(let entry, let text, let asked, let isOn):
+            "replan \(entry)" + (text.isEmpty ? "" : " text \(quote(text))") + asked.line + (isOn.map { " on \($0)" } ?? "")
+        case .unplan(let entry): "unplan \(entry)"
         case .cover: "cover"
         case .lock: "lock"
         case .update: "update"
@@ -103,7 +108,7 @@ extension Action {
     public func did(on screen: Snapshot?) -> String {
         let past = words(on: screen).past
         switch self {
-        case .open, .settings, .cover, .lock, .update, .window, .write, .run, .wait, .look, .history, .until, .face, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
+        case .open, .settings, .cover, .lock, .update, .window, .write, .run, .wait, .look, .history, .until, .face, .learn, .schedule, .plan, .replan, .unplan, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
         default: return screen.map { $0.app.isEmpty ? past : "\(past) in \($0.app)" } ?? past
         }
     }
@@ -153,6 +158,10 @@ extension Action {
         case .until: both("Working out the time", "Worked out the time")
         case .face(let wish): both("Showing", "Showed", wish == .show ? "myself" : "you your screen")
         case .learn(let when, _): both("Learning", "Learned", "“\(when.cut(to: 40))”")
+        case .schedule: both("Looking at", "Looked at", "the schedule")
+        case .plan(let errand, let text, _): both("Adding", "Added", "\(errand == .remind ? "a reminder" : "a routine"), “\(text.cut(to: 40))”")
+        case .replan: both("Changing", "Changed", "the schedule")
+        case .unplan: both("Deleting", "Deleted", "something on the schedule")
         case .say, .ask, .done, .ignore, .resume: both("Working on it", "Worked on it")
         }
     }

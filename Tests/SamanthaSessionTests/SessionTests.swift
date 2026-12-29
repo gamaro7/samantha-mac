@@ -8,10 +8,10 @@ import SamanthaTesting
 
 private let store = try! ProfileStore(builtIn: BuiltInProfiles.folder)
 
-private let unhurried = Duration.seconds(24 * 3_600)
+let unhurried = Duration.seconds(24 * 3_600)
 
 extension Session.Waits {
-    fileprivate static func untimed(memory: Duration = unhurried, answer: Duration = unhurried, firstWord: Duration = unhurried, glance: Duration = .zero) -> Self {
+    static func untimed(memory: Duration = unhurried, answer: Duration = unhurried, firstWord: Duration = unhurried, glance: Duration = .zero) -> Self {
         var waits = Self(memory: memory, answer: answer, firstWord: firstWord)
         (waits.follows, waits.face, waits.reading, waits.glance) = (unhurried, unhurried, unhurried, glance)
         return waits
@@ -19,29 +19,30 @@ extension Session.Waits {
 }
 
 extension Session.Habits {
-    fileprivate static var untimed: Self {
+    static var untimed: Self {
         var habits = Self()
         habits.awake = unhurried
         return habits
     }
 }
 
-private actor Script {
+actor Script {
     var replies: [String]
     var asked: [TurnInput] = []
-    var error: BrainError?
+    var error: BrainError?, errors: [Int: BrainError] = [:]
     private(set) var time: Duration
     init(_ replies: [String], error: BrainError? = nil, time: Duration = .zero) { (self.replies, self.error, self.time) = (replies, error, time) }
     func take(_ time: Duration) { self.time = time }
     func will(_ replies: [String]) { self.replies = replies }
+    func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
     func next(_ input: TurnInput) throws -> String {
         asked.append(input)
-        if let error { throw error }
+        if let error = error ?? errors[asked.count] { throw error }
         return replies.isEmpty ? "" : replies.removeFirst()
     }
 }
 
-private struct ScriptedBrain: Brain {
+struct ScriptedBrain: Brain {
     let script: Script
     func prepare(instructions: String, tools: Toolset?) async throws {}
     func interrupt() async {}
@@ -60,7 +61,7 @@ private struct ScriptedBrain: Brain {
     }
 }
 
-private actor Mouth: Voice, Ears {
+actor Mouth: Voice, Ears {
     var said: [(text: String, voice: String)] = []
     var stops = 0, skips = 0, freshStarts = 0, isHeld = false, attention = Attention.asleep, finishes = 0
     func say(_ sentence: String, as voice: String) { said.append((sentence, voice)) }
@@ -73,7 +74,7 @@ private actor Mouth: Voice, Ears {
     var sentences: [String] { said.map(\.text) }
 }
 
-private struct Stage {
+struct Stage {
     let session: Session
     let mouth = Mouth()
     let script: Script
@@ -179,6 +180,7 @@ private struct Stage {
         var moments: [String] = []
         var answers: [String] { moments.filter { $0.hasPrefix("question ") } }
         var conversationsEnded = 0, wishes: [FaceWish] = []
+        var planned: [Schedule.Change] = []
         var states: [Session.State] = [], questions: [String] = [], doing: [String] = []
         func add(_ update: Session.Update) {
             switch update {
@@ -192,24 +194,30 @@ private struct Stage {
             case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail, moment.by.map { "by \($0)" }].compactMap(\.self).joined(separator: " "))
             case .conversationEnded: conversationsEnded += 1
             case .face(let wish): wishes.append(wish)
+            case .planned(let change): planned.append(change)
             }
         }
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), history: History? = nil, lessons: Lessons? = nil, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: Bool = true, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil, isInUse: @escaping @Sendable () async -> Bool = { false }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: Bool = true, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
         script = Script(replies, error: error, time: delay)
         log = Log()
         hands = Hands(log)
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, clock: clock, date: date, mayAsk: { mayAsk }, settings: settings)
+            brain: ScriptedBrain(script: script), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, schedule: schedule, isInUse: isInUse, clock: clock, date: date, mayAsk: { mayAsk }, settings: settings)
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
     func hear(_ text: String) async {
         await session.heard(.started)
         await session.heard(.finished(text, lastSound: .now))
+    }
+
+    func wakeAndHear(_ text: String) async {
+        await session.listen()
+        await hear(text)
     }
 
     func until(_ what: Comment, _ check: () async -> Bool) async { await eventually(what, check) }

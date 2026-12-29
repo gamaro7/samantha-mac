@@ -46,9 +46,15 @@ public struct ActionContext: Equatable, Sendable {
     public var hasCopied = false
     public var isCheckedByFaceID = false
     public var isLocked = false
+    public var routine: Routine?
 
     var thread: String { window.replacing(/\(\d+\)/, with: "").filter { $0.isLetter || $0.isNumber }.lowercased() }
     public var conversation: String { ([thread] + recipients.sorted()).joined(separator: "\n") }
+
+    public struct Routine: Equatable, Sendable {
+        let maySend: Sending?
+        public init(maySend: Sending?) { self.maySend = maySend }
+    }
 
     public enum KeyMenu: Equatable, Sendable { case unread, none, item([String]) }
 

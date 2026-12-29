@@ -79,6 +79,7 @@ public struct SafetyGate: Sendable {
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
         if risk == .grant { return isGiven(acted(action, c)?.label ?? "", c) }
+        if risk == .send, let routine = c.routine { return isSentAhead(routine.maySend, action, c) }
         guard risk.mustBeNamed, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
         if risk == .send, !isForThoseNamed(c) { return false }
         let named = if case .menu(let path) = action { path.last } else { c.named(by: action)?.label }
@@ -102,16 +103,26 @@ public struct SafetyGate: Sendable {
     private func isForThoseNamed(_ c: ActionContext) -> Bool {
         let place = Set(names(c) + Words.normalized(c.app))
         let named = RequestKind.people(in: c.said.replacing(Self.quotes, with: "")).map { Set($0).subtracting(place) }.filter { !$0.isEmpty }
-        guard !named.isEmpty else { return true }
-        let said = Set(Self.addresses(in: c.said))
-        return !c.recipients.isEmpty && c.recipients.allSatisfy { recipient in
+        return named.isEmpty || isFor(named, Self.addresses(in: c.said), c)
+    }
+
+    private func isSentAhead(_ sending: Sending?, _ action: Action, _ c: ActionContext) -> Bool {
+        guard let sending, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
+        let here = Set(names(c) + Words.normalized(c.app)), people = sending.people.map { Set(Words.normalized($0).map(Self.plain)) }.filter { !$0.isEmpty }
+        return !people.isEmpty && Words.normalized(sending.app).allSatisfy(here.contains) && isFor(people, Self.addresses(in: sending.people.joined(separator: " ")), c)
+    }
+
+    private func isFor(_ named: [Set<String>], _ said: [String], _ c: ActionContext) -> Bool {
+        !c.recipients.isEmpty && c.recipients.allSatisfy { recipient in
             let addresses = Self.addresses(in: recipient), shown = Set(Risk.split(recipient))
-            guard addresses.isEmpty else { return said.isSuperset(of: addresses) }
+            guard addresses.isEmpty else { return Set(said).isSuperset(of: addresses) }
             return !shown.isEmpty && named.contains { $0.isSubset(of: shown) || shown.isSubset(of: $0) }
         }
     }
 
-    private static func addresses(in text: String) -> [String] { text.matches(of: /[^\s<>()\[\],;:"“”]+@[^\s<>()\[\],;:"“”]+/).map { $0.output.lowercased().trimmingCharacters(in: .punctuationCharacters) } }
+    static func plain(_ word: String) -> String { word.folding(options: .diacriticInsensitive, locale: nil) }
+
+    static func addresses(in text: String) -> [String] { text.matches(of: /[^\s<>()\[\],;:"“”]+@[^\s<>()\[\],;:"“”]+/).map { $0.output.lowercased().trimmingCharacters(in: .punctuationCharacters) } }
 
     private func written(_ action: Action, _ c: ActionContext) -> String? {
         switch action {
@@ -120,7 +131,7 @@ public struct SafetyGate: Sendable {
         }
     }
 
-    private static var quotes: Regex<(Substring, Substring)> { /[“"]([^”"]+)[”"]/ }
+    static var quotes: Regex<(Substring, Substring)> { /[“"]([^”"]+)[”"]/ }
 
     private func isQuoted(_ text: String?, in said: String) -> Bool {
         let quoted = said.matches(of: Self.quotes).map { Words.normalized(String($0.output.1)) }
@@ -140,7 +151,7 @@ public struct SafetyGate: Sendable {
 
     private func judge(_ action: Action, _ c: ActionContext) -> Decision {
         switch action {
-        case .say, .ask, .done, .ignore, .resume, .look, .find, .wait, .point, .circle, .arrow, .clear, .scroll, .glide, .hover, .window, .settings, .history, .until, .face, .learn, .goal: return .allow
+        case .say, .ask, .done, .ignore, .resume, .look, .find, .wait, .point, .circle, .arrow, .clear, .scroll, .glide, .hover, .window, .settings, .history, .until, .face, .learn, .goal, .schedule: return .allow
         case .read: return isSecure(c.target, evenShown: true) ? Self.noPasswords : .allow
         case .copy: return isSecure(c.focus, evenShown: true) ? Self.noPasswords : .allow
         case .open(let name): return settle(isStandIn(c.opening, for: name) ? .substitute : risk(opening: c.opening, c), c)
@@ -164,8 +175,17 @@ public struct SafetyGate: Sendable {
         case .cover: return isNamed(Self.covering, c) ? .allow : isNamed(Self.locking, c) ? Self.locksInstead : .ask(.cover)
         case .lock: return isNamed(Self.locking, c) ? .allow : .ask(.lock)
         case .update: return c.place == .mac && (c.origin == .user || RequestKind.wishesForAnUpdateOfHers(c.said.replacing(Self.quotes, with: ""))) ? .allow : .ask(.update)
+        case .plan(.remind, _, _) where c.origin == .ai && RequestKind.isForAnApp(c.said.replacing(Self.quotes, with: "")): return .refuse("the user wants it in the app they named, not on your schedule. Do it there, or tell them that it can’t be done there")
+        case .plan: return planned(RequestKind.givesATime, c)
+        case .replan: return planned({ RequestKind.changesThePlan($0, of: c.target) }, c)
+        case .unplan where c.origin == .ai && RequestKind.leavesOut(c.target, c.said): return .refuse("this is a routine, and the user said reminders, so leave it")
+        case .unplan: return planned({ RequestKind.deletesFromThePlan($0, c.target) }, c)
         case .unlock: return c.origin == .user && c.place == .phone && c.isCheckedByFaceID && c.isLocked ? .allow : Self.onlyThePhoneUnlocks
         }
+    }
+
+    private func planned(_ isSaid: (String) -> Bool, _ c: ActionContext) -> Decision {
+        c.origin == .user || c.routine == nil && !rules.asksEveryTime && isSaid(c.said.replacing(Self.quotes, with: "")) ? .allow : .ask(.schedule)
     }
 
     private static let covering = ["cover", "hid", "black", "blank", "block", "shield"], locking = ["lock", "secure"]
@@ -414,12 +434,14 @@ public struct SafetyGate: Sendable {
         "messages", "whatsapp", "slack", "telegram", "discord", "teams", "signal", "messenger", "wechat", "skype", "zoom", "instagram", "x", "linkedin",
         "facebook",
     ]
+    private static let mails: Set<String> = ["mail", "gmail", "outlook", "imessage"]
+    static func sendsMessages(_ app: String) -> Bool { messengers.contains(app) || mails.contains(app) }
     private static let sendingFields = ScreenTree.messageWords.subtracting(["body"])
     private func isMessenger(_ c: ActionContext) -> Bool { isChat(c) || Assistant.isApp(c.app) || names(c).contains(where: Assistant.isApp) }
     private func isChat(_ c: ActionContext) -> Bool { names(c).contains(where: Self.messengers.contains) }
     private func names(_ c: ActionContext) -> [String] { c.site.map { Website.names(of: $0).flatMap(\.self) } ?? Words.normalized(c.app) }
 
-    private static let editors: Set<String> = [
+    static let editors: Set<String> = [
         "notes", "textedit", "pages", "numbers", "keynote", "word", "excel", "powerpoint", "mail", "outlook", "xcode", "stickies", "reminders",
         "obsidian", "finder", "calendar",
     ]

@@ -53,7 +53,7 @@ public enum RequestKind {
         return words.contains(where: places.contains)
     }
 
-    private static let fillers = openings.union(["hi", "hello", "sorry", "hmm", "hm", "like", "yes", "yeah", "sure", "i'd", "quickly"]).subtracting(["go"])
+    static let fillers = openings.union(["hi", "hello", "sorry", "hmm", "hm", "like", "yes", "yeah", "sure", "i'd", "quickly"]).subtracting(["go"])
     private static let acting = verbs.subtracting(["show", "read", "summarize", "summarise", "check", "look", "order"])
         .union([
             "go", "visit", "watch", "listen", "join", "follow", "subscribe", "share", "call", "text", "email", "ask", "quit", "exit", "publish", "merge", "push",
@@ -65,7 +65,7 @@ public enum RequestKind {
     private static let notAPlace: Set<String> = [
         "your", "my", "our", "their", "his", "her", "this", "that", "general", "theory", "balance", "fact", "short", "particular", "any", "other",
     ]
-    private static let questionStarts: Set<String> = ["what", "why", "how", "which", "who", "where", "when", "hypothetically", "theoretically", "suppose", "imagine"]
+    static let questionStarts: Set<String> = ["what", "why", "how", "which", "who", "where", "when", "hypothetically", "theoretically", "suppose", "imagine"]
     private static let doneThings: Set<String> = ["it", "that", "this", "so", "again"]
     private static let askingNext: Set<String> = [
         "me", "us", "what", "how", "why", "who", "where", "when", "if", "whether", "about", "out", "to", "you", "i", "we", "they", "these", "those", "not",
@@ -73,7 +73,7 @@ public enum RequestKind {
 
     public static func onlyAsks(_ request: String) -> Bool { !sentences(of: request).contains(where: isOrdered) }
 
-    private static func sentences(of text: String) -> [String] { text.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).map { String($0.output) } }
+    static func sentences(of text: String) -> [String] { text.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).map { String($0.output) } }
 
     private static func isOrdered(_ sentence: String) -> Bool { isOrdered(sentence, to: []) }
 
@@ -193,7 +193,6 @@ public enum RequestKind {
             let words = Words.tokens(sentence)
             func isCapital(_ i: Int) -> Bool { sentence[words[i].range].first?.isUppercase == true && words[i].word.prefix { $0 != "'" } != "i" }
             func isCut(before i: Int) -> Bool { sentence[words[i - 1].range.upperBound..<words[i].range.lowerBound].contains { !$0.isWhitespace && !"@.".contains($0) } }
-            func plain(_ word: String) -> String { word.folding(options: .diacriticInsensitive, locale: nil) }
             func named(from start: Int) -> Set<[String]> {
                 var i = start, person = 0, all: [(word: String, isCapital: Bool, person: Int)] = []
                 while i < words.count {
@@ -214,15 +213,15 @@ public enum RequestKind {
                 }
                 all.removeAll { nobody.contains($0.word) || places.contains($0.word) }
                 let capitals = all.filter(\.isCapital)
-                return Set(Dictionary(grouping: capitals.isEmpty ? all : capitals, by: \.person).values.map { $0.map { plain($0.word) } })
+                return Set(Dictionary(grouping: capitals.isEmpty ? all : capitals, by: \.person).values.map { $0.map { SafetyGate.plain($0.word) } })
             }
             for i in words.indices.dropLast() {
-                let word = words[i].word, next = words[i + 1].word, isStart = i == 0 || isCut(before: i) || fillers.contains(words[i - 1].word)
+                let word = words[i].word, next = words[i + 1].word, isStart = i == 0 || isCut(before: i) || fillers.contains(words[i - 1].word) || isATime(words[i - 1].word)
                 if word == "to", words[..<i].contains(where: { writing.contains($0.word) }), isCapital(i + 1) || !verbs.contains(next) && !acting.contains(next) { people.formUnion(named(from: i + 1)) }
                 if telling.contains(word), isStart, !determiners.contains(next) { people.formUnion(named(from: i + 1)) }
                 if ["send", "forward", "write"].contains(word), isStart, !determiners.contains(next), !nobody.contains(next), !places.contains(next), !next.hasSuffix("'s"),
                     isCapital(i + 1) || i + 2 < words.count && determiners.contains(words[i + 2].word) {
-                    people.insert([plain(next)])
+                    people.insert([SafetyGate.plain(next)])
                 }
             }
         }

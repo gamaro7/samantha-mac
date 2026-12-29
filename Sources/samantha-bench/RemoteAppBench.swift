@@ -23,7 +23,7 @@ enum RemoteAppBench {
 
         defer { own.forgetSettings() }
         own.use(#"{"isRemoteOn":true,"wakesByName":false,"hasFace":false,"hasChimes":false,"rules":{"neverSeen":["com.apple.Safari"]}}"#)
-        if password != nil { try own.useAI() }
+        if password != nil { try own.use(Connections.hers(options)) }
         let trial = try copy(of: built)
         defer { endAll(in: trial) }
         var app = try await own.launch(trial), pid = app.processIdentifier

@@ -1,7 +1,8 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],R=document.documentElement;
 const linkRepository=()=>{if(REPOSITORY)$$('a[data-gh]').forEach(a=>{a.href=`https://github.com/${REPOSITORY}${a.dataset.gh}`})};
 const visitorsHour=()=>Intl.DateTimeFormat([],{hour:'numeric'}).resolvedOptions().hour12?{hour:'numeric',hourCycle:'h12'}:{hour:'2-digit',hourCycle:'h23'};
-const timeAt=(ahead=0,day='')=>new Date(Date.now()+ahead*6e4).toLocaleString('en',{...day&&{weekday:day},...visitorsHour(),minute:'2-digit'});
+const timeOf=(date,day='')=>date.toLocaleString('en',{...day&&{weekday:day},...visitorsHour(),minute:'2-digit'});
+const timeAt=(ahead=0,day='')=>timeOf(new Date(Date.now()+ahead*6e4),day),minuteOf=minutes=>timeOf(new Date(2026,0,1,0,minutes));
 const clock=(day='')=>`<time data-day="${day}">${timeAt(0,day)}</time>`;
 const setClocks=()=>$$('time[data-day]').forEach(e=>e.textContent=timeAt(e.dataset.ahead,e.dataset.day));
 const keepTime=()=>{setClocks();setTimeout(keepTime,6e4-Date.now()%6e4)};
@@ -112,8 +113,8 @@ function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=st
  c.translate(6,3+dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
 const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},
- paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},silent:{f:'muted',dot:1},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},updating:{f:'asleep',count:.41},checking:{f:'asleep',count:1},updated:{f:'speaking'},notUpdated:{f:'problem',dot:1},point:{f:'speaking',on:1},phone:{f:'asleep',phone:1}};
-const DROPS=['needs','click','type','silent','problem','allow','retry','updated','notUpdated','phone'],ANSWER_SECONDS=20;
+ paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},silent:{f:'muted',dot:1},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},updating:{f:'asleep',count:.41},checking:{f:'asleep',count:1},updated:{f:'speaking'},notUpdated:{f:'problem',dot:1},point:{f:'speaking',on:1},phone:{f:'asleep',phone:1},due:{f:'needs',on:1},wait:{f:'asleep'}};
+const DROPS=['needs','click','type','silent','problem','allow','retry','updated','notUpdated','phone','due','wait'],ANSWER_SECONDS=20;
 function barStrand(f,t,m){const T=t===null?.4:t,{sin,PI,exp}=Math,wave=h=>u=>[2.5+19*u,m+h(u)];
  const line=(path,look,light,swell)=>{const l={thin:1.2,thick:1.3,ends:.45,turn:0,...look},pts=band(path,l,T,light,swell);
   pts.forEach((p,i)=>{p.level=level((light?light(i/l.n):l.bright??1)*(.72+.28*p.front))});return[pts,false]};
@@ -170,6 +171,8 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  bolt:'M10 1.5 4 10h5l-1 6.5L14 8H9Z',
  shield:'M9 1.5 3 4v4.5c0 3.5 2.6 6.4 6 7.5 3.4-1.1 6-4 6-7.5V4ZM6.5 9l2 2 3.5-4',
  lock:'M4.5 8h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM6 8V5.5a3 3 0 0 1 6 0V8',
+ bell:'M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1.3 1.5H3.2ZM7.5 16.3h3',
+ calendar:'M4 3.5h10a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 14V5A1.5 1.5 0 0 1 4 3.5ZM2.5 7.5h13M6 2v3M12 2v3',
  clock:'M9 1.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15ZM9 4.5V9l3 2',
  bar:'M2.5 3h13a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM1.5 6.5h15',
  person:'M9 8.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.5 16a5.5 5.5 0 0 1 11 0',
@@ -192,7 +195,8 @@ const ic=(k,c)=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" str
 
 const lines=t=>t.replace(/([.?!…](?:”|<\/b>)?) (?=(?:<b>)?[A-Z“])/g,'$1\n').split('\n').map((s,i,all)=>all.length>1?`<span class="line">${s}</span>`:s).join('');
 const b=(t,off)=>`<button class="b tiny"${off?' disabled':''}>${t}</button>`,row=(h,x='')=>`<div class="top">${mark}<div class="txt">${h}</div>${x}</div>`;
-const more=(q,no,yes)=>`<div class="more">${q}<div class="acts"><button class="b">${no}</button><button class="b go">${yes}</button></div><div class="count" title="20 seconds to answer"><i></i></div></div>`;
+const choices=(no,yes)=>`<div class="acts"><button class="b">${no}</button><button class="b go">${yes}</button></div>`,unhurried=(q,no,yes)=>`<div class="more">${q}${choices(no,yes)}</div>`;
+const more=(q,no,yes)=>`<div class="more">${q}${choices(no,yes)}<div class="count" title="20 seconds to answer"><i></i></div></div>`;
 const S={
  asleep:{l:'Asleep',f:'',st:'is asleep',h:()=>'',w:()=>`Hidden. With the wake phrase on, only “${P[who].w}” is listened for, on this Mac. The menu bar icon stays, outlined.`},
  listening:{l:'Listening',f:'listening',st:'is listening',awake:1,h:()=>row('Search for trains to Florence <span class="un">on fri</span>'),w:()=>'Your words appear as you say them. Words still being worked out are faint. Before you speak, it says “Listening”.'},
@@ -213,7 +217,9 @@ const S={
  updated:{l:'Updated',f:'speaking',st:'is asleep',h:()=>row(`Updated to ${NEXT}`),w:()=>{const[s]=she();return`Shown for three seconds once ${s} has opened again.`}},
  notUpdated:{l:'Not updated',f:'problem',st:'is asleep',update:'stopped',h:()=>row(lines(UPDATES.stopped.t()),b('Try again')),w:()=>'Says why, once. The old version stays, and Settings, General keeps the reason.'},
  point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}},
- phone:{l:'Remote connected',f:'speaking',st:'is asleep',h:()=>row(`Remote connected<small>Safari on iPhone, since ${timeAt(-8)}</small>`,b('Disconnect')),w:()=>{const[s]=she();return`When you connect through Remote, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While you stay connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the browser out.`}}};
+ phone:{l:'Remote connected',f:'speaking',st:'is asleep',h:()=>row(`Remote connected<small>Safari on iPhone, since ${timeAt(-8)}</small>`,b('Disconnect')),w:()=>{const[s]=she();return`When you connect through Remote, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While you stay connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the browser out.`}},
+ due:{l:'Reminder',f:'needs',st:'has a reminder',awake:1,h:()=>row(`Take the bread out<small>Reminder, ${timeAt()}</small>`)+unhurried('','In 10 minutes','Done'),w:()=>{const[s]=she();return`A chime, then ${s} says it, once you have finished talking. It stays until you answer. Say “done”, “in ten minutes” or “tomorrow at nine”, or click.`}},
+ wait:{l:'Routine waiting',f:'paused',st:'is asleep',h:()=>row('My day<small>Starts when you stop using the Mac</small>')+unhurried('','Skip','Start now'),w:()=>{const[s]=she();return`A routine never takes the mouse from you. This drops for eight seconds, and the menu keeps it until ${s} starts.`}}};
 
 const NOW='1.13.0',NEXT='1.13.1',ISOUT=`Version ${NEXT} is available`;
 const UPDATES={
@@ -251,8 +257,9 @@ const clouds=({claude=r('Claude',PLAN,btn('Connect')),deep=r('DeepSeek','Not con
 const usage=(plan='')=>sh('Usage')+g(plan&&r(`Using ${plan} plan`,'Shared with your other apps',btn('Manage usage')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off')));
 const hr=(k,t,d)=>`<div><span class="ic">${ic(k)}</span><span style="flex:1">${t}<small>${lines(d)}</small></span></div>`;
 const PERMS=[['Microphone','To hear you.'],['Accessibility','To press buttons and type for you.'],['Screen Recording','To see the screen at each step of a task. macOS may ask to reopen the app.']];
-const setupPermissions=()=>g(...PERMS.map(([n,w],i)=>r(n,w,i?btn('Allow',` aria-label="Allow ${n}"`):ok('Allowed'))));
-const SENT=['What is heard while awake, as text, with the date and time, and when you last talked','The character in use, and what it calls you','Its settings, whether Face to Face is up, and the browser you use through Remote','The name of the app and window in front, and in a task those of its other windows and tabs','A picture of the screen, in a task or when you ask about it','The control with the cursor, the ones looked up by name, and the items of a list or menu','The text of a page or box, when a task needs it read','The answer of an AI tool, after a message was sent to it','What a terminal command prints, if you turned those on','The goal of a task in progress, and what is left','Each conversation as it ends, and notes from past ones, when memory is on','The part of your history looked up, when you ask about earlier','What was learned that fits your request'];
+const notifications=v=>sh('Optional')+g(r('Notifications','Shows your reminders while this Mac is locked. Without it, they wait until you unlock it.',v));
+const setupPermissions=()=>g(...PERMS.map(([n,w],i)=>r(n,w,i?btn('Allow',` aria-label="Allow ${n}"`):ok('Allowed'))))+note('I need all three. macOS asks you to confirm each one.')+notifications(btn('Allow',' aria-label="Allow Notifications"'));
+const SENT=['What is heard while awake, as text, with the date and time, and when you last talked','The character in use, and what it calls you','Its settings, whether Face to Face is up, and the browser you use through Remote','The name of the app and window in front, and in a task those of its other windows and tabs','A picture of the screen, in a task or when you ask about it','The control with the cursor, the ones looked up by name, and the items of a list or menu','The text of a page or box, when a task needs it read','The answer of an AI tool, after a message was sent to it','What a terminal command prints, if you turned those on','The goal of a task in progress, and what is left','Each conversation as it ends, and notes from past ones, when memory is on','The part of your history looked up, when you ask about earlier','What was learned that fits your request','How many things are on your schedule, and what they are when you ask about it or add to it','A reminder she just told you, and a routine when it starts'];
 const NEVER=['Your voice','Password fields','Password managers, and apps you exclude'];
 const list=(t,x)=>`<div><b>${t}</b><ul>${x.map(l=>`<li>${l}</li>`).join('')}</ul></div>`;
 const sent=c=>`<div class="group"><div><div class="sent" style="flex:1">${list(`Sent to ${c}`,SENT)}${list('Never sent',NEVER)}</div></div></div>`;
@@ -265,12 +272,20 @@ function help(inSettings){const p=P[who],[s,o,his]=she(),S1=cap(s);
  +g(hr('lock','Your voice stays on this Mac',`Your words go to your AI as text, with the app in front and ${his} notes. When a request needs it, the screen goes too. Settings, Privacy shows more.`),hr('clock',`${S1} remembers`,`Ask “What did I tell Amy yesterday?” and ${s} looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.`),hr('bar',`Find ${o} in the menu bar`,`The icon moves with what ${s} does. Click it to read the words, mute ${o}, type a request or open Settings. For a pill on the screen instead, turn off Menu bar only in Settings, General.`))
  +(inSettings?g(r('More help','Every voice command, setup, AI choices and privacy, on GitHub','<span class="lnk">Open the guide</span>')):'')}
 const PLACES=['Top left','Top center','Top right','Bottom left','Bottom center','Bottom right'],SIZES=['Small','Large'];
-const places=(size='large')=>`<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="menubar"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic">${icon('awake')}</span>${clock('short')}</div></div>`
+const LIGHTS='<div class="lights"><i></i><i></i><i></i></div>';
+const LAND='<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg>',menubar=(app,right)=>`<div class="menubar"><b>${app}</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r">${right}</div></div>`;
+const places=(size='large')=>`${LAND}${menubar('Finder',`<span class="mic">${icon('awake')}</span>${clock('short')}`)}`
  +PLACES.map(()=>`<div class="pill ${size}"><div class="top"><canvas data-l="speaking" data-still aria-hidden="true"></canvas><div class="txt">I’ll be here</div></div></div>`).join('');
 const day=[['09:30','Design review'],['14:00','Call with the studio'],['19:30','Dinner with Amy']];
-const faceDesk=(view='her',form='thinking',words='')=>{const line=`<canvas data-l="${form}" aria-hidden="true"></canvas><p>${words}</p>`,win=c=>`<div class="app ${c}"><header><div class="lights"><i></i><i></i><i></i></div><b>Tomorrow</b></header><div class="page">${day.map(([at,what])=>`<div><span>${at}</span>${what}</div>`).join('')}</div></div>`;
- return `<div class="desk" data-v="${view}"><svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="menubar"><b>Calendar</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic">${icon('asleep')}</span>${clock()}</div></div>${win('')}`
+const faceDesk=(view='her',form='thinking',words='')=>{const line=`<canvas data-l="${form}" aria-hidden="true"></canvas><p>${words}</p>`,win=c=>`<div class="app ${c}"><header>${LIGHTS}<b>Tomorrow</b></header><div class="page">${day.map(([at,what])=>`<div><span>${at}</span>${what}</div>`).join('')}</div></div>`;
+ return `<div class="desk" data-v="${view}">${LAND}${menubar('Calendar',`<span class="mic">${icon('asleep')}</span>${clock()}`)}${win('')}`
   +`<div class="red"></div>${win('shown')}<div class="film"><i></i><svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none"><use href="#hills"/></svg></div><div class="her">${line}</div><div class="strip">${line}</div><div class="black"></div></div>`};
+const entryIn=(icon,name,when,at)=>`${icon}<span>${name}<small>${when}</small></span><time>${at}</time>`;
+const locked=(time,words)=>`<div class="locked">${time}<div class="notice"><canvas data-l="speaking" data-still aria-hidden="true"></canvas><span><b>${P[who].n}</b>${words}</span><small>now</small></div></div>`;
+const EVENING=1260;
+const aDay=()=>{const rows=(day,...all)=>`<p class="day" data-day-of="${day}">${day}</p>`+all.map(([k,i,name,when,at])=>`<div class="entry" data-plan="${k}">${entryIn(ic(i),name,when,minuteOf(at))}</div>`).join(''),mine=k=>[k,'cursor','My day','Every weekday',540],plants=k=>[k,'bell','Water the plants','Every day',EVENING];
+ return `<div class="desk"><i class="gold"></i><i class="sun"></i>${LAND}<i class="night"></i><i class="moon"></i>${menubar('Finder',`<span class="mic">${icon('due')}</span><time>${minuteOf(1020)}</time>`)}`
+  +`<div class="win"><header>${LIGHTS}<b>Schedule</b></header><div class="entries">${rows('Today',mine('day'),['amy','bell','Call Amy','Once',1020],plants('plants'))}${rows('Tomorrow',mine('day-next'),plants('plants-next'))}</div></div><div class="pill small"></div>${locked(`<time>${minuteOf(EVENING)}</time>`,'Water the plants')}</div>`};
 const layout={place:'Top center',size:'Large',isBar:true},PLAYED=['listening','thinking','acting','speaking'];let played=0;
 const WIFI='<svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5a11 11 0 0 1 15 0M4.3 8a7 7 0 0 1 9.4 0"/><circle cx="9" cy="11.4" r=".9" fill="currentColor"/></svg>';
 const BATTERY='<svg width="26" height="13" viewBox="0 0 26 13" fill="none" stroke="currentColor" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.6" opacity=".5"/><rect x="2" y="2" width="15" height="9" rx="2.2" fill="currentColor" stroke="none"/><path d="M24.5 4.5v4" stroke-width="1.6" stroke-linecap="round" opacity=".5"/></svg>';
@@ -285,13 +300,13 @@ function seat(slot,pill,isDrop){const[y,x]=layout.place.split(' ');slot.style.al
 function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.length],on=layout.isBar;
  $$('.prev').forEach(e=>{
   e.setAttribute('aria-label',on?'Preview: the menu bar icon, enlarged. No pill shows.':`Preview: the ${layout.size.toLowerCase()} pill at the ${layout.place.toLowerCase()} of a screen.`);
-  e.innerHTML=`<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="scaled"><div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic">${icon(on?k:'awake')}</span>${WIFI}${BATTERY}${clock()}</div></div><div class="app"><header><div class="lights"><i></i><i></i><i></i></div></header><div class="page"><div class="fake" style="width:70%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:50%"></div></div></div>${on?'':'<div class="slot"><div class="pill"></div></div>'}</div>`;
+  e.innerHTML=`${LAND}<div class="scaled">${menubar('Safari',`<span class="mic">${icon(on?k:'awake')}</span>${WIFI}${BATTERY}${clock()}`)}<div class="app"><header>${LIGHTS}</header><div class="page"><div class="fake" style="width:70%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:50%"></div></div></div>${on?'':'<div class="slot"><div class="pill"></div></div>'}</div>`;
   if(!on){const pill=e.querySelector('.pill');pill.innerHTML=k==='speaking'?row('I’ll be here'):S[k].h();pill.querySelector('canvas').dataset.l=k;seat(e.querySelector('.slot'),pill,false);return}
   const box=e.getBoundingClientRect(),at=e.querySelector('.mic').getBoundingClientRect(),middle=at.left+at.width/2-box.left,left=Math.min(middle-56,box.width-120);
   e.insertAdjacentHTML('beforeend',`<div class="loupe" style="left:${left}px;--at:${middle-left}px">${icon(k)}<span>${S[k].l}</span></div>`)})}
 const part=(k,i,name,about='')=>`<div class="part" data-k="${k}">${ic(i)}<div><b>${name}</b>${about?`<small>${about}</small>`:''}</div></div>`;
 const flow=(name,parts,links)=>`<div class="flow ${name}"><svg></svg>${parts}${links.map(([from,to,says='',kind=''])=>`<em class="${kind}" data-from="${from}" data-to="${to}">${says}</em>`).join('')}</div>`;
-const message='<div class="win message"><header><div class="lights"><i></i><i></i><i></i></div><b>Amy</b></header><p>Are you close?</p><div><span>On my way</span><b>Send</b></div></div>';
+const message=`<div class="win message"><header>${LIGHTS}<b>Amy</b></header><p>Are you close?</p><div><span>On my way</span><b>Send</b></div></div>`;
 const sees=()=>{const step=(k,n,title,inside)=>`<div class="step" data-k="${k}"><strong><i>${n}</i>${title}</strong>${inside}</div>`,line=(role,name,n='')=>`<li${n===2?' class="on"':''}>${n?`<i>${n}</i>`:''}${role} <b>${name}</b></li>`;
  return flow('sees',step('window',1,'A window',`<p>of a Mac app, or a page in your browser</p>${message}`)
   +step('ways',2,'She reads it in two ways',`<div class="part tree"><div><b>The accessibility tree</b><small>what macOS lists in the window</small></div><ul>${line('window','Amy')}${line('text','Are you close?')}${line('text field','Message',1)}${line('button','Send',2)}</ul></div><div class="part"><div class="thumb">${message}</div><div><b>A picture</b><small>how it looks, and what the list leaves out, like a drawing</small></div></div>`)
@@ -337,7 +352,7 @@ const T={
  Learned:()=>{const[s]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,`Learn from what ${s} does`)))
   +knows()
   +editedList('Didn’t work lately',[['Order my usual coffee','<span class="sub">Pressed Order in Coffee Shop: The shop is closed until eight.</span>','18 Dec 2026 at 18:05']])},
- Permissions:()=>g(...PERMS.map(([n,w])=>r(n,w,ok('Allowed'))))+note('I work only with all three allowed.')
+ Permissions:()=>g(...PERMS.map(([n,w])=>r(n,w,ok('Allowed'))))+note('I work only with all three allowed.')+notifications(ok('Allowed'))
   +g(r('Turn a permission off','Under Privacy & Security in System Settings',btn('Open System Settings'))),
  Privacy:(to='Anthropic')=>{const n=P[who].n;return sh('History')+g(r('Keep history',`Your conversations and actions, day by day, on this Mac only. ${n} looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted`,pop('A month')),r(quiet('Search past days, or clear them'),'',btn('Show History…',' data-h="Conversations"')))
   +sh('Memory')+g(r('Remember past conversations',`When a conversation ends, ${n} keeps a short note of it, to pick up where you left off`,sw(true,'Remember past conversations')),r(quiet('Read the notes, or forget them'),'',btn('Show Memories…',' data-h="Memories"')))

@@ -31,6 +31,8 @@ package enum Pictures {
                 "Send this in Grok Build?", detail: (1...14).map { "\($0). Fix the failing test in part \($0) and explain what was wrong with it." }.joined(separator: "\n"),
                 yes: "Send", no: "Don’t send")),
             .typing,
+            Pill(reminder: Due(entry: schedule[1], at: at(17, 0)), at: at(17, 0)), Pill(waiting: Due(entry: schedule[3], at: at(9, 0))),
+            Pill(changes: [.init(kind: .added, entry: schedule[1])], at: at(14, 20)),
         ]
         let icons = [MenuBarIcon.Look(nil), MenuBarIcon.Look(nil, isFilled: true), MenuBarIcon.Look(.muted), MenuBarIcon.Look(nil, count: 0.41)]
             + pills.map { MenuBarIcon.Look($0, isAwake: $0.form != .muted, isMuted: false, at: .now) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
@@ -80,17 +82,15 @@ package enum Pictures {
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
         pictures.append(("editor-new", draw(ProfileEditor(model: model, original: store.copy(of: store.profiles[1]), isNew: true, wakePhrase: "Hey Friday"), scheme)))
         pictures.append(("settings-updates", draw(updates(store.profiles[0].name).frame(width: 540, height: 860), scheme)))
-        let today = Calendar.current.startOfDay(for: .now)
-        func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { today.addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
         let days = [
-            History.Day(date: today, moments: [
+            History.Day(date: at(0, 0), moments: [
                 Moment(.reply, "Done. Amy has it.", by: "Jarvis", at: at(9, 42)),
                 Moment(.did, "Sent a message in Messages", by: "Jarvis", at: at(9, 42)),
                 Moment(.question, "Send the message to Amy in Messages?", detail: "Yes", by: "Jarvis", at: at(9, 41)),
                 Moment(.you, "Tell Amy I’m running ten minutes late", at: at(9, 41)),
                 Moment(.did, "Opened Safari", at: at(9, 12)),
             ]),
-            History.Day(date: today.addingTimeInterval(-86_400), moments: [
+            History.Day(date: at(0, 0, daysAgo: 1), moments: [
                 Moment(.reply, "The shop is closed until eight, so I couldn’t order it.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
                 Moment(.failed, "Pressed Order", detail: "The shop is closed until eight.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
                 Moment(.you, "Order my usual coffee", detail: "Typed", at: at(18, 4, daysAgo: 1)),
@@ -113,6 +113,11 @@ package enum Pictures {
             place.tab = tab
             pictures.append(("history-\(tab.rawValue.lowercased())", draw(HistoryView(model: model, place: place, days: days, notes: notes).frame(width: 640, height: 560), scheme)))
         }
+        let places: [(String, [Entry], Bool, Entry.ID?)] = [("", schedule, false, 5), ("-reminder", schedule, false, 2), ("-empty", [], false, nil), ("-damaged", [], true, nil)]
+        for (name, entries, isDamaged, picked) in places { pictures.append(("schedule" + name, draw(ScheduleView(model: model, shown: entries, isDamaged: isDamaged, picked: picked).frame(width: 860, height: 560), scheme))) }
+        for (name, entry) in [("new", nil), ("routine", schedule[4])] as [(String, Entry?)] {
+            pictures.append(("schedule-sheet-\(name)", draw(EntryEditor(draft: EntryDraft(entry), asksEveryTime: false) { _ in }, scheme)))
+        }
         let bytes = { (folders: [ModelFolder]) in folders.flatMap(\.files).reduce(0) { $0 + $1.bytes } }
         let total = bytes(ModelStore.folders), hearing = bytes(ModelStore.folders.filter { ModelStore.hearing.contains($0.name) })
         for step in 0..<6 {
@@ -123,6 +128,23 @@ package enum Pictures {
         }
         return pictures
     }
+
+    private static func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
+
+    private static let schedule: [Entry] = {
+        var plants = Entry(id: 1, .remind, "Water the plants", Timing(from: at(19, 0, daysAgo: 2), .daily)), day = Entry(id: 4, .act, "Tell me what’s on my calendar", name: "My day", Timing(from: at(9, 0, daysAgo: 1), .daily))
+        var amy = Entry(id: 5, .act, "Look at next week in Calendar and tell Amy in Messages which evenings I’m free", name: "Plans with Amy", Timing(from: at(16, 0, daysAgo: 5), .weekly), maySend: Sending(people: ["Amy"], app: "Messages"))
+        var downloads = Entry(id: 7, .act, "Sort my Downloads folder by kind", name: "Tidy Downloads", Timing(from: at(18, 0, daysAgo: 3), .weekly))
+        plants.runs = [.init(at: at(19, 4, daysAgo: 1), went: true, "You said done")]
+        day.runs = [.init(at: at(9, 0), went: true, "Two meetings, the first at ten.")]
+        amy.runs = [
+            .init(at: at(16, 0, daysAgo: 5), went: true, "Told Amy you’re free on Tuesday and Thursday."),
+            .init(at: at(16, 12, daysAgo: 12), went: true, "Told Amy you’re free on Monday.", note: "12 minutes late, because this Mac was in use"),
+            .init(at: at(16, 0, daysAgo: 19), went: false, "I couldn’t open Calendar."),
+        ]
+        downloads.isOn = false
+        return [plants, Entry(id: 2, .remind, "Call Amy", Timing(from: at(17, 0, daysAgo: -1))), Entry(id: 3, .remind, "Pay the rent", Timing(from: at(10, 0, daysAgo: 20), .monthly)), day, amy, downloads]
+    }()
 
     private static func updates(_ name: String) -> some View {
         let new = Release(version: "1.9.0", page: URL(string: "https://github.com")!, image: nil)
