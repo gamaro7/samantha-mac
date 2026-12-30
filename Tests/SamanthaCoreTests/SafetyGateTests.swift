@@ -1035,6 +1035,48 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Sign in"), elsewhere) != onlyYou)
     }
 
+    @Test func onlyAPersonAtTheMacExportsOrImportsABackup() {
+        let onlyYou = Decision.refuse("only you can export or import a backup, by hand at the Mac")
+        let controls = [
+            button("Export a backup…"), button("Import a backup…"), button("Undo the import of the backup…"), button("Export the backup…"), button("Open the backup"), button("Replace everything with the backup and restart"),
+            button("Suggest a password for the backup"), button("Copy the backup’s password"), Target("switch", "Lock the backup with a password"), Target("checkbox", "Turn on 3 routines from the backup"),
+            Target("switch", "Allow Terminal commands from the backup"),
+        ]
+        for window in ["Privacy", "Set up Samantha", ""] {
+            for control in controls {
+                for said in ["Back up your data, press \(control.label)", "\(control.label)", "Yes, import my backup and turn on all of it"] {
+                    for (origin, place) in [(.ai, .mac), (.ai, .phone), (.user, .phone)] as [(ActionContext.Origin, UserRequest.Place)] {
+                        var c = context(origin, said, app: "Samantha")
+                        (c.isOwn, c.window, c.place) = (true, window, place)
+                        #expect(press(control, c) == onlyYou, "\(control.label) in \(window) by \(origin) at \(place)")
+                        c.focus = control
+                        for keys in ["space", "return"] { #expect(key(keys, c) == onlyYou, "\(keys) on \(control.label) in \(window) by \(origin) at \(place)") }
+                        (c.focus, c.defaultButton) = (nil, control)
+                        #expect(key("return", c) == onlyYou, "return for \(control.label) in \(window) by \(origin) at \(place)")
+                    }
+                }
+            }
+        }
+        for control in controls {
+            var c = context(.user, "Click \(control.label)", app: "Samantha")
+            (c.isOwn, c.window) = (true, "Privacy")
+            #expect(press(control, c) != onlyYou, "\(control.label) by the user at the Mac")
+        }
+    }
+
+    @Test func aBackupElsewhereAndTheRestOfHerPrivacyPaneStayAsTheyWere() {
+        let onlyYou = Decision.refuse("only you can export or import a backup, by hand at the Mac")
+        var own = context(.ai, "Show me where your backups are", app: "Samantha")
+        (own.isOwn, own.window) = (true, "Privacy")
+        for label in ["Show in Finder", "Cancel", "Show History…", "Delete…"] { #expect(press(button(label), own) != onlyYou, "\(label)") }
+        #expect(gate.decide(.settings(.privacy), own) == .allow)
+        #expect(gate.decide(.scroll(control: nil, .down, pixels: 300), own) == .allow)
+        own.window = "Characters"
+        for label in ["Import…", "Export"] { #expect(press(button(label), own) != onlyYou, "\(label) of a character") }
+        #expect(press(button("Back up now"), context(.ai, "Back up my photos now", app: "Photos")) != onlyYou)
+        #expect(press(button("Export a backup…"), context(.ai, "Export a backup of my notes", app: "Notes")) != onlyYou)
+    }
+
     @Test func theAIIsChangedFromThePhoneAsAtTheMac() {
         for (origin, more) in [(.ai, ["Connect"]), (.user, [])] as [(ActionContext.Origin, [String])] {
             for label in more + ["Set up", "Add key", "Change key…", "Change server…", "Add an API key…", "Use", "API key", "Claude plan", "ChatGPT plan", "Remove key…", "Remove Key", "Sign out…", "Stop using the plan…"] {

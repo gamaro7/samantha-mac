@@ -245,6 +245,20 @@
 <div class="two" id="entrydue"></div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="backup"><div class="in">
+<h2>Backup</h2>
+<p class="lead" id="blead"></p>
+<div class="two" id="backupplaces"></div>
+<h3 style="margin-top:44px">Export…</h3>
+<p class="lead">A sheet over Settings. macOS then asks where to save the file.</p>
+<div class="two" id="backupout"></div>
+<h3 style="margin-top:44px">Import…</h3>
+<p class="lead">macOS asks for the file first. Nothing on this Mac changes before the last button.</p>
+<div class="two" id="backupin"></div>
+<h3 style="margin-top:44px">Afterwards</h3>
+<div class="two" id="backupdone"></div>
+</div></section>
+
 </main>
 <script>
 {
@@ -260,6 +274,9 @@ function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);
  $$('#states button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===state));
  const ask=$('#ask');if(ask)ask.addEventListener('input',()=>{ask.closest('.top').querySelector('button').disabled=!ask.value.trim()});
  drawMenu()}
+const warn=t=>`<span style="color:var(--warn)">${lines(t)}</span>`,go=(words,off)=>`<button class="b go"${off?' disabled':''}>${words}</button>`;
+const bar=k=>`<div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}${clock()}</div>`,at=(title,body,why)=>`<div class="update"><h3>${title}</h3>${body}<p class="sub">${lines(why)}</p></div>`;
+const dropped=(k,h,size=' small')=>`<div class="pill${size}">${h.replace('<canvas',`<canvas data-l="${S[k].f}"`)}</div>`,drop=(k,h=S[k].h())=>`<div class="wall">${bar(k)}${dropped(k,h)}</div>`;
 const it=(t,k='',off)=>`<div${off?' class="n"':''}><span>${t}</span>${k?`<span class="n">${k}</span>`:''}</div>`;
 const menuStatus=s=>it(`${P[who].n} ${s.st}`,'',1)+(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1));
 const menuItems=(s,update='',isOpen)=>{const p=P[who],off=s.notReady||s.broken;
@@ -316,7 +333,6 @@ function drawSchedule(){const n=P[who].n,[s,o]=she(),S1=cap(s),p=ENTRIES[entry],
  $('#entryforms').innerHTML=form(0,field('What should I say?','Call Amy'),[r('Repeat','',pop('Never')),r('Day','',pop('Today, 26 December')),r('Time','',pop('17:00'))],'Today at 17:00, in 2 hours 40 minutes')
  +form(1,field('What should I do?','Open Calendar and tell me what’s on today',1)+field('Name','My day'),[r('Repeat','',pop('On chosen days')),r('Days','',`<span class="three" role="img" aria-label="Monday to Friday">${[...'MTWTFSS'].map((d,i)=>`<i class="${i<5?'on':''}">${d}</i>`).join('')}</span>`),r('Time','',pop('09:00'))],'Every weekday at 09:00, from Monday',note('I need this Mac on and unlocked. The cover can stay up. While you use the Mac, I wait. Each run uses your AI.'))
  +form(1,field('What should I do?','Look at next week in Calendar and tell Amy in Messages which evenings I’m free',1)+field('Name','Plans with Amy'),[r('Repeat','',pop('Every week')),r('Day','',pop('Friday')),r('Time','',pop('16:00')),r('Send to Amy in Messages','Without asking you. Only to Amy, once each time.',sw(true,'Send to Amy in Messages without asking'))],'Every Friday at 16:00, from 1 January',note('This shows when what you write will need your yes, and starts off. Left off, I ask each time. Paying, deleting and passwords always ask.'));
- const bar=k=>`<div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}${clock()}</div>`,at=(title,body,why)=>`<div class="update"><h3>${title}</h3>${body}<p class="sub">${lines(why)}</p></div>`,drop=(k,h=S[k].h())=>`<div class="wall">${bar(k)}<div class="pill small">${h.replace('<canvas',`<canvas data-l="${S[k].f}"`)}</div></div>`;
  $('#entrydue').innerHTML=at('“Remind me at five to call Amy”',drop('speaking',row('Call Amy<small>Today at 17:00</small>',b('Undo'))),`${S1} says the time back: “Okay, today at five.” It drops for eight seconds, so a time heard wrong is easy to see.`)
  +at('A reminder',drop('due'),S.due.w())
  +at('A routine, while you use the Mac',drop('wait'),S.wait.w())
@@ -327,11 +343,40 @@ function drawSchedule(){const n=P[who].n,[s,o]=she(),S1=cap(s),p=ENTRIES[entry],
  +at('The menu',`<div class="wall">${bar('listening')}<div class="menu">${menuStatus(S.listening)}${menuItems(S.listening).replace('<div><span>Schedule…',it('Next: Call Amy, 17:00','',1)+'<div><span>Schedule…')}</div></div>`,'The next one shows above Schedule…, when there is one.')
  +at('Nothing planned',`<div class="win nothing">${ic('clock')}<h3>Nothing planned</h3><p class="sub">${lines('Say “Remind me at five to call Amy”. Or make one here.')}</p>${btn('New…')}</div>`,'')}
 
+const MADE='30 December at 14:20',SUGGESTED='kfw7-2mqx-9tbn-4hrd-v8pz',FORGOTTEN='Nobody can open the file without it. It can’t be reset.';
+function drawBackup(){const n=P[who].n,[s,o]=she(),S1=cap(s);
+ const sheet=(title,body,...buttons)=>`<div class="win"><div class="body" style="padding-top:20px"><h3>${title}</h3>${body}</div><div class="foot"><span></span><span class="acts">${btn('Cancel')}${buttons.join('')}</span></div></div>`;
+ const pane=(...rows)=>`<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Privacy</span></header><div class="body">${rows.join('')}</div></div>`;
+ const secret=(name,value,isShown)=>`<label class="fld"><span>${name}</span><input class="inp" type="${isShown?'text':'password'}" autocomplete="off" value="${value}"${isShown?' style="font-family:ui-monospace,monospace"':''}></label>`;
+ const contents=keys=>g(r('Settings and characters','',ok('In')),r('History','30 days of conversations and actions',ok('In')),r('Memories, and what was learned','',ok('In')),r('Schedule','3 reminders and 4 routines',ok('In')),r('AI keys',keys?'DeepSeek and OpenAI':'Only with a password',keys?ok('In'):val('Left out')));
+ const locked=on=>r('Password','Locks the file',sw(on,'Lock the file with a password'));
+ const leftOut=note('Not in the file: your passkeys, this Mac’s password, your Claude and ChatGPT plans, and what macOS allows.');
+ const replaced=(history,schedule)=>sh('In the backup')+g(r('Settings and characters','',ok('In')),r('History',`This Mac has 3 days`,val(history)),r('Memories, and what was learned','This Mac has 1',val('7')),r('Schedule','This Mac has nothing planned',val(schedule)),r('AI keys','This Mac has none',val('DeepSeek and OpenAI')));
+ const asks=sh('Only if you turn them on')+g(r('3 routines','My day, Empty the Trash and Plans with Amy. Off, they come back paused.',sw(false,'Turn on 3 routines')),r('Send to Amy in Messages',`Without asking you. Off, ${s} asks each time.`,sw(false,'Send to Amy in Messages without asking')),r('Terminal commands',`${S1} shows each one and asks first.`,sw(false,'Terminal commands')));
+ const found=(...rows)=>`<p class="sub">Made on ${MADE}, with version ${NOW}</p>`+rows.join('');
+ $('#blead').textContent=`One file with everything ${n} keeps, to move to another Mac or to go back to. Only you can export or import, by hand at this Mac: ${s} can’t press these buttons, and neither can a device through Remote. Say “back up your data” and ${s} opens this pane.`;
+ $('#backupplaces').innerHTML=at('In Settings, Privacy',pane(sh('Backup'),g(exportRow(n),importRow(n)),g(deleteRow())),'Two new rows, above Delete my data. Its question will say “Export a backup first if you want to keep any of it.”')
+ +at('On a new Mac, in the first setup screen',`<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body"><h3>Who would you like to talk to?</h3><div class="who">${whoCards()}</div><label class="fld"><span>What should I call you?</span><input class="inp" placeholder="Your name"></label>${g(r('Coming from another Mac?','Bring your settings, history and schedule',btn('Import a backup…')))}</div><div class="foot"><div class="steps" role="img" aria-label="Step 1 of 6"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>${go('Continue')}</div></div>`,'After the import, setup goes on with the permissions, which macOS keeps for each Mac.');
+ $('#backupout').innerHTML=at('With a password',sheet('Export a backup',contents(true)+g(locked(true))+secret('Password','correct horse battery')+secret('Password again','correct horse battery')+`<div class="lr"><span class="sub">At least 12 characters</span>${btn('Suggest a password')}</div>`+note(FORGOTTEN)+leftOut,go('Export…')),'The password starts on. Export… waits until both match.')
+ +at('After Suggest a password',sheet('Export a backup',contents(true)+g(locked(true))+secret('Password',SUGGESTED,true)+`<div class="lr"><span class="sub">Save it in your password manager first</span><span class="acts">${btn('Type my own')}${btn('Copy')}</span></div>`+note(FORGOTTEN)+leftOut,go('Export…')),'A new random one each time, shown so you can copy it.')
+ +at('Without a password',sheet('Export a backup',contents(false)+g(locked(false))+warn('Anyone with this file can read your history and memories.')+leftOut,go('Export…')),'It works, but the keys stay out of a file that anyone can open.')
+ +at('Once it is saved',pane(sh('Backup'),g(exportRow(n),r(quiet('Last one today at 14:20'),'',btn('Show in Finder')),importRow(n))),'If the file can’t be saved there, the first row says why.');
+ $('#backupin').innerHTML=at('The password',sheet('Open this backup',found(secret('Password','')),go('Open',true)),'A file without a password goes straight to what is in it.')
+ +at('The wrong password',sheet('Open this backup',found(secret('Password','wrong horse'),warn('That isn’t this backup’s password.')),go('Open')),'You can try as often as you like.')
+ +at('Before anything is replaced',sheet('Replace what is on this Mac?',found(replaced('30 days','3 reminders, 4 routines'),asks,note('Your passkeys and this Mac’s password stay as they are. Connect your Claude plan again afterwards.')),go('Replace and restart')),`Whatever would let ${o} do more than this Mac allows now starts off. That also covers Remote, and an AI on another computer. Apps ${s} never looks at stay hidden if either list has them.`)
+ +at('A backup you imported before',sheet('Replace what is on this Mac?',found(warn('You imported this backup on 30 December. Importing it again replaces everything since then.'),replaced('30 days','3 reminders, 4 routines'),asks),go('Replace and restart')),'Each backup has its own ID, so it’s recognised. Nothing is ever doubled, as an import never adds to what is there.')
+ +at('The same backup, on 25 January',sheet('Replace what is on this Mac?',found(replaced('4 of 30 days','2 reminders, 4 routines'),note('History is kept for a month, so older days are left out. Call Amy is left out, as its time has passed.'),asks),go('Replace and restart')),'An old backup says what won’t come back. A time that has passed never rings.')
+ +at('A file that can’t be used',g(...['This isn’t a Samantha backup.','This backup is damaged, so nothing was changed.'].map(t=>r(warn(t),'',btn('Choose another…'))),r(warn('This backup is from a newer version. Update Samantha first.'),'',btn('Update'))),'Shown in the row Import a backup. Files from older versions always work.');
+ const back=row(`Your backup is in<small>Connect Claude again</small>`,b('AI Settings'));
+ $('#backupdone').innerHTML=at('Once she has opened again',`<div class="wall" style="min-height:0;gap:10px">${bar('updated')}${dropped('updated',back)}<span style="justify-self:center;margin-top:8px">${dropped('updated',back,'')}</span></div>`,`It drops from the icon for eight seconds, or shows in the pill. Without a plan to connect it only says that your backup is in. After an undo it says “Everything is back as it was”.`)
+ +at('For 7 days',pane(sh('Backup'),g(exportRow(n),importRow(n),r('Undo the import','Imported today at 14:31. What it replaced is kept until 6 January',btn('Undo…')))),'Undo brings back what was there before, and restarts. After two imports it goes back one at a time.')
+ +at('It couldn’t be finished',pane(sh('Backup'),g(exportRow(n),r('Import a backup',warn('Not enough free space. Nothing was changed.'),btn('Import…')))),'Everything is written and checked first, and changes over in one step as she opens. If the Mac loses power, that step is finished the next time. If macOS refuses it then, a question says “Your backup isn’t in place yet”, with Try Again and Quit.')}
+
 function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}${clock()}</div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${menuStatus(S.asleep)+menuItems(S.asleep,k)}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
 function drawPhone(){const n=P[who].n,[s,o]=she();
  const screen=(label,back,title,body,{card='',why=''}={})=>`<div><h3>${label}</h3><div style="position:relative;margin-top:16px;padding:20px 14px ${card?'0':'22px'};border-radius:36px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow),0 0 0 6px #1c1b1a,0 0 0 7px #6d6a66;display:grid;gap:14px;align-content:start;font-size:15px"><div class="lr"><span class="lnk" style="min-width:86px">${back}</span><b style="font-size:17px;white-space:nowrap">${title}</b><span style="min-width:86px"></span></div>${body}${card}</div>${why?`<p class="sub" style="margin:18px 6px 0">${lines(why)}</p>`:''}</div>`;
- const field=(words,isFilled)=>`<span class="inp" style="${isFilled?'':'color:var(--soft)'}">${words}</span>`,block=(...x)=>`<div style="display:grid;gap:12px;justify-content:stretch">${x.join('')}</div>`,go=(words,off)=>`<button class="b go"${off?' disabled':''}>${words}</button>`;
+ const field=(words,isFilled)=>`<span class="inp" style="${isFilled?'':'color:var(--soft)'}">${words}</span>`,block=(...x)=>`<div style="display:grid;gap:12px;justify-content:stretch">${x.join('')}</div>`;
  const face='<span class="sub">Your passkey checks it’s you first.</span>',link=(words,page)=>`<a class="lnk" href="${page}">${words}</a>`,open=(name,words)=>r(name,words,'<span class="val" style="font-size:20px">›</span>');
  const ask=(words,detail,no,yes)=>`<div style="margin:6px -14px 0;padding:14px"><div style="display:grid;gap:10px;background:var(--win);border-radius:14px;padding:12px;box-shadow:0 0 0 1px var(--line),var(--shadow)"><b style="font-size:16px">${words}</b><span class="sub">${lines(detail)}</span>${face}<div class="acts">${btn(no)}${go(yes)}</div></div></div>`;
  const key=(name,page)=>block(`<b style="font-weight:500">Or an API key</b>`,field(`Paste your ${name} key`),`<div class="lr">${link('Get a key',page)}${go('Connect',true)}</div>`);
@@ -376,7 +421,7 @@ function drawVenice(){const own=ownModel(),used=r('Venice','Key saved on this Ma
   aiWindow('A model in a TEE',inPlace(meaning('TEE'),picked('GLM 5.3 Flash','TEE'))),
   aiWindow('An uncensored model',inPlace(meaning('Private','Uncensored'),picked('Venice Uncensored 1.2','Private','Uncensored'),['This model can’t think','<span class="val off">Off</span>'])),
   aiWindow('An anonymized model',inPlace(meaning('Anonymized'),picked('Claude Opus 5.6','Anonymized'),['This model always thinks. Low is fastest',pop('Low')]))].join('')}
-function drawModels(){const warn=t=>`<span style="color:var(--warn)">${lines(t)}</span>`,small='quick for chat and simple steps';
+function drawModels(){const small='quick for chat and simple steps';
  const always=['This model always thinks. Low is fastest',pop('Low')],claude=(...settings)=>ownModel()+clouds({claude:r('Claude','Claude plan, through Claude Code',inUse('Claude'))+modelRows(...settings)})+usage('Claude');
  const kinds=[`Automatic: ${AUTOMATIC}`,'','Haiku 5.5','Sonnet 5.6','Opus 5.6','Fable 5.2'];
  $('#modelrows').innerHTML=[
@@ -418,7 +463,7 @@ function drawPlans(){
 
 const SOUND={Microphone:{macs:'MacBook Pro Microphone',chosen:'AirPods Pro',all:['MacBook Pro Microphone','AirPods Pro'],icon:'silent',words:'I can’t hear you until it’s back',row:s=>`Not connected, so ${s} can’t hear you`},
  Speaker:{macs:'MacBook Pro Speakers',chosen:'Living Room',all:['MacBook Pro Speakers','AirPods Pro','Living Room'],icon:'problem',words:'My answers show as words',row:s=>`Not connected, so ${s} answers in words`}};
-function drawSound(){const[s]=she(),rows=Object.entries(SOUND),warn=t=>`<span style="color:var(--warn)">${t}</span>`;
+function drawSound(){const[s]=she(),rows=Object.entries(SOUND);
  const lost=(d,isSmall)=>`<div class="pill${isSmall?' small':''}"><div class="top"><canvas data-l="${BAR[d.icon].f}" aria-hidden="true"></canvas><div class="txt">Can’t find ${d.chosen}<small>${d.words}</small></div>${b('Use the Mac’s')}</div></div>`;
  $('#soundmenus').innerHTML=rows.map(([k,d])=>`<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Voice</span></header><div class="body">${g(r(k,'',pop(d.chosen)))}<div class="menu" style="justify-self:end;max-width:none">${[`Same as the Mac (${d.macs})`,'',...d.all].map(x=>x?`<div><span><b class="ck">${x===d.chosen?'✓':''}</b>${x}</span></div>`:'<hr>').join('')}</div></div></div>`).join('');
  $('#soundaway').innerHTML=rows.map(([k,d])=>`<div class="update"><h3>${k}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon(d.icon)}</span>${BATTERY}${clock()}</div>${lost(d,true)}<span style="justify-self:center;margin-top:8px">${lost(d)}</span></div>${g(r(k,warn(d.row(s)),pop(d.chosen)))}<p class="sub">After Use the Mac’s</p>${g(r(k,`Not connected, so ${s} uses the Mac’s for now`,pop(d.chosen)))}</div>`).join('')}
@@ -437,7 +482,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawModels();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist();drawSchedule()}
+ drawPill();drawLayout();drawModels();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist();drawSchedule();drawBackup()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;

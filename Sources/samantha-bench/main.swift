@@ -215,6 +215,8 @@ do {
     case "gliding": EndToEnd.start { try await GlideBench.run(options) }
     case "requests": try RequestsBench.run(options)
     case "seal": try SealBench.run(options)
+    case "backup" where options.string("app", "").isEmpty: try await BackupBench.run(options)
+    case "backup": EndToEnd.start { try await BackupBench.run(options) }
     case "signin": try SignInBench.run(options)
     case "remote": try await RemoteBench.run(options)
     case "cover": EndToEnd.start { try await CoverBench.run(options) }

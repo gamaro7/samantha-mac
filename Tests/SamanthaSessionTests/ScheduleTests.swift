@@ -37,6 +37,22 @@ extension Schedule {
         #expect(try FileManager.default.attributesOfItem(atPath: file.path())[.posixPermissions] as? Int == 0o600)
     }
 
+    @Test func whatABackupBringsNeverRingsForTimesGoneBy() throws {
+        let start = Now.read("2026-12-01T08:00"), now = Now.read("2026-12-29T14:20"), calendar = Calendar.current
+        var putOff = Entry(id: 4, .remind, "Take the parcel", timing("2026-12-28T09:00"), from: start), missed = putOff
+        putOff.settle(at: start, until: Now.read("2026-12-29T18:00"))
+        missed.settle(at: start, until: Now.read("2026-12-29T10:00"))
+        var paused = Entry(id: 5, .remind, "Call Amy", timing("2026-12-20T09:00"), from: start)
+        paused.isOn = false
+        let daily = Entry(id: 1, .remind, "Stretch", timing("2026-12-01T09:00", .daily), from: start), ahead = Entry(id: 2, .act, "Tell Amy", timing("2027-01-01T16:00"), from: start)
+        let gone = Entry(id: 3, .remind, "Call Amy", timing("2026-12-28T17:00"), from: start), all = [daily, ahead, gone, putOff, missed, paused]
+        #expect(all.filter { $0.due(at: now, calendar) != nil } == [daily, gone, putOff, missed])
+        let brought = all.map { $0.brought(at: now, calendar: calendar) }
+        #expect(brought.map { $0 != nil } == [true, true, false, true, false, true])
+        #expect(brought.compactMap(\.self).allSatisfy { $0.due(at: now, calendar) == nil })
+        #expect(brought.map { $0?.next(after: now, calendar: calendar) } == ["2026-12-30T09:00", "2027-01-01T16:00", nil, "2026-12-29T18:00", nil, nil].map { $0.map(Now.read) })
+    }
+
     @Test func fiftyIsTheMostAndTheSameThingIsKeptOnce() async throws {
         let schedule = made()
         for index in 1...Schedule.most { try await schedule.add(.remind, "Thing \(index)", timing("2026-12-29T17:00")) }

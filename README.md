@@ -364,6 +364,7 @@ Say these, or use your own words. The same list is in **Help**, under **Commands
 | “Switch to Jarvis”, “let me talk to Alfred” | Changes the character |
 | “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
 | “Turn off your chimes”, “ask me before every action” | Changes a setting |
+| “Back up your data” | Opens Settings, Privacy, where you export or import a backup |
 | “Update yourself” | Looks for a new version, and installs it |
 
 ### Face to Face, cover and lock
@@ -454,6 +455,16 @@ What needs a click, you answer at the Mac. Choose when she comes up, or turn it 
 
 Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out, and card numbers are hidden. **Delete my data** there removes everything she keeps, with your keys, sign-ins, passkeys, the Mac's password and the speech models, then quits.
 
+**Backup**, also in Settings, **Privacy**, saves everything she keeps in one file, to bring back later or on another Mac:
+
+- **With a password**, the file is encrypted, and holds your AI keys too. Use your own, of at least 12 characters, or press **Suggest a password**. Nobody can open the file without it, or bring it back.
+- **Without one**, anyone with the file can read it, and your AI keys are left out.
+- **Importing replaces** what is on the Mac, and never mixes the two. What it replaced is kept for 7 days, with **Undo…**.
+- **You turn on again** what lets her do more than this Mac allows: active routines, sending without asking, Terminal commands, Remote, and a model on another computer.
+- **Never in the file:** your passkeys, the Mac's password, your Claude and ChatGPT plans, and macOS permissions.
+
+Only you can export or import, by hand at the Mac. On a new Mac, **Import a backup…** is on the first setup screen.
+
 ## Safety
 
 - **What you ask for, she does:** opening an app or a page, pressing a button, changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes.
@@ -505,7 +516,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or Remote is connected.
 - What is in password fields, password managers and apps you exclude.
 - Your API keys and your ChatGPT sign-in, sealed by this Mac's security chip. Each goes only to its own AI. For a Claude plan, Claude Code keeps the sign-in, and Samantha never sees it.
-- Your history, notes, schedule, what she learned and settings, apart from the parts below.
+- Your history, notes, schedule, what she learned and settings, apart from the parts below. A backup is written only where you save it.
 - With a model on your Mac, everything a cloud AI would get, except for one of Ollama's cloud models, or a server you name on another computer.
 
 **Goes to a cloud AI, if you choose one**
@@ -642,6 +653,9 @@ The first choice listed is the one she starts with.
 | **Permissions** | | Shows the three permissions and Notifications, with **Allow** for any that is missing |
 | **Privacy** | **Keep history** | A month, a week, a year or Off |
 | | **Remember past conversations** | On or off. Keeps a short note of each conversation |
+| | **Export a backup** | Saves everything she keeps in one file, with a password if you want one |
+| | **Import a backup** | Replaces everything she keeps with a backup, then restarts |
+| | **Undo the import** | For 7 days after an import. Brings back what it replaced, then restarts |
 | | **Delete my data** | Removes everything she keeps, then quits |
 | **Help** | | What she can do, every command, and links to this README and the website |
 

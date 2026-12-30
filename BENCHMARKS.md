@@ -726,6 +726,21 @@ Of the 6 misses now, 5 are two buttons that work silently, saving and bookmarkin
 | A new version that quits at once | The old one is back 30 s later and says why, 1 of 1 |
 | Public 1.8.2 replaced by 1.8.3 in a folder of its own, with the real certificate, without opening either | Whole, and without macOS's mark for downloaded files, 1 of 1 |
 
+### Backups
+
+2026-12-30, 3 runs each, with nothing else building. These have no target. Every run brought back the same history, and Undo took it away again.
+
+| `backup` | A usual month, 6,000 moments | A heavy year, 219,000 moments |
+|---|---|---|
+| Size of the file, with a password | 189 KB | 7.0 MB |
+| Export | 482 to 485 ms | 3.6 to 3.7 s |
+| Open with the password | 467 to 468 ms | 1.6 s |
+| Write and check everything before the restart | 90 to 97 ms | 727 to 790 ms |
+| Change over while she opens | 3 to 4 ms | 4 to 6 ms |
+| Undo | 6 ms | 31 to 33 ms |
+
+**The whole app,** `backup --app dist/Samantha.app`, 8 of 8 checks in each of 7 runs in a row. In her real windows, a file is exported with a password, imported again and undone. The import screen says what it replaces, a routine comes back paused, she opens again in 0.3 to 0.9 s and says that the backup is in. Undo brings back what was there.
+
 ### Sealing with the security chip
 
 2026-12-22, `seal --runs 100`, a debug build, 3 runs, with the screen locked through all of them. Her API keys are sealed this way.
@@ -1255,6 +1270,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `cover [--runs 3] [--pictures 50] [--shots FOLDER] [--full] [--off yes]`: covers the screens in both looks, then only holds the Mac as with Cover off, checks that her pictures never show it, that only her own keys and clicks get through and that she notices when the watchdog ends, and `--shots` keeps a picture of each look. `--full` only checks that it covers an app in full screen, and `--off yes` only the part with Cover off. Samantha can stay open for both. `--worn` raises no cover: it checks the one Samantha has up during a visit, and that the apps behind it go on drawing. It locks the Mac if it is stopped midway | Accessibility, Screen Recording |
 | `reopening [--runs 20]`: runs the whole app with a pretend microphone and tells it that the Mac was locked and unlocked, without locking it. It checks that macOS sees no capture meanwhile and that a call gets nowhere, and times how soon she hears again when called at the same moment. Then it opens the real microphone as often, in silence | Microphone, Accessibility, Screen Recording |
 | `greeting`: runs the whole app with a pretend microphone, five hours after she last spoke, and says "Hey Samantha" in each of three macOS voices, alone and with a question a second later. It uses the AI in her settings | Key |
+| `backup [--runs 3] [--app PATH]`: exports, opens, prepares, changes over and undoes a month and a heavy year of history, and checks that the history is the same afterwards. With `--app` it runs the whole app with its own data folder, and exports, imports and undoes in its real windows | With `--app`: Accessibility, nobody at the mouse |
 | `reminders [--only voice\|routine\|missing\|locked\|quit\|kill] [--connection …]`: runs the whole app with a pretend microphone. By voice it makes a reminder and a routine, puts one off, answers it and deletes the other. Then a routine opens Calculator once nobody uses the Mac, and reminders come due while the Mac is locked, by a stand-in, and after she quit or was killed. `missing` runs only on its own, on a Mac where one of the three permissions is off: a reminder has to ring, and a routine has to wait. It uses the AI in her settings unless `--connection` names one | Key, nobody at the mouse |
 | `face [--runs 3] [--film "QuickTime Player" or "Google Chrome"] [--others] [--beside] [--job] [--talk [film] [--step "my own screen back"]]`: shows a page and a film in turn over her background, films the screen and counts every frame that shows anything else. `--film` puts her line over that app in full screen instead, `--others` shows windows that can't take her size while another app comes forward, `--beside` needs a second display and shows a window and a full-screen film from there, and `--job` plays a conversation, from when she comes up by herself to the touch that sends her away. `--talk` runs the whole app with a pretend microphone and says thirteen sentences to it in each of three macOS voices, from “show yourself” to “go away”, with one wait for her to come back by herself, and `--talk film` asks her to put a playing film in full screen and back. `--step` says only “show yourself” and the sentence with those words. A mark in the corner that macOS keeps moving tells a screen that stopped from one with nothing to show, and a step during which someone touches the Mac fails. For `--talk`, Samantha must be closed, and it uses the AI in her settings. QuickTime Player, Calculator and System Settings must be closed, and nobody at the mouse | Accessibility, Screen Recording, Google Chrome |
 | `unlock [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked]`: asks for the Mac's password, then locks this Mac and unlocks it as from the device, the last rounds with the display asleep. With `--app`, `--visits` whole visits to that app follow, from the published page: a typed and a spoken question, her voice program killed and started again, a setting changed, a step approved with Face ID, the cover, a key pressed at the Mac, the cover that stays when the visit ends, unlocks from the device, and Samantha quit under the cover. It uses the AI and key saved in Samantha, and `--stay locked` leaves the Mac locked at the end. It locks the Mac if it is stopped midway | Accessibility, Screen Recording and the local network |

@@ -72,6 +72,8 @@ public enum Words {
 
     static let thisMac: Set<String> = ["mac", "macbook", "computer", "laptop", "screen", "screens", "display", "displays", "monitor", "monitors"]
     static let updating = ["update", "upgrade"]
+    static let ownBackup = ["back up", "backup", "export"].flatMap { verb in ["yourself", "samantha", "your data", "your memory", "your memories", "your history", "your settings"].map { "\(verb) \($0)" } }
+        + ["import", "restore"].flatMap { verb in ["your backup", "your data", "a backup of yourself", "a samantha backup"].map { "\(verb) \($0)" } } + ["yourself", "your data"].map { "make a backup of \($0)" }
     static let ownUpdate = updating.flatMap { verb in ["yourself", "your app", "the samantha app"].map { "\(verb) \($0)" } } + ["install your update"]
 
     static let politely: Set<String> = ["can", "could", "would", "will", "may"]

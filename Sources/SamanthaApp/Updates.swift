@@ -32,7 +32,8 @@ final class Updates {
     @ObservationIgnored private var search: Task<Void, Never>?
     @ObservationIgnored private var opened: NSRunningApplication?
     @ObservationIgnored private let look: Look?
-    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    static let followsKey = "follows"
+    nonisolated static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
     static let repository = (Bundle.main.object(forInfoDictionaryKey: "SamanthaRepository") as? String)
         .flatMap { $0.wholeMatch(of: /[A-Za-z0-9-]+\/[A-Za-z0-9._-]+/) == nil ? nil : $0 }
@@ -148,9 +149,15 @@ final class Updates {
         } catch { return error }
     }
 
-    private func open(_ place: URL) async throws {
+    func restart() async throws {
+        work?.cancel()
+        try await open(Bundle.main.bundleURL, ["-\(Self.followsKey)", "\(getpid())"])
+        SamanthaApp.quit()
+    }
+
+    private func open(_ place: URL, _ more: [String] = []) async throws {
         let how = NSWorkspace.OpenConfiguration()
-        (how.createsNewApplicationInstance, how.activates, how.addsToRecentItems, how.arguments) = (true, false, false, arguments())
+        (how.createsNewApplicationInstance, how.activates, how.addsToRecentItems, how.arguments) = (true, false, false, arguments() + more)
         opened = try await NSWorkspace.shared.openApplication(at: place, configuration: how)
     }
 

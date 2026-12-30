@@ -50,7 +50,7 @@ final class Preferences {
         values = saved
     }
 
-    static func read(_ data: Data) -> Values? {
+    nonisolated static func read(_ data: Data) -> Values? {
         func merge(_ new: Any, over old: Any?) -> Any {
             guard let new = new as? [String: Any], let old = old as? [String: Any] else { return new }
             return old.merging(new) { merge($1, over: $0) }

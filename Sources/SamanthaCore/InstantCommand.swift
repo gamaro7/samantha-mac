@@ -395,6 +395,7 @@ extension InstantCommand {
             (.hideNumbers, ["hide numbers", "hide the numbers"]),
             (.cover, ["activate cover", "activate the cover", "turn on the cover", "turn the cover on"] + thisMac.flatMap { ["cover \($0)", "hide \($0)"] }),
             (.update, (Words.ownUpdate + Words.updating.map { "\($0) samantha" }).flatMap { order in ["", " now", " to the newest version", " to the latest version"].map { order + $0 } }),
+            (.settings(.privacy), Words.ownBackup),
             (.lock, ["activate lock", "activate the lock", "lock screen"] + thisMac.map { "lock \($0)" }),
             (.again, ["again", "do it again", "do that again", "one more time", "once more", "repeat that"]),
             (.more(.normal), ["more", "some more"]),

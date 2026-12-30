@@ -56,6 +56,16 @@ public struct Entry: Codable, Equatable, Identifiable, Sendable {
 
     mutating func settle(at now: Date, until later: Date? = nil) { (handled, self.later) = (max(now, handled), later) }
 
+    public func isOver(at now: Date, calendar: Calendar = .current) -> Bool {
+        timing.repeats == .once && next(after: now, calendar: calendar) == nil && timing.next(after: now, calendar: calendar) == nil
+    }
+
+    package func brought(at now: Date, calendar: Calendar = .current) -> Entry? {
+        var new = self
+        (new.handled, new.later) = (now, later.flatMap { $0 > now ? $0 : nil })
+        return isOn && new.isOver(at: now, calendar: calendar) ? nil : new
+    }
+
     func due(at now: Date, _ calendar: Calendar) -> Date? {
         guard isOn else { return nil }
         if let later, later <= now { return later }
@@ -261,7 +271,7 @@ extension Schedule {
 
     private func line(_ entry: Entry, isRinging: Bool = false, at now: Date, _ calendar: Calendar) -> String {
         let next = entry.next(after: now, calendar: calendar).map { "next \(LocalTime.now($0, calendar: calendar))" }
-        let state = isRinging ? "due now, waiting for the user’s answer" : next ?? (entry.timing.repeats == .once ? "over" : "paused")
+        let state = isRinging ? "due now, waiting for the user’s answer" : next ?? (entry.isOver(at: now, calendar: calendar) ? "over" : "paused")
         let last = entry.runs.first.map { ", last time \(LocalTime.short($0.at, calendar: calendar)): \($0.words)" } ?? ""
         return "\(entry.id). \(entry.kind): \(entry.name.isEmpty ? "" : "\(Snapshot.quote(entry.name, 60)), ")\(Snapshot.quote(entry.text, 200)), \(entry.timing.oftenInASentence) at \(entry.timing.clock), \(state)\(last)"
     }

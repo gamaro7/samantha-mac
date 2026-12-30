@@ -95,10 +95,17 @@ package struct Pill: Equatable {
         Pill(.speaking, "Remote connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
     }
 
-    static func updated(to version: String) -> Pill {
-        var pill = Pill(.speaking, "Updated to \(version)")
+    private static func news(_ text: String, detail: String? = nil, button: Button? = nil) -> Pill {
+        var pill = Pill(.speaking, text, detail: detail, button: button)
         pill.isNews = true
         return pill
+    }
+
+    static func updated(to version: String) -> Pill { news("Updated to \(version)") }
+
+    static func brought(_ change: Changeover.Note) -> Pill {
+        guard !change.isUndo else { return news("Everything is back as it was") }
+        return change.connectAgain.map { news("Your backup is in", detail: "Connect \($0) again", button: .aiSettings) } ?? news("Your backup is in")
     }
 
     private static let answerSeconds = Session.Waits().answer.milliseconds / 1_000

@@ -330,6 +330,7 @@ struct PrivacyPane: View {
             } footer: {
                 Note(SentList.throughRemote(model.status.profile.name))
             }
+            BackupSection(model: model, keeper: model.backup)
             Section {
                 LabeledContent {
                     Button("Delete…", role: .destructive) { isDeleting = true }

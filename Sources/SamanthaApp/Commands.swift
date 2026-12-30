@@ -48,6 +48,7 @@ package struct Commands: Identifiable, Sendable {
                 names.isEmpty ? nil : Row("Switch to \(names[0])", "let me talk to \(names[names.count > 1 ? 1 : 0])", does: "Changes the character"),
                 Row("Open your settings", "open your privacy settings", does: "Opens \(profile.pronouns.possessive) Settings, at that pane"),
                 Row("Turn off your chimes", "ask me before every action", does: "Changes a setting"),
+                Row("Back up your data", does: "Opens Settings, Privacy, where you export or import a backup"),
                 Row("Update yourself", does: "Looks for a new version, and installs it"),
             ].compactMap(\.self)),
             Commands("Face to Face, cover and lock", [

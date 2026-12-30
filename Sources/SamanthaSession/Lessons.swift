@@ -34,9 +34,11 @@ public actor Lessons {
     public init(file: URL) {
         self.file = file
         kept = OwnFile.read([Lesson].self, from: file) ?? []
-        goalFile = file.deletingLastPathComponent().appending(path: "Goal.json")
+        goalFile = Self.goalFile(beside: file)
         goal = OwnFile.read(Goal.self, from: goalFile)
     }
+
+    package static func goalFile(beside file: URL) -> URL { file.deletingLastPathComponent().appending(path: "Goal.json") }
 
     public func keep(goal: String, left: String) {
         let goal = Self.trimmed(goal), left = Self.trimmed(left)

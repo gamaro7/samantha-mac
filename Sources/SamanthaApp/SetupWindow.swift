@@ -16,6 +16,10 @@ final class SetupWindow {
 
     static var isDone: Bool { UserDefaults.standard.bool(forKey: "isSetUp") }
 
+    static func skipFirstStep() {
+        if !isDone { UserDefaults.standard.set(max(1, UserDefaults.standard.integer(forKey: "setupStep")), forKey: "setupStep") }
+    }
+
     private let model: AppModel
     private let place = Place()
     private let window: AppWindow
@@ -131,9 +135,11 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("What should I call you?")
                 TextField("What should I call you?", text: $name, prompt: Text("Your name")).textFieldStyle(.roundedBorder).labelsHidden()
+                Note("Every character calls you by this name. You can change it later in Settings, or make a character of your own.")
             }
             if let problem { Text(problem).foregroundStyle(.red) }
-            Note("Every character calls you by this name. You can change it later in Settings, or make a character of your own.")
+            Form { BackupImportRow(model: model, keeper: model.backup, title: "Coming from another Mac?", about: "Bring your settings, history and schedule", button: "Import a backup…") }
+                .formStyle(.grouped).scrollDisabled(true).scrollContentBackground(.hidden).fixedSize(horizontal: false, vertical: true).padding(-20)
         }
         .padding(24)
     }

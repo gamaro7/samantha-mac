@@ -2,8 +2,8 @@ import Foundation
 import SamanthaCore
 
 public struct SavedKeys {
-    private let settings: UserDefaults, sealer: Sealer
-    package let chatGPT: ChatGPTPlan
+    private let sealer: Sealer
+    package let settings: UserDefaults, chatGPT: ChatGPTPlan
 
     public init(settings: UserDefaults, folder: URL) { self.init(settings: settings, folder: folder, sealer: Sealer(folder: folder)) }
 
@@ -26,9 +26,9 @@ public struct SavedKeys {
         try await connection.offered(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
     }
 
-    public func save(_ key: String, for connection: Connection) throws {
-        settings.set(try sealer.seal(Data(key.utf8), for: connection.keyAccount), forKey: connection.keyAccount)
-    }
+    public func save(_ key: String, for connection: Connection) throws { settings.set(try sealed(key, for: connection), forKey: connection.keyAccount) }
+
+    package func sealed(_ key: String, for connection: Connection) throws -> Data { try sealer.seal(Data(key.utf8), for: connection.keyAccount) }
 
     public func forget(_ connection: Connection) { settings.removeObject(forKey: connection.keyAccount) }
 }

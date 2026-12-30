@@ -14,6 +14,7 @@ public struct SafetyGate: Sendable {
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if c.isMacPrompt, action.touchesTheAppInFront { return .refuse(Self.yoursToAnswer) }
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
+        if c.isOwn, c.origin == .ai || c.place == .phone, isForABackup(action, c) { return .refuse("only you can export or import a backup, by hand at the Mac") }
         if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
         if c.place == .phone, c.isOwn, c.origin == .user, let risk = riskOfATap(action, c) { return .ask(risk) }
         if c.origin == .ai, c.isOwn, isPairing(action, c) { return .refuse("only you can copy the link or confirm the number that adds a passkey") }
@@ -59,6 +60,10 @@ public struct SafetyGate: Sendable {
 
     private func isLinking(_ action: Action, _ c: ActionContext) -> Bool {
         acted(action, c).map { Self.linking.contains(Words.normalized($0.label)) } == true
+    }
+
+    private func isForABackup(_ action: Action, _ c: ActionContext) -> Bool {
+        action.changes && acted(action, c).map { Risk.split($0.label).contains { $0.hasPrefix("backup") } } == true
     }
 
     private func riskOfATap(_ action: Action, _ c: ActionContext) -> Risk? {

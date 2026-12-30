@@ -39,15 +39,46 @@ public actor History {
 
     public init(folder: URL, calendar: Calendar = .current) { (self.folder, self.calendar) = (folder, calendar) }
 
-    public func add(_ moment: Moment) throws {
-        let manager = FileManager.default
+    public func add(_ moment: Moment) throws { try add([OwnFile.encoder.encode(moment)], to: file(for: moment.at)) }
+
+    private nonisolated func add(_ lines: [Data], to file: URL) throws {
+        let manager = FileManager.default, path = file.path(percentEncoded: false)
         try OwnFile.makeFolder(folder)
-        let file = self.file(for: moment.at), path = file.path(percentEncoded: false)
         if !manager.fileExists(atPath: path) { manager.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: OwnFile.fileMode]) }
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
         try handle.seekToEnd()
-        try handle.write(contentsOf: OwnFile.encoder.encode(moment) + Data("\n".utf8))
+        try handle.write(contentsOf: lines.reduce(into: Data()) { $0 += $1 + Data("\n".utf8) })
+    }
+
+    package struct Line: Codable, Equatable, Sendable {
+        private struct Stamp: Decodable { let at: Date }
+
+        package let at: Date, text: String
+
+        package init(_ text: String) throws { (at, self.text) = (try OwnFile.decoder.decode(Stamp.self, from: Data(text.utf8)).at, text) }
+        package init(_ moment: Moment) throws { try self.init(String(decoding: OwnFile.encoder.encode(moment), as: UTF8.self)) }
+        package init(from decoder: any Decoder) throws { try self.init(decoder.singleValueContainer().decode(String.self)) }
+
+        package func encode(to encoder: any Encoder) throws {
+            var value = encoder.singleValueContainer()
+            try value.encode(text)
+        }
+    }
+
+    package struct Archive: Codable, Equatable, Sendable {
+        package var lines: [Line] = [], setAside: Set<Trouble.ID> = []
+
+        package init(lines: [Line] = [], setAside: Set<Trouble.ID> = []) { (self.lines, self.setAside) = (lines, setAside) }
+    }
+
+    package nonisolated func archive() throws -> Archive {
+        Archive(lines: try files().reversed().flatMap { file, _ in try Self.lines(of: file).compactMap { try? Line(String(decoding: $0, as: UTF8.self)) } }, setAside: aside)
+    }
+
+    package nonisolated func add(_ archive: Archive) throws {
+        for lines in Dictionary(grouping: archive.lines, by: { calendar.startOfDay(for: $0.at) }).values { try add(lines.map { Data($0.text.utf8) }, to: file(for: lines[0].at)) }
+        if !archive.setAside.isEmpty { try OwnFile.save(OwnFile.encoder.encode(archive.setAside), to: asideFile) }
     }
 
     public func days(matching search: String = "", limit: Int = .max) -> [Day] {
@@ -110,8 +141,8 @@ public actor History {
         OwnFile.write(failures(in: span).map(\.id).filter { trouble == nil || $0 == trouble || aside.contains($0) }, to: asideFile)
     }
 
-    private var asideFile: URL { folder.appending(path: "SetAside.json") }
-    private var aside: Set<Trouble.ID> { OwnFile.read(Set<Trouble.ID>.self, from: asideFile) ?? [] }
+    private nonisolated var asideFile: URL { folder.appending(path: "SetAside.json") }
+    private nonisolated var aside: Set<Trouble.ID> { OwnFile.read(Set<Trouble.ID>.self, from: asideFile) ?? [] }
 
     private func failures(in span: Range<Date>) -> [Trouble] {
         var said = "", found: [Trouble] = []
@@ -126,20 +157,24 @@ public actor History {
     }
 
     public func keep(days: Int, now: Date = .now) {
-        guard let oldest = calendar.date(byAdding: .day, value: 1 - days, to: calendar.startOfDay(for: now)) else { return }
+        let oldest = Self.oldest(keeping: days, now, calendar)
         for (file, date) in files() where date < oldest { try? FileManager.default.removeItem(at: file) }
+    }
+
+    package static func oldest(keeping days: Int, _ now: Date = .now, _ calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: 1 - days, to: calendar.startOfDay(for: now)) ?? .distantPast
     }
 
     public func clear() throws {
         if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) { try FileManager.default.removeItem(at: folder) }
     }
 
-    private func file(for date: Date) -> URL {
+    private nonisolated func file(for date: Date) -> URL {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return folder.appending(path: String(format: "%04d-%02d-%02d.jsonl", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0))
     }
 
-    private func files() -> [(URL, Date)] {
+    private nonisolated func files() -> [(URL, Date)] {
         let names = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return names.compactMap { file -> (URL, Date)? in
             let parts = file.deletingPathExtension().lastPathComponent.split(separator: "-").compactMap { Int($0) }
@@ -151,8 +186,7 @@ public actor History {
         .sorted { $0.1 > $1.1 }
     }
 
-    private func read(_ file: URL) -> [Moment] {
-        guard let data = try? Data(contentsOf: file) else { return [] }
-        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? OwnFile.decoder.decode(Moment.self, from: Data($0)) }
-    }
+    private func read(_ file: URL) -> [Moment] { ((try? Self.lines(of: file)) ?? []).compactMap { try? OwnFile.decoder.decode(Moment.self, from: Data($0)) } }
+
+    private static func lines(of file: URL) throws -> [Data] { try Data(contentsOf: file).split(separator: UInt8(ascii: "\n")) }
 }

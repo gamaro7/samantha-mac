@@ -28,7 +28,7 @@ public enum ScreenCapture {
     private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
     @MainActor static var ownWindows: Set<CGWindowID> {
-        Set(NSApplication.shared.windows.filter { $0.level == .normal && $0.canBecomeKey && $0.windowNumber > 0 }.map { CGWindowID($0.windowNumber) })
+        Set(NSApplication.shared.windows.filter { $0.level == .normal && $0.canBecomeKey && $0.windowNumber > 0 && $0.sharingType != .none }.map { CGWindowID($0.windowNumber) })
     }
 
     static func isSecret(_ bundle: String, _ hidden: Set<String>) -> Bool { passwordManagers.union(hidden).contains { belongs(bundle, to: $0) } }

@@ -118,6 +118,7 @@ package enum Pictures {
         for (name, entry) in [("new", nil), ("routine", schedule[4])] as [(String, Entry?)] {
             pictures.append(("schedule-sheet-\(name)", draw(EntryEditor(draft: EntryDraft(entry), asksEveryTime: false) { _ in }, scheme)))
         }
+        for (name, view) in backups(model) { pictures.append(("backup-\(name)", draw(view, scheme))) }
         let bytes = { (folders: [ModelFolder]) in folders.flatMap(\.files).reduce(0) { $0 + $1.bytes } }
         let total = bytes(ModelStore.folders), hearing = bytes(ModelStore.folders.filter { ModelStore.hearing.contains($0.name) })
         for step in 0..<6 {
@@ -127,6 +128,37 @@ package enum Pictures {
             pictures.append(("setup-\(step + 1)", draw(SetupView(model: model, place: place), scheme)))
         }
         return pictures
+    }
+
+    static func backups(_ model: AppModel) -> [(name: String, view: AnyView)] {
+        var here = Backup(), old = Backup(connection: Connection(.claudePlan), keys: ["deepSeek": "", "openAI": ""])
+        (old.values.rules.mayRunCommands, old.values.isRemoteOn) = (true, true)
+        here.history.lines = (0..<3).compactMap { try? .init(Moment(.you, "Hello", at: at(0, 5, daysAgo: $0))) }
+        old.history.lines = (0..<30).compactMap { try? .init(Moment(.you, "Hello", at: at(0, 5, daysAgo: $0))) }
+        old.lessons = (0..<7).map { Lesson(when: "list \($0)", how: "the Shopping note in Notes", isTaught: true) }
+        old.schedule = schedule
+        let fresh = Backup.Mac(backup: here, connected: [])
+        func keeper(_ change: (BackupKeeper) -> Void = { _ in }) -> BackupKeeper {
+            let folder = URL.temporaryDirectory.appending(path: "samantha pictures"), keeper = BackupKeeper(OwnData(folder: folder), SavedKeys(settings: UserDefaults(), folder: folder), OpenAtLogin())
+            change(keeper)
+            return keeper
+        }
+        func pane(_ change: (BackupKeeper) -> Void = { _ in }) -> AnyView { AnyView(Form { BackupSection(model: model, keeper: keeper(change)) }.formStyle(.grouped).frame(width: 540, height: 300)) }
+        func found(_ password: String?, _ contents: Backup? = nil) -> BackupKeeper.Found? {
+            guard let made = try? BackupFile.made(of: Data(), at: at(9, 0), version: Updates.current, password: password), let file = try? BackupFile(made, for: Updates.current) else { return nil }
+            return .init(file: file, contents: contents, mac: fresh)
+        }
+        var all: [(String, AnyView)] = [
+            ("pane", pane()),
+            ("pane-after", pane { $0.last = .init(at: at(14, 20), place: .temporaryDirectory); $0.undoable = .init(backup: UUID(), made: at(9, 0), at: at(14, 31)) }),
+            ("pane-problem", pane { ($0.importProblem, $0.isTooNew) = (BackupFile.Problem.newer.explained, true) }),
+            ("export", AnyView(BackupExport(model: model, keeper: keeper(), contents: old))),
+            ("export-suggested", AnyView(BackupExport(model: model, keeper: keeper(), contents: old, suggested: "kfw7-2mqx-9tbn-4hrd-v8pz"))),
+            ("export-open", AnyView(BackupExport(model: model, keeper: keeper(), contents: old, isLocked: false))),
+        ]
+        if let locked = found("kfw7-2mqx-9tbn") { all.append(("unlock", AnyView(BackupUnlock(keeper: keeper(), found: locked, problem: BackupFile.Problem.wrongPassword.explained)))) }
+        if let open = found(nil, old) { all.append(("replace", AnyView(BackupReplace(model: model, keeper: keeper(), found: open, contents: old, mac: fresh)))) }
+        return all
     }
 
     private static func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }

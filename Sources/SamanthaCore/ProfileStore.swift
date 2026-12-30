@@ -28,8 +28,7 @@ public struct ProfileStore: Sendable {
         if original.contains(profile) {
             try remove(profile.id)
         } else {
-            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
-            try Self.data(profile).write(to: Self.file(profile.id, in: own), options: .atomic)
+            try Self.write(profile, in: own)
             mine.removeAll { $0.id == profile.id }
             mine.append(profile)
         }
@@ -83,7 +82,12 @@ public struct ProfileStore: Sendable {
 
     private static func file(_ id: String, in folder: URL) -> URL { folder.appending(path: "\(id).json") }
 
-    private static func read(_ folder: URL) -> [Profile] {
+    package static func write(_ profile: Profile, in folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data(profile).write(to: file(profile.id, in: folder), options: .atomic)
+    }
+
+    package static func read(_ folder: URL) -> [Profile] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
         return files.filter { $0.pathExtension == "json" }.compactMap { file in
             guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= Profile.maxFileBytes,

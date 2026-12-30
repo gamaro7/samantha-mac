@@ -335,6 +335,7 @@ extension AppModel {
         if !forAI { rows.append(historyRow) }
         rows.append(row(.remembers(values.remembers, profile.name), \.remembers).section("Memory"))
         if !forAI { rows += keptRows }
+        if forAI { rows.append(SettingRow(PhoneSetting(.privacy, "Backup", note: "Everything \(profile.name) keeps, in one file. Only the user exports or imports it, by hand at the Mac, in Settings, Privacy", .info))) }
         rows.append(SettingRow(.deleteMyData(), [.act("Delete…", asks: .deletingEverything(from: .phone)) { [self] in try await deleteEverything() }]).section())
         rows += Permission.allCases.map { SettingRow(.permission($0.name, $0.why, isAllowed: allowed.contains($0))) } + [SettingRow(.permission(Alerts.name, Alerts.why, isAllowed: planner.alerts.permission == .allowed))]
         return forAI ? rows : rows + [aboutPermissions]

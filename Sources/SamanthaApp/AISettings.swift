@@ -26,7 +26,7 @@ final class AISettings {
     @ObservationIgnored var mayAsk: () -> Bool = { true }
     @ObservationIgnored var isWorking: () -> Bool = { false }
     @ObservationIgnored private let settings: UserDefaults
-    @ObservationIgnored private let keys: SavedKeys
+    @ObservationIgnored let keys: SavedKeys
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var trial: Task<Void, Never>?

@@ -17,7 +17,7 @@ extension Entry {
     var start: Date { Calendar.current.date(from: DateComponents(year: timing.year, month: timing.month, day: timing.day, hour: timing.hour, minute: timing.minute, second: timing.second)) ?? .now }
 
     func planned(at now: Date = .now) -> String {
-        guard let next = next(after: now) else { return timing.repeats == .once ? "Over" : "Paused" }
+        guard let next = next(after: now) else { return isOver(at: now) ? "Over" : "Paused" }
         return timing.repeats == .once ? Timing.moment(next, at: now).capitalizedFirst : when
     }
 
@@ -49,7 +49,7 @@ struct ScheduleGroup: Identifiable {
         func place(_ entry: Entry) -> (order: Int, title: String, row: Row) {
             if let due = due.first(where: { $0.id == entry.id }) { return (0, "Now", Row(entry: entry, at: due.at, time: Timing.shown(due.at))) }
             let next = entry.next(after: now) ?? entry.timing.next(after: now)
-            guard entry.isOn, let next else { return (102, entry.timing.repeats == .once ? "Over" : "Paused", Row(entry: entry, at: next, time: next.map(short) ?? "")) }
+            guard entry.isOn, let next else { return (102, entry.isOver(at: now) ? "Over" : "Paused", Row(entry: entry, at: next, time: next.map(short) ?? "")) }
             let away = days(until: next)
             guard away < namedDays else { return (101, "Later", Row(entry: entry, at: next, time: short(next))) }
             return (1 + max(0, away), Timing.day(of: next, at: now).capitalizedFirst, Row(entry: entry, at: next, time: Timing.shown(next)))
@@ -151,7 +151,7 @@ struct ScheduleView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    if entry.timing.repeats == .once { heading(entry) } else {
+                    if entry.timing.repeats == .once, entry.isOn || entry.isOver(at: now) { heading(entry) } else {
                         Toggle(isOn: Binding { entry.isOn } set: { isOn in attempt { try await model.planner.schedule.change(entry.id) { $0.isOn = isOn } } }) { heading(entry) }
                     }
                 }

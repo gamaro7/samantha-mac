@@ -39,6 +39,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let own = OwnData(folder: Samantha.folder)
+        let (hasFinished, change) = Self.finishChange(own)
+        guard hasFinished else { return NSApp.terminate(nil) }
         guard let resources = Bundle.main.resourceURL,
             let store = try? ProfileStore(
                 builtIn: resources.appending(path: "Profiles"), own: own.profiles)
@@ -56,6 +58,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         (history, schedule) = (HistoryWindow(model), ScheduleWindow(model))
         NSApp.mainMenu = Self.mainMenu(settings)
         parts = [MenuBarItem(model), PillWindow(model)]
+        if let change {
+            if !change.isUndo { SetupWindow.skipFirstStep() }
+            model.tell(change)
+        }
         Task { if await Updater.finishLast(at: Bundle.main.bundleURL, version: Updates.current) { model.tellUpdated() } }
         for changed in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
             DistributedNotificationCenter.default().addObserver(forName: .init(changed), object: nil, queue: .main) { _ in
@@ -76,6 +82,18 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             setup.show()
         }
         started(model)
+    }
+
+    private static func finishChange(_ own: OwnData) -> (Bool, Changeover.Note?) {
+        while true {
+            do { return (true, try BackupKeeper.finish(own, .standard, afterTheLast: BackupKeeper.waitForTheLast)) } catch {
+                let alert = NSAlert()
+                alert.messageText = "Your backup isn’t in place yet"
+                alert.informativeText = "\(error.explained)\nNothing is lost. Samantha goes on where it stopped."
+                ["Try Again", "Quit"].forEach { alert.addButton(withTitle: $0) }
+                if alert.runModal() != .alertFirstButtonReturn { return (false, nil) }
+            }
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

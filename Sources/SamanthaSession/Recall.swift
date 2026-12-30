@@ -16,9 +16,11 @@ public actor Recall {
     static let waitingLimit = 80
     static let nothing = "NOTHING"
 
-    private struct Kept: Codable {
-        var notes: [MemoryNote] = []
-        var waiting: [Moment] = []
+    package struct Kept: Codable, Equatable, Sendable {
+        package var notes: [MemoryNote] = []
+        package var waiting: [Moment] = []
+
+        package init(notes: [MemoryNote] = [], waiting: [Moment] = []) { (self.notes, self.waiting) = (notes, waiting) }
     }
 
     private let file: URL

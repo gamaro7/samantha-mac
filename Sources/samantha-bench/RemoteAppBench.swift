@@ -303,7 +303,7 @@ enum RemoteAppBench {
         }
     }
 
-    private static func copy(of built: URL) throws -> URL {
+    static func copy(of built: URL) throws -> URL {
         let copy = built.deletingLastPathComponent().appending(path: "SamanthaTrial.app")
         if FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.removeItem(at: copy) }
         try FileManager.default.copyItem(at: built, to: copy)

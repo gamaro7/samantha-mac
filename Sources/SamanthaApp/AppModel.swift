@@ -92,6 +92,7 @@ package final class AppModel {
     let ai: AISettings
     let preferences: Preferences
     let updates = Updates()
+    private(set) var backup: BackupKeeper!
     let remote: RemoteService
     @ObservationIgnored private let phoneEars = PhoneEars()
     @ObservationIgnored private let toPhone = AsyncStream<SpeechRoute.ToPhone>.makeStream()
@@ -143,6 +144,8 @@ package final class AppModel {
         updates.leave = { [weak self] in await self?.leave() == true }
         updates.comeBack = { [weak self] in await self?.comeBack() }
         updates.arguments = { [weak self] in self?.isMuted == true ? ["-isMuted", "YES"] : [] }
+        backup = BackupKeeper(own, self.ai.keys, login)
+        backup.restart = { [weak self] in try await self?.restart() }
     }
 
     private var isLocked: Bool {
@@ -174,6 +177,7 @@ package final class AppModel {
             while true {
                 self?.updates.checkDaily()
                 if let ai = self?.ai { Task { await ai.followNewest() } }
+                self?.backup.forgetOld()
                 await self?.planner.alerts.hand()
                 try? await Task.sleep(for: .seconds(3_600))
             }
@@ -637,7 +641,10 @@ package final class AppModel {
     }
 
     func forget(_ note: MemoryNote.ID?) async {
-        if let note { await recall.forget(note) } else { await recall.forgetAll() }
+        if let note { await recall.forget(note) } else {
+            await recall.forgetAll()
+            try? backup.forgetReplaced(own.memories)
+        }
         await useMemories()
     }
 
@@ -647,7 +654,10 @@ package final class AppModel {
     }
 
     func forget(lesson: Lesson.ID?) async {
-        if let lesson { await lessons.forget(lesson) } else { await lessons.forgetAll() }
+        if let lesson { await lessons.forget(lesson) } else {
+            await lessons.forgetAll()
+            try? backup.forgetReplaced(own.lessons)
+        }
         pastChanged += 1
     }
 
@@ -662,7 +672,10 @@ package final class AppModel {
 
     func clearHistory() async throws {
         defer { pastChanged += 1 }
-        do { try await history.clear() } catch { throw SamanthaCore.Problem("History couldn’t be cleared. Try again.") }
+        do {
+            try await history.clear()
+            try backup.forgetReplaced(own.history)
+        } catch { throw SamanthaCore.Problem("History couldn’t be cleared. Try again.") }
     }
 
     private func keepHistory() async {
@@ -950,6 +963,16 @@ package final class AppModel {
         return true
     }
 
+    private func restart() async throws {
+        isLeaving = true
+        keys?.letGo()
+        await letGo()
+        do { try await updates.restart() } catch {
+            await comeBack()
+            throw error
+        }
+    }
+
     private func comeBack() async {
         guard isLeaving else { return }
         isLeaving = false
@@ -1038,6 +1061,12 @@ package final class AppModel {
     private func hideGettingReady() { if brief?.form == .thinking { hideBrief() } }
 
     func tellUpdated() { show(.updated(to: Updates.current), for: .seconds(3)) }
+
+    func tell(_ change: Changeover.Note) {
+        show(.brought(change), for: .seconds(8))
+        guard let opens = change.opensAtLogin else { return }
+        Task { if let problem = await login.set(opens) { backup.importProblem = problem } }
+    }
 
     private func hideBrief() {
         briefTimer?.cancel()

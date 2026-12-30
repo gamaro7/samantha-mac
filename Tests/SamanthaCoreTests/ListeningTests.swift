@@ -238,6 +238,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         ("Open settings", .open("settings")),
         ("Open your settings", .settings(nil)),
         ("Open your privacy settings.", .settings(.privacy)),
+        ("Back up your data", .settings(.privacy)), ("Can you backup yourself?", .settings(.privacy)), ("Restore your backup", .settings(.privacy)),
         ("Open Samantha's AI settings", .settings(.ai)),
         ("Open github.com", .open("github.com")),
         ("Go to example dot org", .open("example.org")),
