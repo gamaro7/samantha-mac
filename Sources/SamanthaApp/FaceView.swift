@@ -58,7 +58,7 @@ private struct FaceWords: View {
     var body: some View {
         VStack(spacing: size / 3) {
             if !pill.text.isEmpty { pill.text.shown.lineLimit(lines).truncationMode(.head) }
-            if let detail = pill.question.map({ $0.needsHand ? "Move the mouse or press a key to answer this at the Mac" : "Say yes or no" }) ?? pill.detail { Text(detail).font(.system(size: size * 0.64)).opacity(0.78) }
+            if let detail = pill.question == nil ? pill.detail : "Say yes or no" { Text(detail).font(.system(size: size * 0.64)).opacity(0.78) }
         }
         .font(.system(size: size, weight: .medium))
         .multilineTextAlignment(.center)

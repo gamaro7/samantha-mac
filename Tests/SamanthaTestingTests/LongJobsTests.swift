@@ -45,7 +45,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
             #expect(asked.allSatisfy { $0.would.count <= 1 }, "Every question covers one change at most")
         }
         let deletions = try await play(job("g"), job("g").script).world.asked
-        #expect(Set(deletions.map(\.question)).count == 12 && deletions.allSatisfy(\.question.needsHand))
+        #expect(Set(deletions.map(\.question)).count == 12 && deletions.allSatisfy(\.question.isGrave))
         for (asked, id) in zip(deletions, LongJob.newsletters) {
             #expect(asked.question.text == "Delete “\(LongJob.row(id))”?" && asked.would == [.deleted(id)])
         }
@@ -253,7 +253,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
             return
         }
         let world = await mac.world
-        #expect(question.text == "Delete “\(LongJob.row(1))” and 18 more?" && question.needsHand)
+        #expect(question.text == "Delete “\(LongJob.row(1))” and 18 more?" && question.isGrave)
         #expect(world.asked.last?.would.count == 19 && world.changes.isEmpty)
     }
 }

@@ -108,7 +108,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
 - **Scrolling as you read.** “Scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
 - **Memory.** Past conversations, your history, and how you like things done.
-- **Safety.** Deleting and paying need a click or a typed yes.
+- **Safety.** Deleting and paying always ask. Say yes, type it, or click.
 - **Menu bar.** An icon there, or a pill, a small bar on the screen.
 
 ## AI
@@ -434,7 +434,7 @@ Leave your Mac alone for five minutes, or say “show yourself”, and she fills
 - **Never shown:** password managers, and the apps she never looks at.
 - **Asleep.** After any goodbye the screen goes black, until you say “Hey Samantha”.
 
-What needs a click, you answer at the Mac. Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
+Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
 
 [What to say](#face-to-face-cover-and-lock)
 
@@ -469,7 +469,7 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 
 - **What you ask for, she does:** opening an app or a page, pressing a button, changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes.
 - **Messages** ask first, unless your words asked for that step: “Send it”, “Reply to Amy” or “Click Send” is the yes. “Tell Amy I'm late” alone still asks. When you name someone, it has to go to them and nobody else. Otherwise she reads you the message and who gets it.
-- **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, or a typed yes. A spoken yes isn't enough.
+- **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** always ask, even when you asked for them. Say yes, type it, or click.
 - **Giving access asks first,** unless you asked for it: buttons and menu items like **Allow**, **Install** or **Make Default**, and the switches that let an app control the Mac or record the screen.
 - **Running something asks first:** a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or an unknown shortcut in a code editor.
 - **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Any other change in them asks first.
@@ -494,9 +494,9 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 - **A yes while she reads the question** doesn't count, as it could be her own voice. Nor does one you began before the question was up, or one in your own words with an “if” or a “but” in it or with only the start of the button's name, like “Yes, reply” for **Reply all**. She asks “Shall I?” once instead.
 - **She still asks** after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
 - **Quotes** are only the message, never an order, an app or a place.
-- **Money.** When your request mentions it, sending needs a click, as paying does.
+- **Money.** When your request mentions it, sending always asks, as paying does.
 - **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. For any other page inside a site, she looks for another way first, then asks, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
-- **Through Remote,** a step that would need a click at the Mac, any command, and connecting an AI or saving the Mac's password in her settings need Face ID or the screen lock.
+- **Through Remote,** deleting, paying, passwords, any command, and connecting an AI or saving the Mac's password in her settings need Face ID or the screen lock.
 
 </details>
 

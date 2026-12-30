@@ -20,7 +20,7 @@ package enum Pictures {
             Pill(.acting, "Downloading my ears and voice", detail: "212 of 920 MB, once only", fraction: 0.23),
             AppModel.Problem.notAllowed(.microphone).pill,
             Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
-            Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", needsHand: true)),
+            Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", isGrave: true)),
             Pill(.acting, "Typing in Search"),
             Pill(.paused, "Paused. Say “continue”"),
             Pill(Session.limitReached),

@@ -36,7 +36,7 @@ import Testing
     @Test func eachQuestionGoesToThePhoneOnce() {
         var mirror = PhoneMirror(), status = Session.Status(profile: profile)
         status.state = .needsYou
-        status.question = Question("Delete “Budget.xlsx”?", yes: "Delete", no: "Keep it", needsHand: true)
+        status.question = Question("Delete “Budget.xlsx”?", yes: "Delete", no: "Keep it", isGrave: true)
         status.questions = 3
         let first = mirror.follow(status)
         #expect(first.line == .init(.state, text: "Delete “Budget.xlsx”?", name: "needs") && first.question?.number == 3 && first.question?.0.needsFaceID == true)

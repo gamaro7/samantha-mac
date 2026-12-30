@@ -2,7 +2,7 @@ import Foundation
 import SamanthaCore
 
 extension Question {
-    private static func sure(_ text: String, _ detail: String, yes: String, no: String = "Keep it") -> Question { Question(text, detail: detail, yes: yes, no: no, needsHand: true) }
+    private static func sure(_ text: String, _ detail: String, yes: String, no: String = "Keep it") -> Question { Question(text, detail: detail, yes: yes, no: no, isGrave: true) }
 
     static func resetting(_ profile: Profile) -> Question {
         sure("Reset \(profile.name) to the original?", "Your changes to \(profile.name) are lost, including what \(profile.name) calls you.", yes: "Reset", no: "Keep them")

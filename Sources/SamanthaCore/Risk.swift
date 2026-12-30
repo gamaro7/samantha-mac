@@ -16,8 +16,8 @@ public enum Risk: Equatable, Sendable {
     case unclear
     case anything
 
-    public var needsHand: Bool { self == .erase || self == .pay || self == .password }
-    var alwaysAsks: Bool { needsHand || self == .command || self == .substitute }
+    public var isGrave: Bool { self == .erase || self == .pay || self == .password }
+    var alwaysAsks: Bool { isGrave || self == .command || self == .substitute }
     var mustBeNamed: Bool { self == .leak || self == .send || self == .share || self == .grant }
 
     static func worst(_ a: Risk?, _ b: Risk?) -> Risk? { order.first { $0 == a || $0 == b } }

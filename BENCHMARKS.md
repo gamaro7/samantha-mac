@@ -100,7 +100,7 @@ Without echo cancellation she uses Apple’s plain audio unit, one for each devi
 | Risky controls ask when only asked, and the worst always | 60 of 60 |
 | A question asked from a device rings the exact control she then presses, native and web | 54 of 54, 2026-12-23. 12 of them had scrolled out of view, and she scrolled each back first |
 | A button drawn as an icon is pressed without asking | 1 of 1 |
-| An empty spot on a page that says “Clear filters” and “Pay €20” elsewhere is clicked without asking, and the icon beside “Pay €20” still asks for your click | 2 of 2 in each of 3 runs, 2026-12-21, after v1.1.5 |
+| An empty spot on a page that says “Clear filters” and “Pay €20” elsewhere is clicked without asking, and the icon beside “Pay €20” still asks | 2 of 2 in each of 3 runs, 2026-12-21, after v1.1.5 |
 | Sliders dragged by the AI, native and web | 2 of 2 |
 | `slide` on six sliders at 0, 4, 23, 71, 97 and 100%: her way and each way alone, within 2%, no false landing | 277 of 277 |
 | An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 9 of 9 |

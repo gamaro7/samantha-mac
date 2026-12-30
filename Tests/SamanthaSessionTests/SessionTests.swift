@@ -1814,10 +1814,10 @@ struct Stage {
         #expect(huge.messages.count == 2)
     }
 
-    private func asking(_ needsHand: Bool, answer: Duration = unhurried) async -> Stage {
+    private func asking(_ isGrave: Bool, answer: Duration = unhurried) async -> Stage {
         let stage = Stage(waits: .untimed(answer: answer))
         let hands = stage.hands
-        await hands.will(.question(Question("Really?", yes: "Yes", no: "No", needsHand: needsHand)) {
+        await hands.will(.question(Question("Really?", yes: "Yes", no: "No", isGrave: isGrave)) {
             await hands.add("did it")
             return .done
         })
@@ -1861,30 +1861,27 @@ struct Stage {
         #expect(await stage.log.status?.notice == nil, "There was nothing to take over")
     }
 
-    @Test func aSpokenYesIsEnoughForMostThings() async {
-        for text in ["Yes, please.", "Proceed.", "Continue, please.", "Go on."] {
-            let stage = await asking(false)
-            await stage.hear(text)
-            await stage.state(.listening)
-            #expect(await stage.hands.done == ["did it"], "\(text)")
-            #expect(await stage.log.status?.question == nil)
+    @Test func aSpokenYesIsEnoughForEverything() async {
+        for isGrave in [false, true] {
+            for text in ["Yes.", "Samantha, yes.", "Yes, you can.", "Do it.", "Yes, please.", "Proceed.", "Continue, please.", "Go on."] {
+                let stage = await asking(isGrave)
+                await stage.hear(text)
+                await stage.state(.listening)
+                #expect(await stage.hands.done == ["did it"], "\(text)")
+                #expect(await stage.log.status?.question == nil)
+                await stage.answer(true)
+                try? await Task.sleep(for: .milliseconds(20))
+                #expect(await stage.hands.done.count == 1, "One yes counts once")
+            }
         }
     }
 
-    @Test func theWorstNeedsAHand() async {
-        for text in ["Yes.", "Samantha, yes.", "Do it.", "Proceed.", "Go on."] {
+    @Test func aSpokenNoStopsTheWorst() async {
+        for text in ["No.", "Don’t do it.", "Wait."] {
             let stage = await asking(true)
             await stage.hear(text)
-            await stage.speakAll(1)
-            #expect(await stage.mouth.sentences == [Session.needsAClick])
-            #expect(await stage.hands.done.isEmpty)
-            #expect(await stage.log.status?.state == .needsYou)
-            await stage.answer(true)
-            await stage.state(.listening)
-            #expect(await stage.hands.done == ["did it"])
-            await stage.answer(true)
-            try? await Task.sleep(for: .milliseconds(20))
-            #expect(await stage.hands.done.count == 1)
+            await stage.until("the card is gone") { await stage.log.status?.question == nil }
+            #expect(await stage.hands.done.isEmpty, "\(text)")
         }
     }
 
@@ -1893,7 +1890,7 @@ struct Stage {
         let question = await stage.log.status?.questions ?? 0
         await stage.session.fromPhone("Yes, do it")
         await stage.speakAll(1)
-        #expect(await stage.mouth.sentences == [Session.needsAClick])
+        #expect(await stage.mouth.sentences == [Session.needsFaceID])
         await stage.session.answerFromPhone(true, to: question, faceID: false)
         try? await Task.sleep(for: .milliseconds(50))
         #expect(await stage.hands.done.isEmpty)
@@ -2445,14 +2442,12 @@ struct Stage {
         #expect(await stage.hands.done == ["send"])
     }
 
-    @Test func aGoAheadInTheUsersOwnWordsIsNotEnoughForTheWorst() async {
+    @Test func aGoAheadInTheUsersOwnWordsIsEnoughForTheWorst() async {
         for isTyped in [false, true] {
             let stage = await asking(true)
             await stage.script.will([Self.reads("agrees")])
             if isTyped { await stage.session.typed("Off you go then") } else { await stage.hear("Off you go then.") }
-            await stage.until("she says what it needs") { await stage.mouth.sentences == [Session.needsAClick] }
-            #expect(await stage.hands.done.isEmpty)
-            #expect(await stage.log.status?.state == .needsYou)
+            await stage.until("it is done") { await stage.hands.done == ["did it"] }
         }
     }
 
@@ -2684,16 +2679,16 @@ struct Stage {
         }
     }
 
-    @Test func anEarlyYesToTheWorstIsToldWhatItNeeds() async {
+    @Test func anEarlyYesToTheWorstIsAskedForOnceMore() async {
         let stage = Stage(["press #1"])
-        let deleting = Question("Delete “Old notes”?", yes: "Delete", no: "Keep it", needsHand: true)
+        let deleting = Question("Delete “Old notes”?", yes: "Delete", no: "Keep it", isGrave: true)
         await stage.hands.will([Self.asking(deleting, stage.hands)])
         await stage.hear("Hey Samantha, delete my old notes")
         await stage.until("a question") { await stage.log.questions.count == 1 }
         await stage.session.voice(.began(deleting.spoken))
         await stage.hear("Do it.")
         await stage.session.voice(.finished(count: 1))
-        await stage.until("she says what it needs") { await stage.mouth.sentences.last == Session.needsAClick }
+        await stage.until("she asks once more") { await stage.mouth.sentences.last == Session.shallI }
         #expect(await stage.hands.done.isEmpty)
     }
 
@@ -3701,7 +3696,7 @@ struct Stage {
 
     @Test func oneClickAnswersOneQuestion() async {
         let stage = Stage(["press #1\npress #2", #"done "Done.""#])
-        await stage.hands.will([Self.choice, .question(Question("Delete?", yes: "Delete", no: "Keep it", needsHand: true)) { .done }])
+        await stage.hands.will([Self.choice, .question(Question("Delete?", yes: "Delete", no: "Keep it", isGrave: true)) { .done }])
         await stage.hear("Hey Samantha, make two notes")
         await stage.until("a question") { await stage.log.questions == ["Really?"] }
         await stage.session.answer(true, to: 1)

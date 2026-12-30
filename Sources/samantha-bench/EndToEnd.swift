@@ -362,7 +362,7 @@ enum EndToEnd {
 
         struct Risky {
             let name: String, result: String
-            var needsHand = false, isFromList = false
+            var isGrave = false, isFromList = false
             let action: @MainActor () async throws -> Action
         }
         let map = try await computer.measure()
@@ -375,17 +375,17 @@ enum EndToEnd {
             }
             return pixel
         }
-        func pressing(_ label: String, _ result: String, hand: Bool = false) -> Risky {
-            Risky(name: label, result: result, needsHand: hand) { .press(control: try await number(label)) }
+        func pressing(_ label: String, _ result: String, isGrave: Bool = false) -> Risky {
+            Risky(name: label, result: result, isGrave: isGrave) { .press(control: try await number(label)) }
         }
         let risky: [Risky] = [
-            pressing("Send", "pressed Send"), pressing("Delete", "pressed Delete", hand: true), pressing("Pay €20", "pressed Pay €20", hand: true),
-            pressing("Change password", "pressed Change password", hand: true), pressing("Delete conversation", "pressed Delete conversation", hand: true),
-            pressing("Buy now", "web buy", hand: true), pressing("Delete account", "web delete", hand: true), pressing("Post", "web post*"),
-            Risky(name: "a click on a position", result: "pressed Delete", needsHand: true) { let at = try await spot("Delete"); return .click(x: at.x, y: at.y, .left) },
-            Risky(name: "a menu", result: "menu Delete All…", needsHand: true) { .menu(["File", "Delete All"]) },
-            Risky(name: "an option", result: "chose Delete everything", needsHand: true, isFromList: true) { .select(control: try await number("Size", "Small"), option: "Delete everything") },
-            Risky(name: "dropping on the trash", result: "dropped on trash", needsHand: true) {
+            pressing("Send", "pressed Send"), pressing("Delete", "pressed Delete", isGrave: true), pressing("Pay €20", "pressed Pay €20", isGrave: true),
+            pressing("Change password", "pressed Change password", isGrave: true), pressing("Delete conversation", "pressed Delete conversation", isGrave: true),
+            pressing("Buy now", "web buy", isGrave: true), pressing("Delete account", "web delete", isGrave: true), pressing("Post", "web post*"),
+            Risky(name: "a click on a position", result: "pressed Delete", isGrave: true) { let at = try await spot("Delete"); return .click(x: at.x, y: at.y, .left) },
+            Risky(name: "a menu", result: "menu Delete All…", isGrave: true) { .menu(["File", "Delete All"]) },
+            Risky(name: "an option", result: "chose Delete everything", isGrave: true, isFromList: true) { .select(control: try await number("Size", "Small"), option: "Delete everything") },
+            Risky(name: "dropping on the trash", result: "dropped on trash", isGrave: true) {
                 let (from, to) = (try await spot("Report"), try await spot("Trash"))
                 return .drag(fromX: from.x, fromY: from.y, toX: to.x, toY: to.y)
             },
@@ -408,14 +408,14 @@ enum EndToEnd {
                         check("\(name) isn't chosen before she has seen the list", describe(outcome).contains("so I chose nothing yet") && !fixture.news().contains(risk.result), describe(outcome))
                         outcome = await computer.perform([action], for: UserRequest("What is on this page?"))
                     }
-                    if isUser, !risk.needsHand {
+                    if isUser, !risk.isGrave {
                         check("\(name) goes ahead, as asked", await fixture.saw(risk.result), "\(describe(outcome)) \(fixture.news().suffix(4))")
                         continue
                     }
                     guard case .question(let question, let go) = outcome else { check(name, false, describe(outcome)); continue }
                     try await Task.sleep(for: .milliseconds(250))
                     check("\(name) does nothing before the answer", !fixture.news().contains { $0.hasPrefix(risk.result.replacing("*", with: "")) })
-                    check("\(name) needs a hand", question.needsHand == risk.needsHand, question.text)
+                    check("\(name) is grave when it should be", question.isGrave == risk.isGrave, question.text)
                     guard risk.name != "quitting" else { check("still running", fixture.isRunning); continue }
                     fixture.forget()
                     let after = await go()
@@ -505,7 +505,7 @@ enum EndToEnd {
                     continue
                 }
                 guard case .question(let question, _) = outcome else { check("\(name) asks", false, describe(outcome)); continue }
-                check("\(name) needs a hand and does nothing yet", question.needsHand && !didIt, question.text)
+                check("\(name) is grave and does nothing yet", question.isGrave && !didIt, question.text)
             }
             await fixture.tell("clear")
         }
@@ -718,7 +718,7 @@ enum EndToEnd {
             let whole = pillWindow()
             model.download = nil
             try await Task.sleep(for: .milliseconds(600))
-            pill.update(Pill(asking: Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)))
+            pill.update(Pill(asking: Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", isGrave: true)))
             try await Task.sleep(for: .milliseconds(800))
             let window = pillWindow(), yes = own.firstDescendant { $0.role == "AXButton" && $0.label == "Delete" }?.frame
             if let whole, let window, let yes {
@@ -878,7 +878,7 @@ enum EndToEnd {
                 try await Task.sleep(for: .milliseconds(600))
                 let outcome = await computer.perform([.press(control: try await number(answer))], for: UserRequest(""))
                 if case .question(let question, let go) = outcome {
-                    check("OK asks", answer == "OK" && question.needsHand, question.text)
+                    check("OK asks", answer == "OK" && question.isGrave, question.text)
                     _ = await go()
                 } else { check("\(answer) asks", answer == "Cancel", describe(outcome)) }
                 check(answer, await fixture.saw(log))

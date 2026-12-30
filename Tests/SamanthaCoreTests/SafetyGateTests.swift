@@ -186,12 +186,12 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let unnamed = Question(about: .slide(control: 3, percent: 61), .unclear, context(app: "Music Player", on: Target("slider", "")))
         #expect(unnamed.text == "Set a slider to 61% in Music Player? I can’t tell what it does.")
         let paying = Question(about: .slide(control: 1, percent: 100), .pay, context(on: Target("slider", "Slide to pay")))
-        #expect(paying.text == "Set “Slide to pay” to 100% in Notes?" && paying.needsHand)
+        #expect(paying.text == "Set “Slide to pay” to 100% in Notes?" && paying.isGrave)
     }
 
     @Test func onlyTheWorstNeedAHand() {
         let all: [Risk] = [.send, .share, .erase, .pay, .password, .quit, .command, .unclear]
-        #expect(all.filter { $0.needsHand } == [.erase, .pay, .password])
+        #expect(all.filter { $0.isGrave } == [.erase, .pay, .password])
     }
 
     @Test(arguments: ["OK", "Yes", "Continue", "Confirm", "Get"]) func vagueButtonsMeanWhatTheDialogSays(_ label: String) {
@@ -590,7 +590,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(question.spoken == "Send this to Amy in Messages? It says: Running late, see you at 8")
         let long = Question(about: .write(app: "Messages", text: String(repeating: "word ", count: 100), send: true), .send, c)
         #expect(long.spoken.count < 300, "A long message is cut short; the card shows all of it")
-        #expect(Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true).spoken == "Delete “Taxes”? Click Delete if you’re sure.")
+        #expect(Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", isGrave: true).spoken == "Delete “Taxes”?")
     }
 
     @Test func aMessageIsTheSameOnlyWithTheSameWordsPeopleAndPlace() {
@@ -636,11 +636,11 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             let action = Action.write(app: "Revolut", text: "Dinner", send: true)
             #expect(gate.decide(action, c) == .ask(.send), "\(said)")
             let question = Question(about: action, .send, c)
-            #expect(question.needsHand && question.detail == "Dinner", "\(said)")
+            #expect(question.isGrave && question.detail == "Dinner", "\(said)")
         }
         var c = context(.ai, "Send Amy the photos", app: "Messages", on: Target("text area", "Message"))
         c.recipients = ["Amy"]
-        #expect(!Question(about: .write(app: "Messages", text: "hi", send: true), .send, c).needsHand, "Without money a spoken yes is enough")
+        #expect(!Question(about: .write(app: "Messages", text: "hi", send: true), .send, c).isGrave, "Without money a spoken yes is enough")
     }
     @Test func sharingOutranksQuitting() {
         #expect(Risk.worst(.quit, .share) == .share && Risk.worst(.share, .quit) == .share)
@@ -1100,7 +1100,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(Question(about: .run("rm -rf ~/Downloads/old"), .command, phone).needsFaceID)
         #expect(!Question(about: .press(control: 1), .quit, phone).needsFaceID)
         #expect(!Question(about: .press(control: 1), .unclear, phone).needsFaceID)
-        #expect(Question("Really?", yes: "Yes", no: "No", needsHand: true).needsFaceID)
+        #expect(Question("Really?", yes: "Yes", no: "No", isGrave: true).needsFaceID)
     }
 
     @Test func aDocumentInTheDockOpensWithOneClick() {
@@ -1367,7 +1367,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                 c.opening = site
                 #expect(gate.decide(.open(name), c) == .ask(.substitute), "\(name)")
                 let question = Question(about: .open(name), .substitute, c)
-                #expect(question.text == "\(name) isn’t installed. Open \(host) instead?" && question.yes == "Open" && !question.needsHand, "\(name)")
+                #expect(question.text == "\(name) isn’t installed. Open \(host) instead?" && question.yes == "Open" && !question.isGrave, "\(name)")
             }
         }
         for address in ["chatter.example", "https://youtube.com", "mail.google.com"] {
@@ -1598,7 +1598,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(Question(about: action, .erase, c).text == "Press “Move to Trash” in Finder?")
         c.selection = .init("Taxes", count: 3)
         let asked = Question(about: action, .erase, c)
-        #expect(asked.text == "“Move to Trash” in Finder, for “Taxes” and 2 more?" && asked.needsHand)
+        #expect(asked.text == "“Move to Trash” in Finder, for “Taxes” and 2 more?" && asked.isGrave)
         #expect(Question(about: .menu(["File", "Move to Trash"]), .erase, c).text == asked.text)
         #expect(asked != Question(about: .menu(["File", "Move to Trash"]), .erase, c), "a yes to the key isn't a yes to the menu")
     }
@@ -1667,7 +1667,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), context(.user, "click compose", on: button("Compose"))) == .allow)
         #expect(gate.decide(.write(app: "Messages", text: "hi", send: true), context(.ai, "send it to Amy", app: "Messages", on: field)) == .ask(.send), "A message keeps its own question")
         #expect(Question(about: .type(control: 1, text: "a"), .anything, context(on: field)).text == "Type this in Notes?")
-        #expect(!Risk.anything.needsHand)
+        #expect(!Risk.anything.isGrave)
     }
 
     @Test func aRequestToChangeTheVolumeMovesAnUnnamedSliderWithoutAsking() {
@@ -1789,7 +1789,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                 for said in ["Lock the Mac", "Can you lock the screen? I need to leave"] { #expect(decide(said) == .refuse("the user asked for the lock, not the cover, so call lock"), "\(said)") }
             }
         }
-        #expect(Action.cover.acts && !Action.cover.changes && !Risk.cover.needsHand)
+        #expect(Action.cover.acts && !Action.cover.changes && !Risk.cover.isGrave)
         let question = Question(about: .cover, .cover, context(.ai, "I need to leave", app: "Safari"))
         #expect((question.text, question.yes, question.no) == ("Cover the screen?", "Cover it", "Not now") && !question.needsFaceID)
     }
@@ -1813,7 +1813,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(decide("", .user) == .allow, "Her own command at the Mac")
             for said in direct + other { for origin in [ActionContext.Origin.ai, .user] { #expect(decide(said, origin, from: .phone) == .ask(.update), "\(said)") } }
         }
-        #expect(Action.update.acts && !Action.update.changes && !Risk.update.needsHand)
+        #expect(Action.update.acts && !Action.update.changes && !Risk.update.isGrave)
         let question = Question(about: .update, .update, context(.ai, "Read me this page", app: "Safari"))
         #expect((question.text, question.yes, question.no) == ("Update Samantha now?", "Update", "Not now") && question.needsFaceID)
     }
@@ -1862,7 +1862,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             (c.place, c.isMacPrompt) = (place, true)
             #expect(SafetyGate(strict).decide(.lock, c) == .allow)
         }
-        #expect(Action.lock.acts && !Action.lock.changes && !Risk.lock.needsHand)
+        #expect(Action.lock.acts && !Action.lock.changes && !Risk.lock.isGrave)
         #expect(gate.decide(.menu(["View", "Lock Screen"]), context(.ai, "Open the Lock Screen settings", app: "System Settings")) == .allow, "A pane of System Settings")
     }
 }

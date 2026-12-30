@@ -41,7 +41,7 @@
 
 <section class="band" style="padding-top:0"><div class="in">
 <h2>Her icon</h2>
-<p class="lead">Every state in the menu bar, which is how she starts. Colour means awake. A dot means that only a click or a typed word will do. A bar under the line counts: a download filling, or your time to answer running out. With Reduce Motion on, the shapes hold still.</p>
+<p class="lead">Every state in the menu bar, which is how she starts. Colour means awake. A dot means that something needs fixing. A bar under the line counts: a download filling, or your time to answer running out. With Reduce Motion on, the shapes hold still.</p>
 <div class="icons" id="icons"></div>
 <div class="two">
 <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">General</span></header><div class="body" id="pillrows"></div></div>
@@ -266,7 +266,7 @@ let state='listening',tab='General',htab='Conversations',heard=-1,entry='day';
 const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
-const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds. Its question drops',click:'The same raised point, with a dot, as a spoken yes isn’t enough',
+const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds. Its question drops',sure:'The same, before anything is deleted, paid or signed out',
  paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',updating:'Her icon as it is, over a bar that fills with the new version. A question or a problem takes its place',updated:'The swell of speaking, for three seconds after she has opened again',notUpdated:'The same break, with a dot. It drops for eight seconds and says why',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while Remote is&nbsp;connected',due:'The raised point, without a bar, as nothing runs out. It drops and stays until you answer',wait:'Her icon as it is. It drops for eight seconds, and the menu keeps it'};
 function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
  $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();

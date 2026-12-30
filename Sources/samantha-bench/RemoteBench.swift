@@ -659,7 +659,7 @@ enum RemoteBench {
 
     private static let panes = [
         PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
-        PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
+        PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
         PhoneSetting(.remote, "Cover", note: "Hides every screen from your first request. A touch at the Mac locks it", .toggle, value: "On"),
         PhoneSetting(.remote, "Cover shows", .choice, value: "Her animation", options: ["Her animation", "Black"]),
         PhoneSetting(.ai, "DeepSeek", note: "Key saved on your Mac", .info, value: "In use"),

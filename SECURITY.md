@@ -4,7 +4,7 @@ Samantha can read the screen and control the Mac, so please report problems priv
 
 Reports that matter most:
 
-- Any way to run a risky action without the question it should ask, or to answer a click-only question, such as one about deleting or paying, without a click, a typed yes at the Mac, or your passkey checking that it's you
+- Any way to run a risky action without the question it should ask, or to answer a question for you, such as one about deleting or paying, without your own spoken or typed yes, a click, or on another device your passkey checking that it's you
 - Text on a web page, in a message or in another app that gets an action approved
 - The AI reading, picturing or acting in an app she never looks at: password managers and the apps excluded in Settings
 - A password field being read or filled

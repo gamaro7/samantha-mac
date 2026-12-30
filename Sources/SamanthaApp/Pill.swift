@@ -37,7 +37,7 @@ package struct Pill: Equatable {
     }
 
     package init(asking question: Question, number: Int = 0, answerBy: Date? = nil) {
-        self.init(.needsYou, question.text, detail: question.needsHand ? "A spoken yes isn’t enough for this" : nil)
+        self.init(.needsYou, question.text)
         (self.question, self.number, self.answerBy) = (question, number, answerBy)
     }
 

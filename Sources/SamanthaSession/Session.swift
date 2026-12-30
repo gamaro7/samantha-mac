@@ -857,17 +857,17 @@ public actor Session {
     }
 
     private struct Said {
-        var text: String, isUnsure: Bool, isPlain = true
-        let byHand: Bool, isTyped: Bool, place: UserRequest.Place
+        var text: String, isUnsure: Bool
+        let isTyped: Bool, place: UserRequest.Place
     }
 
-    static let needsAClick = "This one needs a click."
+    static let needsFaceID = "This one needs Face ID. Tap your answer on the phone."
 
     private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place) async {
         let text = WakePhrase(status.profile).withoutName(text), words = Set(Words.normalized(text))
         guard let question = status.question, !words.isEmpty else { return }
         let mayBeHers = !byHand && place == .mac && isOverheard
-        var said = Said(text: text, isUnsure: mayBeHers || !isTyped && !couldBeRead(by: beganAt), byHand: byHand, isTyped: isTyped, place: place)
+        var said = Said(text: text, isUnsure: mayBeHers || !isTyped && !couldBeRead(by: beganAt), isTyped: isTyped, place: place)
         let hers = reply?.spoken ?? question.spoken, control = SpokenControl.parse(text, active: status.profile, all: profiles)
         if control == .stop, held != nil { return await stop() }
         let plain = control == .carryOn && !Question.asks(text) ? true : question.answer(text)
@@ -875,7 +875,6 @@ public actor Session {
         if mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
         if let plain, !plain || unread == nil { return await settle(said, plain ? .yes : .no, question) }
         if let unread { (said.text, said.isUnsure) = ("\(unread.said.text) \(text)", said.isUnsure || unread.said.isUnsure) }
-        said.isPlain = false
         unread?.reading.cancel()
         restartWait(whileReading: isTalking)
         unread = (said, Task { [said] in
@@ -900,8 +899,7 @@ public actor Session {
     private func settle(_ said: Said, _ meaning: HeardAnswer.Meaning, _ question: Question) async {
         switch meaning {
         case .yes:
-            let needsHand = said.place == .phone ? question.needsFaceID : question.needsHand
-            if !needsHand || said.byHand && said.isPlain { answer(.yes) } else { await sayMore(Self.needsAClick) }
+            if said.place == .phone, question.needsFaceID { await sayMore(Self.needsFaceID) } else { answer(.yes) }
         case .no: answer(.no)
         case .maybe, .more, .changes, .other:
             if let work, let step = work.steps.indices.last {
@@ -927,8 +925,8 @@ public actor Session {
         askedOnceMore = card
         Task {
             while waiting != nil, status.questions == card, mayStillHearHerself || isHearing || unread != nil { try? await clock.sleep(.milliseconds(50)) }
-            guard waiting != nil, status.questions == card, let question = status.question else { return }
-            await sayMore(question.needsHand ? Self.needsAClick : Self.shallI)
+            guard waiting != nil, status.questions == card, status.question != nil else { return }
+            await sayMore(Self.shallI)
         }
     }
 

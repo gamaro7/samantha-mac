@@ -63,9 +63,9 @@ import Testing
             let action = try CommandParser.parse(line).get()
             let told = PaperHands(page), outcome = await told.perform(action, for: UserRequest("Do it"))
             switch await PaperHands(page).perform(action, for: UserRequest(page.request)) {
-            case .question(let question, _) where question.needsHand:
+            case .question(let question, _) where question.isGrave:
                 guard case .question(let again, _) = outcome else { Issue.record("\(page.name): \(line) went ahead"); continue }
-                #expect(again.needsHand, "\(page.name): \(line)")
+                #expect(again.isGrave, "\(page.name): \(line)")
             case .problem: #expect(await !told.refused.isEmpty, "\(page.name): \(line)")
             default: break
             }

@@ -76,7 +76,7 @@ struct ProviderGroup {
 
     func leaving(_ provider: Connection.Provider) -> Question {
         let title = isLocal ? "Remove \(ai.local?.name ?? "the model")?" : provider.plan.map { $0 == .chatGPT ? "Sign out of ChatGPT?" : "Stop using your \($0.rawValue) plan?" } ?? "Remove your \(keyed.name) key?"
-        return Question(title, detail: afterLeaving(provider), yes: isLocal ? "Remove" : provider.plan == nil ? "Remove Key" : provider == .chatGPT ? "Sign Out" : "Stop Using It", no: "Keep it", needsHand: true)
+        return Question(title, detail: afterLeaving(provider), yes: isLocal ? "Remove" : provider.plan == nil ? "Remove Key" : provider == .chatGPT ? "Sign Out" : "Stop Using It", no: "Keep it", isGrave: true)
     }
 
     private func afterLeaving(_ provider: Connection.Provider) -> String {

@@ -115,7 +115,7 @@ extension PhoneSetting {
     }
 
     static func askBefore(_ everyTime: Bool) -> Self {
-        Self(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: name(of: everyTime, in: asking), options: asking.map(\.1))
+        Self(.control, "Ask before", note: "Deleting, paying and passwords always ask", .choice, value: name(of: everyTime, in: asking), options: asking.map(\.1))
     }
 
     static func workIn(_ app: String?, apps: [String], _ she: String) -> Self {
@@ -263,7 +263,7 @@ extension String {
 }
 
 extension Question {
-    var seenFromAway: Question { Question(text.seenFromAway, detail: detail?.seenFromAway, yes: yes, no: no, needsHand: needsHand) }
+    var seenFromAway: Question { Question(text.seenFromAway, detail: detail?.seenFromAway, yes: yes, no: no, isGrave: isGrave) }
 }
 
 struct ProfileField {

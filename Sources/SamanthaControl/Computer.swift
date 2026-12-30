@@ -34,7 +34,7 @@ public actor Computer: Hands {
         func name(or fallback: String) -> String { context.target.flatMap { $0.label.isEmpty ? nil : "“\($0.label)”" } ?? fallback }
 
         func isSame(as other: Aim, for risk: Risk? = nil) -> Bool {
-            let followsTheCursor = element == nil || risk == .send || risk?.needsHand == true
+            let followsTheCursor = element == nil || risk == .send || risk?.isGrave == true
             func close(_ context: ActionContext) -> ActionContext {
                 var context = context
                 if !followsTheCursor { context.focus = nil }
@@ -57,7 +57,7 @@ public actor Computer: Hands {
         private let asked: Aim, risk: Risk, request: UUID
 
         init?(to asked: Aim, _ risk: Risk, _ request: UUID) {
-            guard !risk.needsHand, risk != .command else { return nil }
+            guard !risk.isGrave, risk != .command else { return nil }
             (self.asked, self.risk, self.request) = (asked, risk, request)
         }
 

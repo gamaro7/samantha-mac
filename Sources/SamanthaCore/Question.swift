@@ -20,7 +20,7 @@ public struct Question: Hashable, Sendable {
     public let text: String
     public let detail: String?
     public let yes: String, no: String
-    public let needsHand: Bool
+    public let isGrave: Bool
     public let isMessage: Bool
     let window: String
     private(set) var step = ""
@@ -32,10 +32,10 @@ public struct Question: Hashable, Sendable {
     private var isReadOut = true
 
     public var isAboutUpdating: Bool { step == Action.update.line }
-    public var needsFaceID: Bool { needsHand || isCheckedOnADevice }
+    public var needsFaceID: Bool { isGrave || isCheckedOnADevice }
 
-    public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, isMessage: Bool = false, window: String = "") {
-        (self.text, self.detail, self.yes, self.no, self.needsHand, self.isMessage, self.window) = (text, detail, yes, no, needsHand, isMessage, window)
+    public init(_ text: String, detail: String? = nil, yes: String, no: String, isGrave: Bool = false, isMessage: Bool = false, window: String = "") {
+        (self.text, self.detail, self.yes, self.no, self.isGrave, self.isMessage, self.window) = (text, detail, yes, no, isGrave, isMessage, window)
     }
 
     public init(before sending: Sending, _ when: String) {
@@ -57,8 +57,7 @@ public struct Question: Hashable, Sendable {
     }
 
     public var spoken: String {
-        let asked = (isReadOut ? readable : nil).map { "\(text) It says: \($0.cut(to: Self.longestRead))" } ?? text
-        return needsHand ? "\(asked) Click \(yes) if you’re sure." : asked
+        (isReadOut ? readable : nil).map { "\(text) It says: \($0.cut(to: Self.longestRead))" } ?? text
     }
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
@@ -87,7 +86,7 @@ public struct Question: Hashable, Sendable {
         let press = thing.map { "Press “\($0)” \(place)?" }
         let isPress = switch action { case .press, .click, .menu: true; default: false }
         let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : "“\(Self.short($0.name))”" + ($0.count > 1 ? " and \($0.count - 1) more" : "") }
-        let hand = risk.needsHand
+        let isGrave = risk.isGrave
         let draft = c.focus.flatMap { $0.isText && !$0.isSecure ? $0.value : nil }.flatMap { $0.isEmpty ? nil : $0 }
         if risk == .send {
             let typed: String? = switch action { case .write(_, let text, _), .type(_, let text): text; default: nil }
@@ -96,7 +95,7 @@ public struct Question: Hashable, Sendable {
             let verb = named.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Send"
             let text = c.sentBefore ? "\(verb) it again?" : isPress && c.recipients.isEmpty ? press ?? sending : sending
             self.init(text, detail: typed ?? draft, yes: c.sentBefore ? verb : "Send", no: c.sentBefore ? "Don’t \(verb.lowercased())" : "Don’t send",
-                      needsHand: Risk.mentionsMoney(c.said), isMessage: true, window: c.thread)
+                      isGrave: Risk.mentionsMoney(c.said), isMessage: true, window: c.thread)
             return
         }
         switch (risk, action) {
@@ -113,12 +112,12 @@ public struct Question: Hashable, Sendable {
             self.init("Open “\(Self.short(address))”? It may carry text from your screen.", yes: "Open", no: "Don’t open")
         case (.erase, .key(let combo)) where ["return", "enter"].contains(combo.key):
             let button = Self.short(c.defaultButton?.label ?? "")
-            self.init("Press Return \(place)? It may \(button.isEmpty ? "delete something" : "press “\(button)”").", yes: "Press it", no: "Don’t", needsHand: hand)
+            self.init("Press Return \(place)? It may \(button.isEmpty ? "delete something" : "press “\(button)”").", yes: "Press it", no: "Don’t", isGrave: isGrave)
         case (.erase, .key):
             let isThing = !label.isEmpty && ["row", "cell", "list item", "image", "text", "button"].contains(named?.role)
-            self.init("Delete \(chosen ?? (isThing ? "“\(label)”" : "what is selected \(place)"))?", yes: "Delete", no: "Keep it", needsHand: hand)
-        case (.erase, _) where isPress && chosen != nil: self.init("“\(thing ?? "")” \(place), for \(chosen!)?", yes: "Go ahead", no: "Keep it", needsHand: hand)
-        case (.erase, .drag): self.init("Drop this on “\(label)”?", yes: "Drop it", no: "Keep it", needsHand: hand)
+            self.init("Delete \(chosen ?? (isThing ? "“\(label)”" : "what is selected \(place)"))?", yes: "Delete", no: "Keep it", isGrave: isGrave)
+        case (.erase, _) where isPress && chosen != nil: self.init("“\(thing ?? "")” \(place), for \(chosen!)?", yes: "Go ahead", no: "Keep it", isGrave: isGrave)
+        case (.erase, .drag): self.init("Drop this on “\(label)”?", yes: "Drop it", no: "Keep it", isGrave: isGrave)
         case (.quit, .key(let combo)) where combo.key == "q": self.init("Quit \(c.app)?", yes: "Quit", no: "Keep it open")
         case (.quit, _) where c.hasUnsavedWork == true: self.init("Close this \(place)? It has unsaved work.", yes: "Close", no: "Keep it open")
         case (.command, .run(let command)): self.init("Run this command?", detail: command, yes: "Run", no: "Don’t run")
@@ -133,12 +132,12 @@ public struct Question: Hashable, Sendable {
         case (.substitute, .open(let name)):
             let host = if case .website(let url)? = c.opening { url.host() ?? url.absoluteString } else { "its website" }
             self.init("\(Self.short(name)) isn’t installed. Open \(host) instead?", yes: "Open", no: "Don’t open")
-        case (_, .open(let name)): self.init("Open “\(Self.short(name))”?", yes: "Open", no: "Don’t open", needsHand: hand)
+        case (_, .open(let name)): self.init("Open “\(Self.short(name))”?", yes: "Open", no: "Don’t open", isGrave: isGrave)
         case (_, .slide(_, let percent)):
             let setting = "Set \(thing.map { "“\($0)”" } ?? "a slider") to \(Action.percent(percent)) \(place)?"
-            self.init(risk == .unclear ? setting + " I can’t tell what it does." : setting, yes: "Set it", no: "Don’t", needsHand: hand)
+            self.init(risk == .unclear ? setting + " I can’t tell what it does." : setting, yes: "Set it", no: "Don’t", isGrave: isGrave)
         case (.unclear, _): self.init(thing.map { "Press “\($0)” \(place)? I can’t tell what it does." } ?? "Press something \(place)? I can’t tell what it does.", yes: "Press it", no: "Don’t")
-        default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", needsHand: hand)
+        default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", isGrave: isGrave)
         }
         step = Self.step(of: action, isNamed: thing != nil)
     }
@@ -194,6 +193,7 @@ public struct Question: Hashable, Sendable {
 
     private static let yeses: Set<String> = [
         "yes", "yeah", "yep", "yup", "yes please", "sure", "ok", "okay", "do it", "go ahead", "go for it", "please do", "yes do it", "yes go ahead",
+        "yes you can", "yeah you can", "sure you can", "yes you may", "yes of course", "yes sure",
         "send it", "yes send it", "run it", "yes run it", "confirm", "correct", "that's right", "absolutely", "of course",
     ]
     private static let noes: Set<String> = [

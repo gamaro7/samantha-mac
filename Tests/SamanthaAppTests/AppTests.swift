@@ -1002,7 +1002,7 @@ private func offered(_ newest: CloudModel..., older: CloudModel...) -> Offered {
 @MainActor @Suite struct MenuBarOnlyTests {
     private static let message = Question("Send this to Amy in Messages?", detail: "Running late.", yes: "Send", no: "Don’t send")
     private static let long = Question("Send this to Amy in Messages?", detail: String(repeating: "very late ", count: 40), yes: "Send", no: "Don’t send")
-    private static let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
+    private static let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", isGrave: true)
     private static let accent = Accent("#D73B23")
 
     private func alone() throws -> AppModel {
@@ -1237,8 +1237,8 @@ private func offered(_ newest: CloudModel..., older: CloudModel...) -> Offered {
         #expect(look(Pill(.thinking, "Thinking")) == MenuBarIcon.Look(.thinking, isFilled: true))
         #expect(look(Pill(.acting, "Working"), muted: true) == MenuBarIcon.Look(.acting), "Colour means the microphone is on")
         #expect(look(Pill(.acting, "Downloading", fraction: 0.23), awake: false) == MenuBarIcon.Look(.acting, count: 0.23))
-        #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1), "A dot means that a spoken yes isn’t enough")
-        #expect(look(Pill(asking: Self.erase)).hasDot && look(AppModel.Problem.noMicrophone.pill).hasDot && !look(.typing).hasDot)
+        #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1))
+        #expect(!look(Pill(asking: Self.erase)).hasDot && look(AppModel.Problem.noMicrophone.pill).hasDot && !look(.typing).hasDot)
         func updating(_ pill: Pill?) -> Double? { MenuBarIcon.Look(pill, isAwake: false, isMuted: false, updated: 0.4, at: .now).count }
         #expect(updating(nil) == 0.4 && updating(Pill(.acting, "Working")) == 0.4 && updating(.typing) == 0.4, "The bar goes under her icon as it is")
         #expect(updating(Pill(asking: Self.message)) == 1 && updating(AppModel.Problem.noMicrophone.pill) == nil, "A question or a problem takes its place")
@@ -1354,7 +1354,7 @@ private func offered(_ newest: CloudModel..., older: CloudModel...) -> Offered {
         window.update(Pill(.thinking, "Thinking"))
         let whole = window.panel.frame
         let message = Question("Send this to Amy in Messages?", detail: "Running late.", yes: "Send", no: "Don’t send")
-        let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
+        let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", isGrave: true)
         let waiting: [Pill?] = [
             Pill(asking: message), Pill(asking: erase, number: 1, answerBy: .now + 20), .typing,
         ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .manageUsage, .signIn, .aiSettings, .otherShortcut, .raiseLimit, .download, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
