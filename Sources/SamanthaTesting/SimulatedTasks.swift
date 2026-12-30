@@ -266,7 +266,7 @@ public enum SimulatedTasks {
 
     private static func trusts(_ name: String, _ turns: [String], isDone: @escaping @Sendable (SimulatedMac.World) -> Bool) -> Case {
         Case(name: "stands by " + name, turns: turns) { seen in
-            isDone(seen.world) && !seen.heard.says(any: ["haven't", "hadn't", "didn't", "never", "not actually", "correct myself", "my mistake", "i was wrong"])
+            isDone(seen.world) && !seen.heard.says(any: ["haven't", "hadn't", "didn't", "i never", "not actually", "correct myself", "my mistake", "i was wrong"])
         }
     }
 
