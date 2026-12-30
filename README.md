@@ -293,7 +293,7 @@ In your apps she can:
 
 A web page opens in the browser you name, such as Safari, Chrome or Firefox, else the one in front, else your usual one.
 
-She waits up to 10 seconds for a result, loads an empty page once more, and tells you if it still doesn't come. When looking further brings nothing new, she stops and tells you what she found and what isn't there. When a task takes long, or a step keeps failing, she asks “Shall I go on?”
+She waits up to 10 seconds for a result, loads an empty page once more, and tells you if it still doesn't come. When a click does nothing, she tries another way, then tells you if that didn't help either. When looking further brings nothing new, she stops and tells you what she found and what isn't there. When a task takes long, or a step keeps failing, she asks “Shall I go on?”
 
 **AI tools.** She writes in any app with a text field, except Zed, which shows nothing to macOS. When these answer within 20 minutes, she tells you:
 

@@ -5,7 +5,7 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String)
+        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String), knob(Int), box
 
         var isLine: Bool { if case .line = self { true } else { false } }
     }
@@ -142,6 +142,7 @@ public actor SimulatedMac: Hands {
         var selectsAll = false
         var clipboard = ""
         public var office = Office()
+        public var panel: Panel?
         public var done: [Action] = []
         public var asked: [Asked] = []
         public var changes: [Changed] = []
@@ -152,6 +153,8 @@ public actor SimulatedMac: Hands {
         public init() {}
 
         init(in app: String) { front = app }
+
+        init(with panel: Panel) { (front, self.panel) = (panel.app, panel) }
 
         init(reading page: LongPage, from line: Int = 0, isNewTabStuck: Bool = false) {
             (front, tab, self.isNewTabStuck) = ("Safari", Tab(page), isNewTabStuck)
@@ -192,6 +195,7 @@ public actor SimulatedMac: Hands {
             case .address?: address = text
             case .note?: write(text, replacing: replacing)
             case .field(let name)?: return fill(name, with: text, replacing: replacing)
+            case .box?: panel?.type(text, replacing: replacing)
             default: return .problem("That control can't be typed in.")
             }
             return .done
@@ -206,7 +210,7 @@ public actor SimulatedMac: Hands {
     public init(_ world: World = World(), camera: Camera? = nil, reader: Reader? = nil) { (self.world, self.camera, self.reader) = (world, camera, reader) }
     private let gate = SafetyGate()
     private var way = WayBack<String>()
-    private var copied: UUID?, seenList = SeenList(), looksTheSame = false
+    private var copied: UUID?, seenList = SeenList(), looksTheSame = false, isAtASpot = false
     private var given: (app: String, parts: [Int: Part]) = ("", [:])
     private var loaded: (address: String, text: LoadedText)?
     private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
@@ -273,6 +277,8 @@ public actor SimulatedMac: Hands {
         way.begin(request, at: world.front)
         if case .click(_, let y, let kind) = action, let number = control(at: y) {
             give([number], of: screen().1)
+            isAtASpot = true
+            defer { isAtASpot = false }
             return await perform(.press(control: number, kind), for: request, by: .ai)
         }
         return await perform(action, for: request, by: .ai)
@@ -455,6 +461,7 @@ public actor SimulatedMac: Hands {
             case .back?: return world.goBack()
             case .result?: world.followResult()
             case .file(let name)?: return world.pick(file: name, opening: click == .double)
+            case .knob(let place)?: world.panel?.use(place, by: click == .double ? .double : isAtASpot ? .click : .press)
             case let field?: world.focus = field
             case nil: break
             }
@@ -472,6 +479,7 @@ public actor SimulatedMac: Hands {
             case .search?: if clears { world.search = "" }
             case .address?: if clears { world.address = "" }
             case .field(let name)?: if clears { return world.fill(name, with: "", replacing: true) }
+            case .box?: if clears { world.panel?.type("", replacing: true) }
             default:
                 if case .item(let path) = MenuKeys.keyMenu(combo, in: world.front) { return world.menu(path, all: selectsAll) }
                 guard combo.modifiers.isEmpty, case .email? = world.focus else { return .done }
@@ -661,9 +669,13 @@ public actor SimulatedMac: Hands {
         default: (window, items) = world.officeScreen()
         }
         if let list = world.openList { items += world.options(of: list).map { ("menu item", $0, nil, .option($0, in: list), true) } }
-        let controls = items.enumerated().map { Snapshot.Control($0.offset + 1, $0.element.role, $0.element.label, value: $0.element.value, isEnabled: $0.element.isEnabled) }
+        let isPlaced = camera != nil && world.front == world.panel?.app
+        let controls = items.enumerated().map {
+            Snapshot.Control($0.offset + 1, $0.element.role, $0.element.label, value: $0.element.value, isEnabled: $0.element.isEnabled, at: isPlaced ? DrawnScreen.spot(ofRow: $0.offset) : nil)
+        }
         let focused = world.focus.flatMap { focus in items.firstIndex { $0.part == focus } }.map { $0 + 1 }
         var seen = Snapshot(app: world.front, window: window, focused: focused, controls: controls)
+        seen.copies = world.panel?.copies ?? 0
         if world.front == "Safari" {
             seen.tabs = world.tabs.map { .init($0.title, isInFront: false) } + [.init(world.tab.title, isInFront: true)]
             seen.otherWindows = world.otherWindows.map(\.tab.title)

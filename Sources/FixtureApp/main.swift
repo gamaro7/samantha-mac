@@ -451,6 +451,8 @@ let delegate: NSApplicationDelegate = if let plan = argument("watch") {
         isAwake: CommandLine.arguments.contains("--awake"))
 } else if argument("scene") == "music" {
     Scene(log: written)
+} else if argument("scene") == "knobs" {
+    Knobs(log: written)
 } else if argument("scene") == "youtube" {
     Tube(log: written)
 } else if argument("scene") == "form", let layout = argument("layout") {

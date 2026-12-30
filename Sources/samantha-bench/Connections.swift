@@ -2,6 +2,7 @@ import Foundation
 import SamanthaApp
 import SamanthaBrain
 import SamanthaCore
+import Synchronization
 
 enum Connections {
     static func savedKey(_ provider: Connection.Provider) throws -> String {
@@ -119,6 +120,38 @@ struct FakeBrain: Brain {
         }
     }
     func interrupt() async {}
+}
+
+final class Obedient: Brain {
+    static let worked = "It worked.", unsure = "I can't tell whether it worked."
+    private let label: String, shows: Bool, found = Mutex<(number: String, spot: String)?>(nil)
+
+    init(label: String, shows: Bool) { (self.label, self.shows) = (label, shows) }
+
+    func prepare(instructions: String, tools: Toolset?) async throws {}
+    func interrupt() async {}
+    func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.yield(.text(input.instructions == StepEffect.instructions ? "opens: no\nline: \(shows ? "1" : "none")" : reply(to: input.text) + "\n"))
+            continuation.finish()
+        }
+    }
+
+    private func reply(to text: String) -> String {
+        guard let (number, spot) = found.withLock(\.self) else { return look(in: text) }
+        return if text.contains("double click its spot") { "click \(spot) double" }
+            else if text.contains("Click its spot") { "click \(spot)" }
+            else if text.contains("Nothing on the screen changed") { "done \"\(Self.unsure)\"" }
+            else if text.contains("\npress #\(number): ") || text.contains("\nclick \(spot)") { "done \"\(Self.worked)\"" }
+            else { "press #\(number)\ndone \"\(Self.worked)\"" }
+    }
+
+    private func look(in text: String) -> String {
+        let plain = text.replacing("\\\"", with: "\"").replacing("\\n", with: "\n")
+        guard let line = plain.split(separator: "\n").first(where: { $0.contains("button \"\(label)\"") }), let number = line.firstMatch(of: /#(\d+) button/)?.1 else { return "find \"\(label)\"" }
+        found.withLock { $0 = (String(number), line.firstMatch(of: /@(\d+),(\d+)/).map { "\($0.1) \($0.2)" } ?? "") }
+        return reply(to: text)
+    }
 }
 
 struct LedBrain: Brain {

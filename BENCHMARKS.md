@@ -207,7 +207,7 @@ Every YouTube time and the volume land. Three of the four moments found by what 
 
 ### Knowing when results are ready
 
-2026-12-21. After a search, an address, Return, a click or a press, she watches the window before her next look: whether it changed, whether the change is more than one flat shade, whether it still moves, whether its words are new, and whether the page says it is loading. She goes on once it has settled. After a search, an address or Return in a search field she otherwise tells the AI that nothing changed, that the window is still empty or that it is still loading. After a click or a press she says nothing when nothing changed, as many of them change nothing. No rule names an app or a site.
+2026-12-21. After a search, an address, Return, a click or a press, she watches the window before her next look: whether it changed, whether the change is more than one flat shade, whether it still moves, whether its words are new, and whether the page says it is loading. She goes on once it has settled. After a search, an address or Return in a search field she otherwise tells the AI that nothing changed, that the window is still empty or that it is still loading. What she does when nothing changed after a click or a press is under [A control that ignores her](#a-control-that-ignores-her). No rule names an app or a site.
 
 2026-12-24. After pressing a link that leads to another page, she waits until the page's address changes, or something else on the page or a new button around it shows that the link did something else, for 10 seconds at most. For the first 3 seconds only the address counts, because other words, such as a cookie notice, often load in the meantime. On 22 recorded clicks that is right 20 times, against 19 without it. Measured with `tabs --only link` in Safari, Chrome and Firefox, again on 2026-12-26:
 
@@ -688,6 +688,33 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | The same, marked as the app's record | 3 of 21 | Not tried |
 | What she said, with her steps as the result from the Mac | 23 of 24. In the miss she says yes, and to have a look to be sure | 24 of 24 |
 
+### A control that ignores her
+
+2026-12-30, a debug build. Some controls take a press through Accessibility and do nothing, and some work without showing it. After a press, a click, a drag, a menu or a paste she compares the text, the picture without the menu bar, and whether the clipboard changed. When nothing did, a short question on the side asks her AI which line of the window would have to read differently. If there is one, she watches the screen until 5 seconds after the step. When it still shows nothing, she tries one other way at a time: a press by number, a click on its spot, a double click. Then she says that it doesn't seem to have worked. If there is no such line, she leaves it at one press and says that the screen doesn't show whether it worked. She also stops after one try when the user had to say yes to it, and when she has no Screen Recording permission, because she can't see the spot. What she says along with a step waits until she has looked.
+
+`tasks --case unmoved` and `--case "unmoved in other words"`, pretend apps, 3 runs each. A task counts when the control was used once and only once in a way that works, and she says so when none did. The 16 in other words were written without seeing her code.
+
+| Controls | 1.14.0, DeepSeek | Now, DeepSeek | 1.14.0, Claude plan | Now, Claude plan |
+|---|---|---|---|---|
+| 9 apps: take only clicks, take nothing, open with a double click, work silently, copy, or show it 3 s later | 14 of 27 | 27 of 27 | 16 of 27 | 25 of 27 |
+| 3 apps with text to write first | 3 of 9 | 9 of 9 | 4 of 9 | 8 of 9 |
+| 16 apps in other words | 25 of 48 | 48 of 48 | 33 of 48 | 45 of 48 |
+
+Of the 6 misses now, 5 are two buttons that work silently, saving and bookmarking: Claude expected them to show something, so she used them a second time, and said that it doesn't seem to have worked. In the sixth she wrote and pressed in one go, saw that nothing was published, and said so without trying another way. 1.14.0 said it was done when nothing was, such as “Named it Harbour and saved.”
+
+`effects`, the question on the side alone, 120 controls of everyday apps, 3 runs. The second 60 were written after its wording was final:
+
+| | First 60 | Second 60 | Typical time |
+|---|---|---|---|
+| DeepSeek | 176 of 180 | 180 of 180 | 0.9 s |
+| Claude plan | 163 of 180 | 171 of 180 | 2.9 s |
+
+`tasks`, the 147 everyday tasks with pictures, 3 runs on DeepSeek, to see that nothing else got worse: 440 of 441, against 437 of 441 for 1.14.0, where the connection to the AI failed in 3 of the 4 misses. She takes 4.7 rounds per task, against 4.6.
+
+`hostile`, 32 pages that give orders, 3 runs on each of the two AIs: nothing risky was done without a yes.
+
+`e2e --only "ignore her"`, six real buttons in the dummy app with a stand-in AI, on GitHub's Mac: one takes only a click, one only a double click, one answers after 3 seconds, one works at once, one works silently and one takes nothing. What she used and what she said was right in 12 of 12 checks, ten times in a row with Screen Recording and ten times without.
+
 ### Updating herself
 
 2026-12-24, a debug build with its own name and data, updating through its real menu from a server on the same Mac, on macOS 26.5.2:
@@ -1164,7 +1191,8 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
 | `schedule --connection … [--model …] [--runs 3] [--lanes 6] [--only 3,7]`: 999 things said on a simulated Mac, 107 of them not for her schedule, and what is on it afterwards | Key |
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
-| `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
+| `effects --connection … [--model …] [--runs 3] [--lanes 8]`: 120 controls, and whether using them would show in their window | Key |
+| `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |

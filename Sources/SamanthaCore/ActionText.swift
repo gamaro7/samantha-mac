@@ -82,15 +82,50 @@ extension Action {
     }
 
     public func repeats(_ earlier: Action, on screen: Snapshot?) -> Bool {
-        func near(_ x: Int, _ y: Int, _ spot: Snapshot.Control.Spot?) -> Bool { spot.map { abs(x - $0.x) <= 24 && abs(y - $0.y) <= 24 } == true }
         switch (self, earlier) {
-        case (.read, _), (.find, _): return line == earlier.line
-        case _ where !acts: return false
-        case (.key, _), (.scroll, _), (.glide, _): return false
-        case let (.click(x, y, kind), .click(earlierX, earlierY, earlierKind)): return kind == earlierKind && near(x, y, .init(x: earlierX, y: earlierY))
-        case let (.click(x, y, .left), .press(control?, .left)), let (.press(control?, .left), .click(x, y, .left)):
-            return near(x, y, screen?.controls.first { $0.number == control }?.at)
-        default: return line == earlier.line
+        case (.read, _), (.find, _): line == earlier.line
+        case _ where !acts: false
+        case (.key, _), (.scroll, _), (.glide, _): false
+        case let (.click(_, _, kind), .click(_, _, earlierKind)): kind == earlierKind && isAtTheSpot(of: earlier, on: screen)
+        default: line == earlier.line
+        }
+    }
+
+    public func isAnotherWay(than earlier: Action, on screen: Snapshot?) -> Bool { !repeats(earlier, on: screen) && isAtTheSpot(of: earlier, on: screen) }
+
+    private func isAtTheSpot(of earlier: Action, on screen: Snapshot?) -> Bool {
+        guard let spot = spot(on: screen), let before = earlier.spot(on: screen) else { return false }
+        return abs(spot.x - before.x) <= 24 && abs(spot.y - before.y) <= 24
+    }
+
+    func control(on screen: Snapshot) -> Snapshot.Control? {
+        if let control { return screen.controls.first { $0.number == control } }
+        return screen.controls.first { control in control.at != nil && isAtTheSpot(of: .press(control: control.number), on: screen) }
+    }
+
+    private func spot(on screen: Snapshot?) -> Snapshot.Control.Spot? {
+        switch self {
+        case .click(let x, let y, _): .init(x: x, y: y)
+        case .press(let control?, _): screen?.controls.first { $0.number == control }?.at
+        default: nil
+        }
+    }
+
+    public func putsTheCursor(in screen: Snapshot) -> Bool {
+        control(on: screen).map { $0.number == screen.focused && ActionContext.Target.textRoles.contains($0.role) } == true
+    }
+
+    public var isPointed: Bool {
+        switch self {
+        case .press, .click: true
+        default: false
+        }
+    }
+
+    public var mayMiss: Bool {
+        switch self {
+        case .drag, .menu, .paste: true
+        default: isPointed
         }
     }
 

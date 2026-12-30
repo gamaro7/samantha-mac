@@ -259,6 +259,7 @@ extension SimulatedMac.World {
             return .done
         }
         switch name {
+        case panel?.app.lowercased(): front = panel?.app ?? front
         case "mail": front = "Mail"
         case "finder": front = "Finder"
         case "textedit":
@@ -705,6 +706,7 @@ extension SimulatedMac.World {
 
     func officeScreen() -> (window: String, items: [Item]) {
         switch front {
+        case panel?.app: (front, panel?.items ?? [])
         case "Mail": mailScreen()
         case "TextEdit": editorScreen()
         default: finderScreen()

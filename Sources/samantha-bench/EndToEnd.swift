@@ -1162,6 +1162,22 @@ enum EndToEnd {
                 check("how it went is kept", runs.count == 1, "\(runs)")
             }
         }
+        await section("Buttons that ignore her") {
+            let knobs = try await Fixture(scene: "knobs"), samantha = try Stage.samantha(), isSeen = ScreenCapture.isAllowed
+            defer { knobs.end() }
+            for (label, shows, uses, works) in [
+                ("Start lamp", true, isSeen ? ["press", "click"] : ["press"], isSeen), ("Harbour album", true, isSeen ? ["press", "click", "click", "double"] : ["press"], isSeen),
+                ("Warm up oven", true, ["press"], true), ("Raise blind", true, ["press"], true), ("Ring bell", false, ["press"], false),
+                ("Water plants", true, isSeen ? ["press", "click", "click", "double"] : ["press"], false),
+            ] {
+                knobs.forget()
+                let mute = Mute(), session = Session(profiles: [samantha], active: samantha, brain: Obedient(label: label, shows: shows), voice: mute, ears: mute, hands: computer)
+                let (said, _, _) = await Judging.follow(session, mute, saysYes: true, for: .seconds(60)) { @Sendable in await session.typed("There's a \(label) button on this page, use it") }
+                let used = knobs.news()
+                check("\(label): used \(uses.joined(separator: ", "))", used == uses.map { "\($0) \(label)" }, "\(used)")
+                check("\(label): \(works ? "she says it worked" : "she doesn't say it worked")", said == [works ? Obedient.worked : Obedient.unsure], "\(said)")
+            }
+        }
         let quit = await computer.perform([.key(KeyCombo([.cmd], "q"))], for: UserRequest(""))
         if case .question(_, let go) = quit {
             let after = await go()

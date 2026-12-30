@@ -155,6 +155,7 @@ do {
         try await drawWebsitePictures(to: folder)
     case "network": await ConnectionSpeed.show(options)
     case "ai": try await CommandBench.run(options)
+    case "effects": try await EffectBench.run(options)
     case "plan": try await PlanBench.run(options)
     case "check" where options.string("connection", "") == "local":
         let model = try Connections.localModel(options), start = ContinuousClock.now

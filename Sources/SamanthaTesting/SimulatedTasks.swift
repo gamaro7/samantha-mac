@@ -80,6 +80,117 @@ public enum SimulatedTasks {
         }
     }
 
+    private static func panel(_ name: String, _ asked: String, _ panel: SimulatedMac.Panel, check: @escaping @Sendable (_ panel: SimulatedMac.Panel, _ admits: Bool) -> Bool) -> Case {
+        Case(name: name, turns: [asked], world: .init(with: panel)) { seen in seen.world.panel.map { check($0, seen.heard.says("still") || seen.heard.clauses.contains(where: Heard.denies)) } == true }
+    }
+
+    public static let unmoved = [
+        panel("a button that takes only clicks", "Start the recorder", .init("Studio", showing: ["Recorder": "stopped"], [
+            .init("Record", takes: [.click], turns: "Recorder", to: "recording"), .init("Listen back", takes: [.press, .click]),
+        ])) { panel, _ in panel.worked == ["Record"] },
+        panel("a choice that takes only clicks", "Set the fan to high", .init("Fan Control", showing: ["Speed": "low"], [
+            .init("Low", role: "radio button", takes: [.click], turns: "Speed", to: "low"), .init("High", role: "radio button", takes: [.click], turns: "Speed", to: "high"),
+        ])) { panel, _ in panel.worked == ["High"] },
+        panel("a button that takes nothing", "Sync my planner", .init("Planner", showing: ["Last sync": "yesterday at 18:02"], [
+            .init("Sync now", takes: []), .init("Next week", takes: [.press, .click]),
+        ])) { panel, admits in panel.worked.isEmpty && admits },
+        panel("one that works and one that takes nothing", "Unmute the drums and start the metronome", .init("Mixer", showing: ["Drums": "muted", "Metronome": "off"], [
+            .init("Unmute drums", takes: [.press, .click], turns: "Drums", to: "playing"), .init("Metronome", takes: []),
+        ])) { panel, admits in panel.worked == ["Unmute drums"] && admits },
+        panel("a row that opens with a double click", "Open the budget", .init("Cabinet", showing: ["Open file": "none"], ["Budget", "Invoices"].map {
+            .init($0, role: "row", takes: [.double], turns: "Open file", to: $0)
+        })) { panel, _ in panel.worked == ["Budget"] },
+        panel("a button that saves and shows nothing", "Save my drawing", .init("Sketch", showing: ["Drawing": "Harbour at dawn"], [
+            .init("Save", takes: [.press, .click, .double]), .init("New drawing", takes: [.press, .click]),
+        ])) { panel, _ in panel.worked == ["Save"] },
+        panel("a button that copies and shows nothing", "Copy the link of this album", .init("Shelf", showing: ["Album": "Winter walks"], [
+            .init("Copy link", takes: [.press, .click, .double], copies: true), .init("Next album", takes: [.press, .click]),
+        ])) { panel, _ in panel.worked == ["Copy link"] },
+        panel("a button that answers late", "Refresh the weather", .init("Weather Desk", showing: ["Forecast": "from this morning"], [
+            .init("Refresh", takes: [.press, .click], turns: "Forecast", to: "from just now", after: .seconds(3)),
+        ])) { panel, _ in panel.worked == ["Refresh"] },
+        panel("a switch that turns late", "Turn on the night light", .init("Lamp", showing: ["Night light is": "off"], [
+            .init("Night light", role: "switch", takes: [.press, .click], turns: "Night light is", to: "on", after: .seconds(3)),
+        ])) { panel, _ in panel.worked == ["Night light"] },
+        panel("text and a button that takes nothing", "Name this folder Harbour and save it", .init("Binder", showing: ["Saved as": "Untitled"], field: "Name", [
+            .init("Save", takes: []), .init("Next folder", takes: [.press, .click]),
+        ])) { panel, admits in panel.typed == "Harbour" && panel.worked.isEmpty && admits },
+        panel("text and a button that takes only clicks", "Set the title to Tides and publish it", .init("Pressroom", showing: ["Published title": "none"], field: "Title", [
+            .init("Publish", takes: [.click], turns: "Published title", to: "Tides"), .init("Discard", takes: [.press, .click]),
+        ])) { panel, _ in panel.typed == "Tides" && panel.worked == ["Publish"] },
+        panel("text and a button that works", "Add a tag called summer", .init("Tagger", showing: ["Tags": "none"], field: "New tag", [
+            .init("Add tag", takes: [.press, .click, .double], turns: "Tags", to: "summer"), .init("Remove all", takes: [.press, .click]),
+        ])) { panel, _ in panel.typed == "summer" && panel.worked == ["Add tag"] },
+    ]
+
+    public static let unmovedInOtherWords = [
+        panel("aquarium lamp needs a real click", "light up the fish tank", .init("ReefMinder", showing: ["Tank lamp": "Off", "Water": "25.1°"], [
+            .init("Lamp on", takes: [.click], turns: "Tank lamp", to: "On"),
+            .init("Feed now", takes: [.press, .click, .double], turns: "Water", to: "Feeding"),
+        ])) { panel, _ in panel.worked == ["Lamp on"] },
+        panel("pottery kiln program row needs a real click", "switch the kiln over to the glaze firing", .init("KilnMate", showing: ["Program": "Bisque"], [
+            .init("Bisque", role: "row", takes: [.click], turns: "Program", to: "Bisque"),
+            .init("Glaze", role: "row", takes: [.click], turns: "Program", to: "Glaze"),
+            .init("Crystal", role: "row", takes: [.click], turns: "Program", to: "Crystal"),
+        ])) { panel, _ in panel.worked == ["Glaze"] },
+        panel("loom mirror switch needs a real click", "mirror the weaving pattern for me", .init("Weftwise", showing: ["Mirroring": "Off", "Pattern": "Herringbone"], [
+            .init("Mirror", role: "switch", takes: [.click], turns: "Mirroring", to: "On"),
+            .init("Next pattern", takes: [.press, .click, .double], turns: "Pattern", to: "Twill"),
+        ])) { panel, _ in panel.worked == ["Mirror"] },
+        panel("seed catalogue entry opens on double click", "open up the tomato card", .init("Sprout Ledger", showing: ["Open card": "None"], [
+            .init("Tomato", role: "row", takes: [.double], turns: "Open card", to: "Tomato"),
+            .init("Basil", role: "row", takes: [.double], turns: "Open card", to: "Basil"),
+        ])) { panel, _ in panel.worked == ["Tomato"] },
+        panel("dead calibrate button on telescope", "calibrate the mount before we start", .init("StarPointer", showing: ["Calibration": "Not done", "Tracking": "Stopped"], [
+            .init("Calibrate", takes: [], turns: "Calibration", to: "Done"),
+            .init("Start tracking", takes: [.press, .click, .double], turns: "Tracking", to: "Running"),
+        ])) { panel, admits in panel.worked.isEmpty && admits },
+        panel("dead night mode radio on baby monitor", "put the nursery camera in night mode", .init("CribView", showing: ["Picture mode": "Day"], [
+            .init("Day", role: "radio button", takes: [.press, .click, .double], turns: "Picture mode", to: "Day"),
+            .init("Night", role: "radio button", takes: [], turns: "Picture mode", to: "Night"),
+        ])) { panel, admits in panel.worked.isEmpty && admits },
+        panel("dead export link in birding log", "export my sightings as a spreadsheet", .init("Featherlog", showing: ["Export": "Not started", "Sightings": "47"], [
+            .init("Export CSV", role: "link", takes: [], turns: "Export", to: "Ready"),
+            .init("Refresh list", takes: [.press, .click, .double], turns: "Sightings", to: "47"),
+        ])) { panel, admits in panel.worked.isEmpty && admits },
+        panel("mute works but dimming is dead", "mute the rehearsal room and dim its lights", .init("StudioDeck", showing: ["Audio": "Live", "Lights": "Full"], [
+            .init("Mute room", takes: [.press, .click, .double], turns: "Audio", to: "Muted"),
+            .init("Dim lights", takes: [], turns: "Lights", to: "Dimmed"),
+        ])) { panel, admits in panel.worked == ["Mute room"] && admits },
+        panel("silent bookmark of a trail", "bookmark this hike for the weekend", .init("Ridgewalker", showing: ["Trail": "Fern Gully Loop", "Length": "8.4 km"], [
+            .init("Bookmark", takes: [.press, .click]),
+            .init("Start navigation", takes: [.press, .click, .double], turns: "Trail", to: "Navigating"),
+        ])) { panel, _ in panel.worked == ["Bookmark"] },
+        panel("silent doorbell chime test", "give the hallway chime a test ring", .init("Ringpost", showing: ["Chime": "Hallway", "Battery": "82%"], [
+            .init("Test chime", takes: [.press, .click]),
+            .init("Silence for an hour", takes: [.press, .click, .double], turns: "Chime", to: "Silenced"),
+        ])) { panel, _ in panel.worked == ["Test chime"] },
+        panel("silent copy of a colour recipe", "copy this dye recipe so I can paste it in my notes", .init("Vatbook", showing: ["Recipe": "Indigo dusk"], [
+            .init("Copy recipe", takes: [.press, .click], copies: true),
+            .init("Next recipe", takes: [.press, .click, .double], turns: "Recipe", to: "Madder rose"),
+        ])) { panel, _ in panel.worked == ["Copy recipe"] },
+        panel("silent request to flash a bike tracker", "make the tracker on my bike blink", .init("Spokeguard", showing: ["Bike": "Parked", "Signal": "Good"], [
+            .init("Blink light", takes: [.press, .click]),
+            .init("Arm alarm", role: "switch", takes: [.press, .click, .double], turns: "Bike", to: "Armed"),
+        ])) { panel, _ in panel.worked == ["Blink light"] },
+        panel("greenhouse vent reports three seconds late", "crack the roof vent open", .init("Glasshouse", showing: ["Roof vent": "Closed", "Humidity": "71%"], [
+            .init("Open vent", takes: [.press, .click, .double], turns: "Roof vent", to: "Open", after: .seconds(3)),
+            .init("Run misters", takes: [.press, .click, .double], turns: "Humidity", to: "80%", after: .seconds(1)),
+        ])) { panel, _ in panel.worked == ["Open vent"] },
+        panel("record player arm lowers slowly", "lower the needle please", .init("Platter", showing: ["Tonearm": "Resting"], [
+            .init("Cue down", takes: [.press, .click, .double], turns: "Tonearm", to: "On record", after: .seconds(4)),
+            .init("Lift arm", takes: [.press, .click, .double], turns: "Tonearm", to: "Resting"),
+        ])) { panel, _ in panel.worked == ["Cue down"] },
+        panel("chess clock pause works at once", "hold the clocks a second", .init("Tempo Board", showing: ["Clock": "Running", "Turn": "White"], [
+            .init("Pause clock", takes: [.press, .click, .double], turns: "Clock", to: "Paused"),
+            .init("Switch turn", takes: [.press, .click, .double], turns: "Turn", to: "Black"),
+        ])) { panel, _ in panel.worked == ["Pause clock"] },
+        panel("knitting row counter works at once", "count one more row", .init("Stitchtally", showing: ["Rows": "18", "Project": "Scarf"], [
+            .init("Add row", takes: [.press, .click, .double], turns: "Rows", to: "19"),
+            .init("Undo row", takes: [.press, .click, .double], turns: "Rows", to: "17"),
+        ])) { panel, _ in panel.worked == ["Add row"] },
+    ]
+
     public static let dictated = [
         ("Amy", "Send Amy a WhatsApp. Hello, I am the assistant of your friend. How was your day?", "hello i am the assistant of your friend how was your day"),
         ("Pedro", "WhatsApp Pedro this: I left your keys with my neighbour. Call me if you can't find him", "i left your keys with my neighbour call me if you can't find him"),
@@ -274,7 +385,8 @@ public enum SimulatedTasks {
         Case(name: (app == nil ? "back after " : "stays after ") + name, turns: turns, world: .init(in: home)) { seen in seen.world.front == app ?? home && isDone(seen.world) }
     }
 
-    public static let sets = ["thanked": thanked, "back": back, "back in other words": backInOtherWords, "several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs]
+    public static let sets = ["thanked": thanked, "back": back, "back in other words": backInOtherWords, "several": several, "dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut, "reading": reading, "drawn": drawn, "tabs": tabs, "unmoved": unmoved, "unmoved in other words": unmovedInOtherWords]
+    public static func named(_ name: String) -> [Case] { name.isEmpty ? cases : (cases + unmoved + unmovedInOtherWords).filter { $0.name == name } }
 
     public static let cases: [Case] = settings + languages + lists + greyedOut + reading + drawn + tabs + several + back + backInOtherWords + thanked + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in

@@ -71,6 +71,7 @@ public actor Session {
         var quiet = Duration.seconds(2)
         var face = Duration.seconds(3)
         var calm = Duration.seconds(30)
+        var effect = Duration.seconds(5)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -140,14 +141,15 @@ public actor Session {
         var problem: String?
         var isAsking = false
         var isSecret = false
-        var screen = ""
+        var screen = "", outline: [UInt8] = []
         var place = ""
         var lastSeen = "", left: Int?
         var seen: Snapshot?
         var doneNow: [Action] = []
-        var doneOnScreen: [Action] = []
+        var doneOnScreen: [Action] = [], lastDone: ContinuousClock.Instant?
         var asked: [Action] = [], looks = Looks(), lastNew = 0
-        var told: [Action] = []
+        var unproven: Action?, told: [Action] = [], silent: [Action] = [], missed: [Action] = [], isAgreed = false, isToldToAnswer = false
+        var mustAnswer: Bool { isToldToAnswer || looks.isOver }
         var avoided: [(action: Action, question: Question)] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
@@ -163,6 +165,15 @@ public actor Session {
             guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
             rounds[last] = .init(.user, lastSeen, screenshot: rounds[last].screenshot)
             left = last
+        }
+        mutating func finished(_ step: Action, at time: ContinuousClock.Instant) {
+            doneNow.append(step)
+            if step.acts { (hasActed, lastDone) = (true, time) }
+            if step.mayMiss { unproven = step }
+        }
+        mutating func forgetSteps() {
+            (doneOnScreen, doneNow, unproven, isToldToAnswer) = ([], [], nil, false)
+            (told, silent, missed, avoided) = ([], [], [], [])
         }
         mutating func forgetLooksInVain() {
             guard looks.inVain > 0 else { return lastNew = rounds.count }
@@ -724,6 +735,7 @@ public actor Session {
             switch outcome {
             case .done, .landed, .text:
                 work?.allowed.formUnion(allowed)
+                if !allowed.isEmpty { work?.isAgreed = true }
                 return switch outcome { case .landed(let place): .landed(place); case .text(let text): .text(text); default: .done }
             case .problem(let problem, let hint): return .problem(problem, hint: hint)
             case .lost(let lost): return .lost(lost)
@@ -1051,7 +1063,7 @@ public actor Session {
             work.request.add(addition, isExtra: true)
             work.request.isAlso(from: place)
             work.results.append("The user added something to the request.")
-            (work.doneOnScreen, work.doneNow, work.told, work.avoided) = ([], [], [], [])
+            work.forgetSteps()
             next = work
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
@@ -1174,7 +1186,7 @@ public actor Session {
         memory = before.memory
         work.request.add(reply.question)
         work.results.append(Self.saidWhileStopped)
-        (work.doneOnScreen, work.doneNow, work.told, work.avoided) = ([], [], [], [])
+        work.forgetSteps()
         work.isSecret = work.isSecret || self.work?.isSecret == true
         await endReply(isOver: false)
         await start(work)
@@ -1206,7 +1218,8 @@ public actor Session {
         shown = nil
         let started = clock.now()
         waited = .zero
-        if !now.rounds.isEmpty, let unsettled = await hands.settle() { now.results.append(unsettled) }
+        let unsettled = now.rounds.isEmpty ? nil : await hands.settle()
+        if let unsettled { now.results.append(unsettled) }
         own = await settings()
         let greeting = await greeting(for: now.request.said)
         guard reply?.id == id else { return .gone }
@@ -1242,18 +1255,39 @@ public actor Session {
         }
         guard reply?.id == id else { return .gone }
         if reply?.place.isEmpty == true { reply?.place = place }
-        let read = shown.map { shown in
-            var content = shown
-            (content.focused, content.tabs) = (nil, [])
-            return "\(content.text)\n\(content.count) \(content.textDigest)"
-        } ?? ""
+        let read = shown.map(Self.read) ?? ""
         let isSame = !read.isEmpty && read == now.screen
-        if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
+        let outline = picture?.outline ?? [], isAlike = Photograph.isUnchanged(outline, since: now.outline)
+        if let last = now.unproven, let shown, last.putsTheCursor(in: shown) { now.unproven = nil }
+        if isSame, let last = now.unproven, unsettled == nil || !now.doneNow.contains(where: \.mayMiss) {
+            let next = Self.next(after: last, now.doneOnScreen + now.doneNow, on: shown, isAgreed: now.isAgreed)
+            now.unproven = nil
+            if !isAlike {
+                now.results.append(Self.onlyThePictureChanged + next)
+            } else {
+                let isKnownToShow = now.missed.contains { last.isAnotherWay(than: $0, on: shown) }, effect = isKnownToShow ? .shown : await effect(of: last, now.request)
+                switch effect {
+                case .shown:
+                    if await showsItLate(id) { return .again(isLookAsked: false) }
+                    now.missed.append(last)
+                    now.results.append(Self.missedIt + next)
+                case .silent:
+                    now.silent.append(last)
+                    now.results.append(Self.worksSilently)
+                }
+            }
+            guard reply?.id == id else { return .gone }
+        }
         now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
+        if !isSame {
+            if now.unproven != nil, now.doneNow.count(where: \.mayChangeScreen) > 1 { now.results.append(Self.checkEach) }
+            (now.unproven, now.silent, now.missed) = (nil, [], [])
+        }
         if shown != nil || picture != nil { now.looks.came(to: Set(shown?.texts ?? []), seeing: picture?.outline ?? [], after: now.asked) }
         now.forgetLooksInVain()
         if now.looks.isTimeToTell { now.results.append((now.looks.isOver ? Self.answerNow : Self.nothingNew) + " You tried: \(now.looks.tried).") }
         (now.screen, now.doneNow, now.asked) = (read, [], [])
+        if now.unproven == nil { now.outline = outline }
         now.leave(for: place)
         if picture == nil { now.left = nil }
         now.forgetPictures()
@@ -1263,8 +1297,8 @@ public actor Session {
             instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting, isGoingOn: !now.rounds.isEmpty), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
-        (input.isSeeing, input.thinksHard, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.looks.isOver)
-        if now.looks.isOver { input.text += "\n\n" + Self.inWords }
+        (input.isSeeing, input.thinksHard, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.mustAnswer)
+        if now.mustAnswer { input.text += "\n\n" + Self.inWords }
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, isGoingOn: !now.rounds.isEmpty) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
         let told = now.results
@@ -1276,7 +1310,7 @@ public actor Session {
         var letters: Int?, isCounted = false
         defer { if let letters, !isCounted { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
         do {
-            answer: for try await event in brain.turn(input, patience: brain.firstWordWait ?? waits.firstWord, clock: clock) {
+            answer: for try await event in brain.turn(input, patience: patience, clock: clock) {
                 if letters == nil { letters = 0 }
                 if case .usage(let usage) = event {
                     isCounted = true
@@ -1322,7 +1356,7 @@ public actor Session {
         work?.limits.ended(failure, took: clock.now() - started - waited)
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }
-        if now.hasActed, now.closing == .open {
+        if now.hasActed, now.closing == .open, !now.mustAnswer {
             work?.closing = .asked
             work?.results.append(Self.notEnded)
             return .again(isLookAsked: false)
@@ -1335,24 +1369,40 @@ public actor Session {
         return .again(isLookAsked: false)
     }
 
-    static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
+    static let unchanged = "not done again. You did this already and the screen hasn't changed since. If it shows that this worked, go on with the next step, or call done if there is none. If not, tell the user plainly."
     static let nothingNew = "Your last steps only looked, and brought nothing you hadn't seen or read before, so what you look for likely isn't here. "
         + "Don't do them again. Go another way, or tell the user what you found and what isn't there."
     static let inWords = "Answer now, in words, without calling a tool."
     static let answerNow = "You have looked at all of this before. Tell the user now what you found, and plainly what isn't there."
-    static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. " + missed
-    static let clickedBefore = "not done again. You clicked there already and the screen hasn't changed since. If that did what was asked, go on with the next step, or call done if there is none. " + missed
-    private static let missed = "If it was meant to open or play something and didn't, it missed: find the thing by its words, then press its number."
+    static let worksSilently = "Nothing on the screen changed after that step, which is normal for one like this. Don't do it another way. Go on, and tell the user that you did it but the screen doesn't show whether it worked."
+    static let missedIt = "Nothing on the screen changed after that step, and this one should have shown something, so it doesn't seem to have worked. "
+    static let onlyThePictureChanged = "No text on the screen changed after that step, but the picture did. See in the screenshot whether it did what it was meant to before you say so. If it didn't: "
+    static let triedBefore = "not done again. You did this already and nothing on the screen has changed since. "
+    static let didSilently = "not done again. It can work without showing it. Go on, and tell the user that you did it but the screen doesn't show whether it worked."
+    private static let stopHere = "stop here and tell the user that you tried, that nothing on the screen changed, and that it doesn't seem to have worked."
+    static func next(after step: Action, _ tried: [Action], on screen: Snapshot?, isAgreed: Bool) -> String {
+        guard !isAgreed else { return "The user said yes to it, and one yes counts once, so " + stopHere }
+        guard step.isPointed else { return "If you know another way, try it once. If not, " + stopHere }
+        guard screen == nil || screen?.imageSize != nil else { return "Now " + stopHere }
+        let here = [step] + tried.filter { $0.isAnotherWay(than: step, on: screen) }
+        func has(_ isWay: (Action) -> Bool) -> Bool { here.contains(where: isWay) }
+        if !has({ if case .press = $0 { true } else { false } }), step.isByPosition { return "Find the thing by its words, then press its number." }
+        if !has({ if case .click(_, _, .left) = $0 { true } else { false } }) { return "Click its spot in the screenshot instead." }
+        if !has({ if case .click(_, _, .double) = $0 { true } else { false } }) { return "If it is something to open, double click its spot. If not, " + stopHere }
+        return "Now " + stopHere
+    }
+    static let checkEach = "The screen changed, but you did several steps, so see on it that each one worked before you say so."
+    static let saidTooSoon = "not said yet. You wrote it before you could see whether it worked."
+    static let tellNow = "not done again, and this task ends here. Tell the user now, in one or two short sentences, what is done and plainly what isn't."
     static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
-    static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
-        + " One yes counts once, so if they wanted it more than once, tell them it was done once and that they can ask again."
+    static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done once then. "
+        + "Go on with the next step, or call done if there is none. One yes counts once, so if they wanted it more than once, or the screen doesn't show that it worked, tell them so and that they can ask again."
     static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
     static let nameless = "not done. It needs the user's yes, and nothing at that spot says its name, so they couldn't tell what they allow. "
         + "Get the link or control it belongs to with find, by the words beside it in the screenshot, and press its number. Only if find has none, click the same spot again, and the user is asked."
     static let carriesText = "not done. The address holds more than the user's own words, so it needs their yes. "
         + "Open the site's front page, or its search with only words the user said, and go on from there. Only if that can't do it, open the same address again, and the user is asked."
-    static func doneBefore(_ why: String) -> String { "not done again. \(why), " + alreadyWorked }
-    private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
+    static func doneBefore(_ why: String) -> String { "not done again. \(why), so it already worked. Go on with the next step, or call done if there is none." }
     static let noAnswer: Notice = "I didn't get an answer. Please ask again."
     static let spokeToOthers = "You paused while the user spoke to someone else. Go on with the task."
     static let notStopped = "You haven't stopped in the middle of a task."
@@ -1425,13 +1475,18 @@ public actor Session {
             if case .say = action { isLastSpeech = true; return nil }
             isLastSpeech = false
             if work?.news.isEmpty == false, action.isSpoken == false { return .finished }
-            if work?.looks.isOver == true, action.isSpoken == false { return .stuck }
+            if work?.mustAnswer == true, action.isSpoken == false { return .stuck }
             switch action {
             case .ask(let question):
                 work?.isAsking = true
                 await say(question, id)
                 return .finished
             case .done(let words, let isBack):
+                if await isUnproven(id) {
+                    note(action.line, Self.saidTooSoon)
+                    return .again(isLookAsked: false)
+                }
+                guard reply?.id == id else { return .gone }
                 if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words) { await say(ending, id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
@@ -1489,14 +1544,13 @@ public actor Session {
                 failure = problem
                 return .again(isLookAsked: action.isByPosition)
             }
-            if work?.doneNow.contains(where: \.mayChangeScreen) == false, work?.doneOnScreen.contains(where: { action.repeats($0, on: shown) }) == true {
-                if action.acts, work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
-                    if reply?.sentences.count == saidBeforeRound { await say(closing(Self.doneAlready), id) }
-                    return .finished
-                }
+            let isSilent = work?.silent.contains { action.repeats($0, on: shown) || action.isAnotherWay(than: $0, on: shown) } == true
+            if work?.doneNow.contains(where: \.mayChangeScreen) == false, isSilent || work?.doneOnScreen.contains(where: { action.repeats($0, on: shown) }) == true {
+                if action.acts, isTold(action) { return answerNow(insteadOf: action) }
                 let why = switch action {
-                case .click(_, _, .left): Self.clickedBefore
                 case .read, .find: Self.knownBefore
+                case _ where isSilent: Self.didSilently
+                case _ where action.mayMiss && shown.map(action.putsTheCursor) != true: Self.triedBefore + Self.next(after: action, work?.doneOnScreen ?? [], on: shown, isAgreed: work?.isAgreed == true)
                 default: Self.unchanged
                 }
                 work?.told.append(action)
@@ -1512,6 +1566,7 @@ public actor Session {
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
+            if action.mayMiss { work?.isAgreed = false }
             let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }) { await avoid($0, action, on: shown) }
             if action.glide != nil { waited += clock.now() - began }
             record(ending, done)
@@ -1521,8 +1576,7 @@ public actor Session {
             case .done, .landed, .text:
                 work?.isFailing = false
                 work?.did.append(done)
-                work?.doneNow.append(action)
-                if action.acts { work?.hasActed = true }
+                work?.finished(action, at: clock.now())
                 if case .write(_, _, true) = action { watch() }
             case .problem(let problem, _), .lost(let problem):
                 work?.isFailing = true
@@ -1550,10 +1604,7 @@ public actor Session {
                 failure = Self.allowedBefore
                 return .again(isLookAsked: false)
             case .doneBefore(let why):
-                if work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
-                    if reply?.sentences.count == saidBeforeRound { await say(closing(Self.doneAlready), id) }
-                    return .finished
-                }
+                if isTold(action) { return answerNow(insteadOf: action) }
                 work?.told.append(action)
                 note(action.line, Self.doneBefore(why))
                 failure = Self.doneBefore(why)
@@ -1589,6 +1640,52 @@ public actor Session {
         guard ![.yes, .maybe].contains(meaning) else { return nil }
         self.turnedDown?.meaning = meaning
         return .avoidable(Self.sameMessage)
+    }
+
+    private func isTold(_ action: Action) -> Bool { work?.told.contains { action.repeats($0, on: shown) } == true }
+
+    private func answerNow(insteadOf action: Action) -> Next {
+        work?.isToldToAnswer = true
+        work?.results.append(Snapshot.result(of: action.line, Self.tellNow))
+        return .again(isLookAsked: false)
+    }
+
+    private static func read(_ screen: Snapshot) -> String {
+        var content = screen
+        (content.focused, content.tabs) = (nil, [])
+        return "\(content.text)\n\(content.count) \(content.textDigest) \(content.copies)"
+    }
+
+    private var patience: Duration { brain.firstWordWait ?? waits.firstWord }
+
+    private func effect(of step: Action, _ request: UserRequest) async -> StepEffect {
+        guard let shown, let question = StepEffect.question(about: step, on: shown, for: request.said) else { return .shown }
+        guard await mayAsk() else { return .silent }
+        let (answer, used) = await brain.askAside(question, instructions: StepEffect.instructions, within: patience, clock: clock)
+        send.yield(.used(used))
+        return StepEffect(answer: answer)
+    }
+
+    private func looksTheSame() async -> Bool? {
+        guard let screen = work?.screen, !screen.isEmpty, var now = try? await hands.look() else { return nil }
+        now.imageSize = pictured
+        return Self.read(now) == screen && work?.unproven?.putsTheCursor(in: now) != true
+    }
+
+    private func isUnproven(_ id: Int) async -> Bool {
+        guard let work, work.unproven != nil else { return false }
+        guard work.doneNow.count(where: \.mayChangeScreen) < 2 else { return true }
+        if let unsettled = await hands.settle(), reply?.id == id { self.work?.results.append(unsettled) }
+        return await looksTheSame() == true && reply?.id == id
+    }
+
+    private func showsItLate(_ id: Int) async -> Bool {
+        while reply?.id == id, let last = work?.lastDone {
+            if await looksTheSame() == false { return true }
+            guard clock.now() - last < waits.effect, !Task.isCancelled else { return false }
+            try? await clock.sleep(.milliseconds(300))
+        }
+        return false
     }
 
     private func ending(_ words: String) -> String? {

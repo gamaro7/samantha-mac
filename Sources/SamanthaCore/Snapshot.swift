@@ -54,7 +54,7 @@ public struct Snapshot: Equatable, Sendable {
     var isPartial = false
     public var isMacAsking = false
     public var tabs: [Tab] = [], otherWindows: [String] = [], page: Page?
-    public var texts: [Int] = []
+    public var texts: [Int] = [], copies = 0
     public var textDigest: Int { texts.hashValue }
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }

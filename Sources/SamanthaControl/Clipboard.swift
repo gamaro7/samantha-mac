@@ -4,7 +4,7 @@ import AppKit
 package enum Clipboard {
     package typealias Contents = [[NSPasteboard.PasteboardType: Data]]
 
-    static var count: Int { NSPasteboard.general.changeCount }
+    nonisolated static var count: Int { NSPasteboard.general.changeCount }
 
     package static func put(_ text: String) -> (old: Contents, change: Int) {
         let board = NSPasteboard.general

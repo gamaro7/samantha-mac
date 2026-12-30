@@ -1,3 +1,5 @@
+import SamanthaCore
+
 public enum DrawnScreen {
     public struct Box: Sendable {
         public let x: Int, y: Int, width: Int, height: Int
@@ -11,6 +13,7 @@ public enum DrawnScreen {
     private static let firstRow = 80, rowHeight = 52
 
     public static func top(ofRow row: Int) -> Int { firstRow + row * rowHeight }
+    static func spot(ofRow row: Int) -> Snapshot.Control.Spot { .init(x: 100, y: top(ofRow: row) + 16) }
     static func row(at y: Int) -> Int { Int((Double(y - firstRow) / Double(rowHeight)).rounded(.down)) }
 
     public static let green = Box(x: 890, y: 560, width: 180, height: 56)

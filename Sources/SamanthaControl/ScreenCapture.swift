@@ -88,7 +88,7 @@ public enum ScreenCapture {
     }
 
     package static func outline(of image: CGImage) -> [UInt8] {
-        let width = 64, height = 40
+        let width = Photograph.outlineWidth, height = Photograph.outlineHeight
         var shades = [UInt8](repeating: 0, count: width * height)
         shades.withUnsafeMutableBytes { bytes in
             let context = CGContext(

@@ -56,6 +56,13 @@ public struct Photograph: Sendable {
     public let jpeg: Data
     public let width: Int, height: Int
     public let outline: [UInt8]
+    public static let outlineWidth = 64, outlineHeight = 40
+    private static let menuBarRows = 2, faintest = 3
+
+    public static func isUnchanged(_ outline: [UInt8], since earlier: [UInt8]) -> Bool {
+        outline.count == earlier.count && zip(outline, earlier).dropFirst(menuBarRows * outlineWidth).allSatisfy { abs(Int($0) - Int($1)) <= faintest }
+    }
+
     public init(jpeg: Data, width: Int, height: Int, outline: [UInt8] = []) { (self.jpeg, self.width, self.height, self.outline) = (jpeg, width, height, outline) }
 }
 

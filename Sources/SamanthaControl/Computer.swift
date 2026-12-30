@@ -331,7 +331,7 @@ public actor Computer: Hands {
         if let kept = Self.keeping(found, from: self.shown, in: shown!) { self.shown = kept } else { (self.shown, found) = (shown, []) }
         if hasNumbers { await showNumbers(true) }
         var seen = snapshot(of: shown!)
-        seen.isMacAsking = Desktop.isMacAsking
+        (seen.isMacAsking, seen.copies) = (Desktop.isMacAsking, Clipboard.count)
         seen.otherWindows = app.element.elements(kAXWindowsAttribute).filter { $0 != shown!.reading.window }.map { $0.string(kAXTitleAttribute) ?? "" }
         if let number = seen.focused { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
         return seen
@@ -984,9 +984,9 @@ public actor Computer: Hands {
             if combo == .find, let box = aim.element, aim.context.focus?.isText == true { await leaves(box, in: aim.app) }
         case .copy:
             try isStillThere(aim)
-            let before = await Clipboard.count
+            let before = Clipboard.count
             try await key(KeyCombo([.cmd], "c"))
-            try await wait(for: "Nothing is selected to copy.") { await Clipboard.count != before }
+            try await wait(for: "Nothing is selected to copy.") { Clipboard.count != before }
         case .paste:
             try isStillThere(aim)
             try await key(KeyCombo([.cmd], "v"))

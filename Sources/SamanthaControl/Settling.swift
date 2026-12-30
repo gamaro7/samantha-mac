@@ -8,7 +8,7 @@ extension Computer {
     }
 
     struct Cursor: Sendable, Equatable {
-        let field: AXElement?, start: Int, length: Int, characters: Int?
+        let field: AXElement?, start: Int, length: Int, characters: Int?, copies = Clipboard.count
 
         init(in app: App) {
             field = app.element.element(kAXFocusedUIElementAttribute)
