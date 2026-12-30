@@ -118,10 +118,10 @@ In Settings, **AI**, your own model is under **On this Mac**, and the others are
 | AI | Automatic, thinking off | Automatic, thinking on | Models you can choose | Thinking levels | Get a key |
 |---|---|---|---|---|---|
 | Your own model | | | Any on your server that passes the test | The ones it has | No key. [ollama.com](https://ollama.com/download) |
-| Claude | Claude Haiku 5.5 | Claude Sonnet 5.6 | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| Claude | The newest Haiku | The newest Sonnet | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | DeepSeek | DeepSeek Flash | DeepSeek Flash | None, as only this one reads pictures | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
-| OpenAI | GPT-6 Luna | GPT-6.1 Terra | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra, if your account has them | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
-| Venice | DeepSeek Flash Unrestricted | DeepSeek Flash Unrestricted | The newest of each kind that reads pictures and uses tools, from A to Z | The ones the model has | [venice.ai](https://venice.ai/settings/api) |
+| OpenAI | The newest Luna | The newest Terra | The newest Luna, Terra, Sol, Astra and other kinds of the newest GPT your account has | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
+| Venice | The newest DeepSeek Flash Unrestricted | The same | The newest of each kind that reads pictures and uses tools, from A to Z | The ones the model has | [venice.ai](https://venice.ai/settings/api) |
 
 Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatGPT plan that doesn't list one of these models gets the first one it lists.
 
@@ -132,11 +132,13 @@ Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatG
 - **Anonymized:** the model's provider gets your words and screen, without your Venice account, and may keep them.
 - **Uncensored:** the model refuses less. The safety gate still asks you before anything risky.
 
-**Automatic** is the newest DeepSeek Flash Unrestricted there, private and uncensored. She tries it once you connect, and says so if it doesn't pass.
+**Automatic** is the newest DeepSeek Flash Unrestricted there, private and uncensored.
 
-**Model.** **Automatic** suits most people. A model you choose does everything, with thinking on or off. She tries it first, and keeps it only if it can type a code word from a screenshot into a search field. Otherwise she says why, and the one before stays in use. A Claude plan offers the models your version of Claude Code supports.
+**Model.** **Automatic** suits most people, and always moves to the newest models by itself, without an update of Samantha. While she runs, she asks your AI for its list once an hour. A newer model gets a short test first: typing a code word from a made-up screenshot into a search field. If it doesn't pass, the one before stays in use, and she tries again a day later. The test uses a little of your plan or credit.
 
-**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to Claude Opus 5.6 after two failed steps. Some models always think, such as Claude Opus 5.6 and GPT-6.2 Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
+A model you choose does everything, with thinking on or off, once it passes the same test. It stays yours when a newer one comes out, and the list then shows the newest beside it. A Claude plan follows the models your Claude Code knows, so keep that up to date.
+
+**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus and GPT Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
 
 **Your ChatGPT plan**
 
@@ -528,6 +530,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 **Other connections**
 
 - GitHub, to check for updates once a day and when she starts with one waiting, and when you update her.
+- Your AI's company, for its list of models: once an hour on **Automatic**, and when you open Settings. A newer model is tested with a made-up screen, and nothing of yours.
 - Hugging Face, for the speech models, and for each extra voice when first used.
 - With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your browser to your Mac. They see your internet address and sealed messages they can't read. When you connect, Google and Cloudflare tell each side its own address. The browser opens the page from GitHub, and asks it for the newest version.
 - Nothing else. There is no telemetry.

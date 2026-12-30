@@ -46,9 +46,11 @@ package actor ChatGPTPlan {
     package nonisolated var isConnected: Bool { isSignedIn && account.request != nil }
     package nonisolated var email: String? { account.email }
 
-    package nonisolated func brain(level: String? = nil, model: CloudModel? = nil) -> any Brain { account.request.map { brain($0, level: level, model: model) } ?? NoAI() }
+    package nonisolated var lineup: Lineup? { account.request?.lineup }
 
-    package nonisolated func brain(_ request: PlanRequest, level: String? = nil, model: CloudModel? = nil) -> any Brain { OpenAIBrain(level: level, model: model, access: .plan(self, request)) }
+    package nonisolated func brain(level: String? = nil, lineup: Lineup? = nil) -> any Brain { account.request.map { brain($0, level: level, lineup: lineup) } ?? NoAI() }
+
+    package nonisolated func brain(_ request: PlanRequest, level: String? = nil, lineup: Lineup? = nil) -> any Brain { OpenAIBrain(level: level, lineup: lineup, access: .plan(self, request)) }
 
     package func bearer(replacing rejected: String? = nil) async throws -> String {
         guard let session = account.session else { throw Problem.signedOut }
@@ -100,9 +102,10 @@ package actor ChatGPTPlan {
     private func settle() async throws {
         let listed = try await models().map(\.slug)
         guard let first = listed.first else { throw Problem.noPlanUse }
-        func best(_ wanted: String) -> String { listed.contains(wanted) ? wanted : first }
+        let newest = OpenAIBrain.offered(listed, knowing: []).newest
+        func best(_ wanted: CloudModel) -> String { newest.first { $0.kind == wanted.kind }?.id ?? first }
         var refused = BrainError.unavailable
-        for request in PlanRequest.ways(quick: best(OpenAIBrain.quick), thinking: best(OpenAIBrain.thinking)) {
+        for request in PlanRequest.ways(quick: best(OpenAIBrain.start.quick), thinking: best(OpenAIBrain.start.thinking)) {
             do {
                 try await OpenAIBrain(events: events, access: .plan(self, request)).check(tools: .mac)
                 var kept = account
@@ -180,10 +183,7 @@ package actor ChatGPTPlan {
         }
     }
 
-    func cloudModels() async throws -> [CloudModel] {
-        let listed = try await models().map(\.slug)
-        return OpenAIBrain.models.filter { listed.contains($0.id) }
-    }
+    func offered(knowing known: [CloudModel]) async throws -> Offered { OpenAIBrain.offered(try await models().map(\.slug), knowing: known) }
 
     private func ask(_ fields: [String: String]) async throws -> Granted {
         let data = try await events.check(EventStream.form(Self.exchange, fields), failure: Granted.refusal)

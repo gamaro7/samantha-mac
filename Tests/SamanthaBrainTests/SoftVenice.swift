@@ -16,7 +16,7 @@ final class SoftVenice: Sendable {
     var refusals: [String] { refused.withLock { $0 } }
     var count: Int { asked.withLock { $0 } }
 
-    func brain(_ model: CloudModel?, level: String? = nil, key: String = "right") -> CompatibleBrain {
+    func brain(_ model: CloudModel, level: String? = nil, key: String = "right") -> CompatibleBrain {
         CompatibleBrain(.venice(model), level: level, events: EventStream(session: FakeServer.session { [self] in reply(to: $0) }), key: key)
     }
 

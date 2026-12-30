@@ -38,27 +38,28 @@ public struct Connection: Codable, Equatable, Sendable {
             }
         }
 
-        public var usual: String? {
+        package var start: Lineup? {
             switch self {
-            case .claude, .claudePlan: "\(ClaudeBrain.name(of: ClaudeBrain.haiku)), and \(ClaudeBrain.name(of: ClaudeBrain.sonnet)) when thinking"
-            case .openAI, .chatGPT: "\(OpenAIBrain.models[0].name), and \(OpenAIBrain.models[1].name) when thinking"
-            case .venice: Venice.usual
+            case .claude, .claudePlan: ClaudeBrain.start
+            case .openAI, .chatGPT: OpenAIBrain.start
+            case .venice: Venice.start
             case .local, .deepSeek: nil
             }
         }
 
-        package func automatic(in models: [CloudModel]) -> CloudModel? { self == .venice ? Venice.automatic(in: models) : nil }
+        func newest(_ kind: String, in models: [CloudModel]) -> CloudModel? { self == .venice ? Venice.automatic(in: models) : models.first { $0.kind == kind } }
     }
 
     public let provider: Provider
     private let asked: String?
-    public var local: LocalModel?, model: CloudModel?
+    public var local: LocalModel?, model: CloudModel?, lineup: Lineup?
 
-    private enum CodingKeys: String, CodingKey { case provider, asked = "level", local, model }
+    private enum CodingKeys: String, CodingKey { case provider, asked = "level", local, model, lineup }
     private enum OldKeys: String, CodingKey { case isSmart }
 
-    public init(_ provider: Provider, level: String? = nil, local: LocalModel? = nil, model: CloudModel? = nil) {
-        (self.provider, asked, self.local, self.model) = (provider, level, provider == .local ? local : nil, provider.usual == nil ? nil : model)
+    public init(_ provider: Provider, level: String? = nil, local: LocalModel? = nil, model: CloudModel? = nil, lineup: Lineup? = nil) {
+        (self.provider, asked, self.local) = (provider, level, provider == .local ? local : nil)
+        (self.model, self.lineup) = provider.start == nil ? (nil, nil) : (model, lineup)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -66,21 +67,20 @@ public struct Connection: Codable, Equatable, Sendable {
         let wasSmart = try old.decodeIfPresent(Bool.self, forKey: .isSmart) == true
         self.init(
             try saved.decode(Provider.self, forKey: .provider), level: try saved.decodeIfPresent(String.self, forKey: .asked) ?? (wasSmart ? "low" : nil),
-            local: try saved.decodeIfPresent(LocalModel.self, forKey: .local), model: try saved.decodeIfPresent(CloudModel.self, forKey: .model))
+            local: try saved.decodeIfPresent(LocalModel.self, forKey: .local), model: try saved.decodeIfPresent(CloudModel.self, forKey: .model),
+            lineup: try saved.decodeIfPresent(Lineup.self, forKey: .lineup))
     }
+
+    package func thinking(_ level: String?) -> Connection { Connection(provider, level: level, local: local, model: model, lineup: lineup) }
+
+    package var automatic: Lineup? { lineup ?? provider.start }
+    private var used: Lineup? { model.map(Lineup.init) ?? automatic }
 
     public var levels: [String] {
-        if let model { return model.levels }
-        return switch provider {
-        case .claude, .claudePlan: ClaudeBrain.levels
-        case .deepSeek: CompatibleBrain.Server.deepSeek.levels
-        case .openAI, .chatGPT: OpenAIBrain.levels
-        case .venice: Venice.usualLevels
-        case .local: local?.levels ?? []
-        }
+        used?.thinking.levels ?? (provider == .deepSeek ? CompatibleBrain.Server.deepSeek.levels : local?.levels ?? [])
     }
 
-    public var alwaysThinks: Bool { model?.alwaysThinks == true }
+    public var alwaysThinks: Bool { used?.quick.alwaysThinks == true }
     public var chosen: String? { asked.flatMap { levels.contains($0) ? $0 : nil } }
     public var level: String? { chosen ?? (alwaysThinks ? levels.first : nil) }
 
@@ -106,25 +106,25 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
-    package func models(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil) async throws -> [CloudModel] {
+    package func offered(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil) async throws -> Offered {
         switch provider {
-        case .claude: try await ClaudeBrain(key: key).models()
-        case .claudePlan: try await ClaudeCode.models(of: claudeCode)
-        case .openAI: try await OpenAIBrain(access: .key(key)).models()
-        case .chatGPT: try await chatGPT?.cloudModels() ?? []
-        case .venice: try await Venice.models(key: key)
-        case .deepSeek, .local: []
+        case .claude: try await ClaudeBrain(key: key).offered()
+        case .claudePlan: ClaudeBrain.newest(try await ClaudeCode.models(of: claudeCode) + (lineup?.all ?? []) + ClaudeBrain.start.all)
+        case .openAI: try await OpenAIBrain(lineup: lineup, access: .key(key)).offered()
+        case .chatGPT: try await chatGPT?.offered(knowing: lineup?.all ?? []) ?? Offered()
+        case .venice: try await Venice.offered(key: key)
+        case .deepSeek, .local: Offered()
         }
     }
 
     package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil, temperature: Double? = nil) -> any Brain {
         switch provider {
-        case .claude: ClaudeBrain(level: level, model: model, key: key)
-        case .claudePlan: ClaudeCodeBrain(level: level, model: model, program: claudeCode)
+        case .claude: ClaudeBrain(level: level, lineup: used ?? ClaudeBrain.start, key: key)
+        case .claudePlan: ClaudeCodeBrain(level: level, lineup: used ?? ClaudeBrain.start, program: claudeCode)
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
-        case .openAI: OpenAIBrain(level: level, model: model, access: .key(key))
-        case .chatGPT: chatGPT?.brain(level: level, model: model) ?? NoAI()
-        case .venice: CompatibleBrain(.venice(model), level: level, key: key, temperature: temperature)
+        case .openAI: OpenAIBrain(level: level, lineup: used, access: .key(key))
+        case .chatGPT: chatGPT?.brain(level: level, lineup: model.map(Lineup.init) ?? lineup) ?? NoAI()
+        case .venice: CompatibleBrain(.venice((used ?? Venice.start).quick), level: level, key: key, temperature: temperature)
         case .local: local.map { CompatibleBrain(.local($0), level: level, key: nil) } ?? NoAI()
         }
     }

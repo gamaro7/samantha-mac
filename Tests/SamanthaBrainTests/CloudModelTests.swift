@@ -10,19 +10,21 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
 
 @Suite struct CloudModelTests {
     @Test func claudesModelsAreTheNewestOfEachKindThatCanSeeAndThink() async throws {
-        func listed(_ id: String, sees: Bool = true, levels: [String] = ["low", "max"]) -> String {
+        func listed(_ id: String, sees: Bool = true, levels: [String] = ["low", "max"], off: String = "enabled") -> String {
             let effort = levels.map { #""\#($0)":{"supported":true}"# }.joined(separator: ",")
-            return #"{"id":"\#(id)","capabilities":{"image_input":{"supported":\#(sees)},"effort":{\#(effort)},"thinking":{"types":{"adaptive":{"supported":\#(!levels.isEmpty)}}}}}"#
+            return #"{"id":"\#(id)","capabilities":{"image_input":{"supported":\#(sees)},"effort":{\#(effort)},"thinking":{"types":{"adaptive":{"supported":\#(!levels.isEmpty)},"\#(off)":{"supported":true}}}}}"#
         }
         let all = [
-            listed("claude-fable-5-2"), listed("claude-opus-5-5"), listed("claude-opus-5-6"), listed("claude-opus-4-8"), listed("claude-sonnet-5-5"), listed("claude-sonnet-5-6"), listed("claude-haiku-4-5-20251001", levels: []),
-            listed("claude-haiku-5-5"), listed("claude-blind-6", sees: false),
+            listed("claude-fable-5-2"), listed("claude-opus-5-5"), listed("claude-opus-5-6"), listed("claude-opus-4-8"), listed("claude-sonnet-5-5", off: "between_tools"), listed("claude-sonnet-5-6"), listed("claude-haiku-4-5-20251001", levels: []),
+            listed("claude-haiku-5-5", off: "disabled"), listed("claude-blind-6", sees: false),
         ]
-        let models = try await ClaudeBrain(events: events(#"{"data":[\#(all.joined(separator: ","))]}"#), key: "test").models()
+        let offered = try await ClaudeBrain(events: events(#"{"data":[\#(all.joined(separator: ","))]}"#), key: "test").offered(), models = offered.newest
         #expect(models.map(\.name) == ["Haiku 5.5", "Sonnet 5.6", "Opus 5.6", "Fable 5.2"] && models.map(\.alwaysThinks) == [false, true, true, true])
-        #expect(models.allSatisfy { $0.levels == ["low", "max"] })
-        await #expect(throws: BrainError.keyRejected) { try await ClaudeBrain(events: events("{}", status: 401), key: "test").models() }
-        await #expect(throws: BrainError.notConnected) { try await ClaudeBrain(events: events("{}"), key: nil).models() }
+        #expect(models.allSatisfy { $0.levels == ["low", "max"] } && models.map(\.thinkingOff) == ["disabled", nil, nil, nil])
+        let old = try #require(offered.all.first { $0.name == "Sonnet 5.5" }), body = ClaudeBrain(lineup: Lineup(old), key: nil).body(quick)
+        #expect((body["thinking"] as? [String: Any])?["type"] as? String == "between_tools")
+        await #expect(throws: BrainError.keyRejected) { try await ClaudeBrain(events: events("{}", status: 401), key: "test").offered() }
+        await #expect(throws: BrainError.notConnected) { try await ClaudeBrain(events: events("{}"), key: nil).offered() }
     }
 
     @Test(arguments: [("claude-haiku-5-5", "Haiku 5.5"), ("claude-haiku-4-5-20251001", "Haiku 4.5"), ("claude-opus-5", "Opus 5"), ("claude-fable-5-2", "Fable 5.2")])
@@ -45,35 +47,35 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
     @Test func everyAIThinksAtHighWhenItThinksHard() {
         var input = quick
         input.thinksHard = true
-        let claude = ClaudeBrain(level: "low", model: nil, key: nil).body(input), openAI = OpenAIBrain(events: events("{}"), access: .key("test")).body(input)
+        let claude = ClaudeBrain(level: "low", key: nil).body(input), openAI = OpenAIBrain(events: events("{}"), access: .key("test")).body(input)
         let deepSeek = CompatibleBrain(.deepSeek, key: "test").body(input)
-        #expect(claude["model"] as? String == ClaudeBrain.sonnet && (claude["output_config"] as? [String: Any])?["effort"] as? String == "high")
-        #expect(openAI["model"] as? String == OpenAIBrain.thinking && (openAI["reasoning"] as? [String: Any])?["effort"] as? String == "high")
+        #expect(claude["model"] as? String == ClaudeBrain.start.thinking.id && (claude["output_config"] as? [String: Any])?["effort"] as? String == "high")
+        #expect(openAI["model"] as? String == OpenAIBrain.start.thinking.id && (openAI["reasoning"] as? [String: Any])?["effort"] as? String == "high")
         #expect(deepSeek["reasoning_effort"] as? String == "high" && (deepSeek["thinking"] as? [String: Any])?["type"] as? String == "enabled")
     }
 
     @Test func aChosenClaudeModelDoesEverything() {
         func sent(_ model: CloudModel?, _ input: TurnInput, level: String? = nil) -> [String] {
-            let body = ClaudeBrain(level: level, model: model, key: nil).body(input)
+            let body = ClaudeBrain(level: level, lineup: model.map(Lineup.init) ?? ClaudeBrain.start, key: nil).body(input)
             let thinking = (body["thinking"] as? [String: Any])?["type"] as? String, effort = (body["output_config"] as? [String: Any])?["effort"] as? String
             return [body["model"] as? String, thinking, effort, body["fallbacks"] as? String ?? "none"].map { $0 ?? "?" }
         }
-        let opus = model("claude-opus-5-6"), haiku = model(ClaudeBrain.haiku, alwaysThinks: false), sonnet = model("claude-sonnet-5-5", alwaysThinks: false)
-        #expect(sent(nil, quick) == [ClaudeBrain.haiku, "disabled", "low", "none"] && sent(nil, hard) == [ClaudeBrain.sonnet, "adaptive", "low", "default"])
+        let opus = model("claude-opus-5-6"), haiku = model(ClaudeBrain.start.quick.id, alwaysThinks: false), sonnet = model("claude-sonnet-5-5", alwaysThinks: false)
+        #expect(sent(nil, quick) == [ClaudeBrain.start.quick.id, "disabled", "low", "none"] && sent(nil, hard) == [ClaudeBrain.start.thinking.id, "adaptive", "low", "default"])
         #expect(sent(opus, quick) == ["claude-opus-5-6", "adaptive", "low", "default"] && sent(opus, hard, level: "high") == ["claude-opus-5-6", "adaptive", "high", "default"])
-        #expect(sent(haiku, quick) == [ClaudeBrain.haiku, "disabled", "low", "none"] && sent(haiku, hard) == [ClaudeBrain.haiku, "adaptive", "low", "none"])
+        #expect(sent(haiku, quick) == [ClaudeBrain.start.quick.id, "disabled", "low", "none"] && sent(haiku, hard) == [ClaudeBrain.start.quick.id, "adaptive", "low", "none"])
         #expect(sent(sonnet, quick) == ["claude-sonnet-5-5", "between_tools", "low", "none"] && sent(sonnet, hard) == ["claude-sonnet-5-5", "adaptive", "low", "default"])
     }
 
-    @Test func openAIOffersOnlyTheModelsSheKnowsThatTheKeyHas() async throws {
-        let listed = #"{"data":[{"id":"gpt-6.2-sol"},{"id":"gpt-6-luna"},{"id":"gpt-7-new"},{"id":"text-embedding"}]}"#
-        #expect(try await OpenAIBrain(events: events(listed), access: .key("test")).models().map(\.name) == ["GPT-6 Luna", "GPT-6.2 Sol"])
+    @Test func openAIOffersTheNewestOfWhatTheKeyHas() async throws {
+        let listed = #"{"data":[{"id":"gpt-6.2-sol"},{"id":"gpt-6-luna"},{"id":"gpt-6.1-sol"},{"id":"gpt-7-new"},{"id":"text-embedding"}]}"#
+        #expect(try await OpenAIBrain(events: events(listed), access: .key("test")).offered().newest.map(\.name) == ["GPT-6 Luna", "GPT-6.2 Sol", "GPT-7 New"])
         func sent(_ model: CloudModel?, _ input: TurnInput) -> [String?] {
-            let body = OpenAIBrain(model: model, events: events("{}"), access: .key("test")).body(input)
+            let body = OpenAIBrain(lineup: model.map(Lineup.init), events: events("{}"), access: .key("test")).body(input)
             return [body["model"] as? String, (body["reasoning"] as? [String: Any])?["effort"] as? String]
         }
-        let luna = OpenAIBrain.models[0], sol = OpenAIBrain.models[2]
-        #expect(sent(nil, quick) == [OpenAIBrain.quick, "none"] && sent(nil, hard) == [OpenAIBrain.thinking, "low"])
+        let luna = OpenAIBrain.start.quick, sol = OpenAIBrain.model("gpt-6.2-sol", knowing: [])
+        #expect(sent(nil, quick) == [OpenAIBrain.start.quick.id, "none"] && sent(nil, hard) == [OpenAIBrain.start.thinking.id, "low"])
         #expect(sent(luna, quick) == ["gpt-6-luna", "none"] && sent(luna, hard) == ["gpt-6-luna", "low"])
         #expect(sent(sol, quick) == ["gpt-6.2-sol", "low"] && sent(sol, hard) == ["gpt-6.2-sol", "low"])
     }

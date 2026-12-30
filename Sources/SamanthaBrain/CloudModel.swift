@@ -3,11 +3,13 @@ import Foundation
 public struct CloudModel: Codable, Hashable, Sendable {
     public enum Mark: String, Codable, CaseIterable, Sendable { case isPrivate = "Private", isSealed = "TEE", isAnonymized = "Anonymized", isUncensored = "Uncensored" }
 
-    public let id: String, name: String, levels: [String], alwaysThinks: Bool, marks: [Mark]?, longest: Int?
+    public let id: String, name: String, levels: [String], alwaysThinks: Bool, marks: [Mark]?, longest: Int?, thinkingOff: String?
 
-    package init(id: String, name: String, levels: [String], alwaysThinks: Bool, marks: [Mark]? = nil, longest: Int? = nil) {
-        (self.id, self.name, self.levels, self.alwaysThinks, self.marks, self.longest) = (id, name, levels, alwaysThinks, marks, longest)
+    package init(id: String, name: String, levels: [String], alwaysThinks: Bool, marks: [Mark]? = nil, longest: Int? = nil, thinkingOff: String? = nil) {
+        (self.id, self.name, self.levels, self.alwaysThinks, self.marks, self.longest, self.thinkingOff) = (id, name, levels, alwaysThinks, marks, longest, thinkingOff)
     }
+
+    package var thinkingAlways: CloudModel { CloudModel(id: id, name: name, levels: levels, alwaysThinks: true, marks: marks, longest: longest) }
 
     package var title: String { ([name] + (marks ?? []).map(\.rawValue)).joined(separator: " · ") }
 
@@ -40,6 +42,11 @@ public struct CloudModel: Codable, Hashable, Sendable {
     static func newestOfEachKind(_ all: [CloudModel], in order: [String]) -> [CloudModel] {
         func place(_ kind: String) -> Int { order.firstIndex(of: kind) ?? order.count }
         return newestOfEachKind(all).sorted { (place($0.kind), $0.kind) < (place($1.kind), $1.kind) }
+    }
+
+    static func newestGeneration(of all: [CloudModel], andAlways kinds: [String]) -> [CloudModel] {
+        let latest = all.compactMap(\.version.first).max()
+        return newestOfEachKind(all, in: kinds).filter { kinds.contains($0.kind) || $0.version.first == latest }
     }
 
     static func withoutReplaced(_ all: [CloudModel], released: (CloudModel) -> Double) -> [CloudModel] {

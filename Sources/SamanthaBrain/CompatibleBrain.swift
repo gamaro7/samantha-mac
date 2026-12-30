@@ -9,7 +9,7 @@ struct CompatibleBrain: Brain {
         var isVenice: Bool { base == Venice.base }
 
         static let deepSeek = Server(base: URL(string: "https://api.deepseek.com")!, model: "deepseek-flash", levels: ["low", "high", "max"])
-        static func venice(_ model: CloudModel?) -> Server { Server(base: Venice.base, model: model?.id ?? "", levels: model?.levels ?? Venice.usualLevels, venice: model) }
+        static func venice(_ model: CloudModel) -> Server { Server(base: Venice.base, model: model.id, levels: model.levels, venice: model) }
         static func local(_ model: LocalModel) -> Server {
             Server(base: model.server, model: model.name, levels: model.levels ?? [], context: model.context ?? LocalModel.leastContext)
         }
@@ -35,7 +35,6 @@ struct CompatibleBrain: Brain {
     func prepare(instructions: String, tools: Toolset?) async throws {
         guard server.isLocal else {
             try await events.check(request(server.isVenice ? "api_keys/rate_limits" : "models"), failure: Self.failure)
-            _ = try await withItsModel()
             return
         }
         var warming = body(TurnInput(instructions: instructions, text: "Ready?", tools: tools))
@@ -56,7 +55,7 @@ struct CompatibleBrain: Brain {
             }
             defer { continuation.yield(reply.pause()) }
             do {
-                try await events.run(request("chat/completions", withItsModel().body(input)), failure: Self.failure) { event in
+                try await events.run(request("chat/completions", body(input)), failure: Self.failure) { event in
                     if let error = Self.error(in: event) { throw Self.named(error, status: 200, retryAfter: nil) }
                     if let spent = event["usage"] as? [String: Any] { usage = Self.usage(spent) }
                     if event["type"] as? String == EventStream.done { return true }
@@ -102,12 +101,6 @@ struct CompatibleBrain: Brain {
     }
 
     func interrupt() async { await runner.cancel() }
-
-    private func withItsModel() async throws -> CompatibleBrain {
-        guard server.isVenice, server.venice == nil else { return self }
-        let found = try await Venice.automatic(key: key, events: events)
-        return CompatibleBrain(.venice(found), level: level.flatMap { found.levels.contains($0) ? $0 : found.levels.first }, events: events, key: key, temperature: temperature)
-    }
 
     func body(_ asked: TurnInput) -> [String: Any] {
         let level = asked.level(chosen: level, of: server.levels, alwaysThinks: server.venice?.alwaysThinks == true), temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), short = TurnInput.longestReply

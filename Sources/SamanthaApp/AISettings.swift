@@ -23,11 +23,15 @@ final class AISettings {
 
     @ObservationIgnored let brain: CurrentBrain
     @ObservationIgnored var changed: () -> Void = {}
+    @ObservationIgnored var mayAsk: () -> Bool = { true }
+    @ObservationIgnored var isWorking: () -> Bool = { false }
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let keys: SavedKeys
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var trial: Task<Void, Never>?
+    @ObservationIgnored private var following: Task<Void, Never>?
+    @ObservationIgnored private var refused: [String: Date] = [:]
 
     init(
         picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection? = nil, problem: String? = nil, localModels: [String] = [], planAccount: String? = nil,
@@ -49,9 +53,9 @@ final class AISettings {
         brain = CurrentBrain(saved.map { keys.brain(for: $0) } ?? NoAI())
     }
 
-    var quickBrain: (any Brain)? { connection.map { keys.brain(for: Connection($0.provider, local: $0.local, model: $0.model)) } }
+    var quickBrain: (any Brain)? { connection.map { keys.brain(for: $0.thinking(nil)) } }
 
-    private static let localKey = "local-model", cloudKey = "cloud-models", knowsPlanKey = "knows-plan"
+    private static let localKey = "local-model", cloudKey = "cloud-models", lineupsKey = "lineups", knowsPlanKey = "knows-plan"
 
     static func receiver(_ connection: Connection?) -> String { connection?.receiver ?? "the AI you choose" }
 
@@ -72,13 +76,21 @@ final class AISettings {
     }
 
     private func with(_ provider: Connection.Provider) -> Connection {
-        Connection(provider, level: connection?.chosen, local: local, model: cloud[provider.rawValue])
+        Connection(provider, level: connection?.chosen, local: local, model: cloud[provider.rawValue], lineup: lineups[provider.rawValue])
     }
 
     private var cloud: [String: CloudModel] {
-        get { settings.data(forKey: Self.cloudKey).flatMap { try? JSONDecoder().decode([String: CloudModel].self, from: $0) } ?? [:] }
-        set { settings.set(try? JSONEncoder().encode(newValue), forKey: Self.cloudKey) }
+        get { saved(Self.cloudKey) }
+        set { save(newValue, Self.cloudKey) }
     }
+
+    private var lineups: [String: Lineup] {
+        get { saved(Self.lineupsKey) }
+        set { save(newValue, Self.lineupsKey) }
+    }
+
+    private func saved<Value: Decodable>(_ key: String) -> [String: Value] { settings.data(forKey: key).flatMap { try? JSONDecoder().decode([String: Value].self, from: $0) } ?? [:] }
+    private func save(_ values: [String: some Encodable], _ key: String) { settings.set(try? JSONEncoder().encode(values), forKey: key) }
 
     func edit(_ provider: Connection.Provider) {
         cancel()
@@ -97,13 +109,13 @@ final class AISettings {
 
     func setThinking(_ level: String?) {
         guard let connection else { return }
-        take(Connection(connection.provider, level: level, local: connection.local, model: connection.model))
+        take(connection.thinking(level))
     }
 
     var model: ModelChoice? {
         guard let connection else { return nil }
         if let local = connection.local { return .own(local.name) }
-        return connection.provider.usual == nil ? nil : connection.model.map(ModelChoice.cloud) ?? .automatic
+        return connection.provider.start == nil ? nil : connection.model.map(ModelChoice.cloud) ?? .automatic
     }
 
     var models: [ModelChoice] {
@@ -117,28 +129,84 @@ final class AISettings {
 
     func forgetModels() { offeredBy = nil }
 
+    func followNewest() async {
+        let asked = source
+        guard model == .automatic, mayAsk(), let connection, let found = try? await keys.offered(for: connection), source == asked else { return }
+        follow(found)
+    }
+
     func findOffered() async {
         guard !knowsModels else { return }
         offeredBy = source
         if trying == nil { modelProblem = nil }
         guard let asked = connection, model != nil else { return offered = [] }
         do {
-            let found = try await offered(by: asked)
+            if let local = asked.local {
+                let names = try await LocalTrial.models(at: local.server)
+                guard knowsModels else { return }
+                return offered = names.filter { LocalModel(server: local.server, name: $0).isCloud == local.isCloud }.map(ModelChoice.own)
+            }
+            let found = try await keys.offered(for: asked)
             guard knowsModels else { return }
-            offered = found
-            if let old = connection?.model, let new = found.compactMap(\.cloud).first(where: { $0.id == old.id }), new != old { take(cloud: new) }
+            offered = found.newest.map(ModelChoice.cloud)
+            if let old = connection?.model, let new = found.all.first(where: { $0.id == old.id }), new != old { take(cloud: new) }
+            follow(found)
         } catch {
             guard !Task.isCancelled, knowsModels else { return }
             (offered, modelProblem) = ([], Self.describe(error))
         }
     }
 
-    private func offered(by connection: Connection) async throws -> [ModelChoice] {
-        guard let local = connection.local else { return try await keys.models(for: connection).map(ModelChoice.cloud) }
-        return try await LocalTrial.models(at: local.server).filter { LocalModel(server: local.server, name: $0).isCloud == local.isCloud }.map(ModelChoice.own)
+    func follow(_ found: Offered, _ passes: @escaping Test = LocalTrial.check) {
+        guard !isFollowing, mayAsk(), let asked = connection, asked.model == nil else { return }
+        following = Task {
+            let lineup = await newest(for: asked, of: found, passes) { keys.brain(for: $0) }
+            while isWorking(), !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled else { return }
+            following = nil
+            guard lineup != with(asked.provider).lineup else { return }
+            lineups[asked.provider.rawValue] = lineup
+            take(with(asked.provider))
+        }
     }
 
-    func choose(_ new: ModelChoice, _ passes: @escaping @MainActor (any Brain) async throws -> Void = LocalTrial.check) {
+    var isFollowing: Bool { following != nil }
+
+    private func stopFollowing() {
+        following?.cancel()
+        following = nil
+    }
+
+    private func newest(for asked: Connection, of found: Offered, _ passes: @escaping Test = LocalTrial.check, _ brain: (Connection) -> any Brain) async -> Lineup? {
+        guard asked.model == nil, let old = keys.automatic(for: asked) else { return asked.lineup }
+        return await asked.following(found, from: old) { trial in
+            guard let id = trial.model?.id, (refused[id] ?? .distantPast).timeIntervalSinceNow < -86_400 else { return nil }
+            do { return try await tried(trial, passes, brain) } catch {
+                if Self.isAboutTheModel(error) { refused[id] = .now }
+                return nil
+            }
+        }
+    }
+
+    private func tried(_ trial: Connection, _ passes: Test, _ brain: (Connection) -> any Brain) async throws -> CloudModel? {
+        do { try await passes(brain(trial)) } catch BrainError.failed(status: 400, _) where trial.level == nil && !trial.levels.isEmpty {
+            let always = Connection(trial.provider, model: trial.model?.thinkingAlways)
+            try await passes(brain(always))
+            return always.model
+        }
+        return trial.model
+    }
+
+    private static func isAboutTheModel(_ error: any Error) -> Bool {
+        switch error {
+        case BrainError.failed, BrainError.declined, BrainError.cutOff, BrainError.keyRejected, is LocalTrial.Problem: true
+        default: false
+        }
+    }
+
+    typealias Test = @MainActor (any Brain) async throws -> Void
+
+    func choose(_ new: ModelChoice, _ passes: @escaping Test = LocalTrial.check) {
         stopTrying()
         guard let connection, let old = model, new != old else { return }
         guard new != .automatic else { return take(cloud: nil) }
@@ -149,25 +217,13 @@ final class AISettings {
                     let model = try await Self.tried(LocalModel(server: connection.server, name: name))
                     if !Task.isCancelled { take(own: model) }
                 } else {
-                    try await passes(keys.brain(for: Connection(connection.provider, level: connection.chosen, model: new.cloud)))
-                    if !Task.isCancelled { take(cloud: new.cloud) }
+                    let model = try await tried(Connection(connection.provider, level: connection.chosen, model: new.cloud), passes) { keys.brain(for: $0) }
+                    if !Task.isCancelled { take(cloud: model) }
                 }
             } catch { if !Task.isCancelled { modelProblem = "\(new.refused(error)) \(old.name) is still in use." } }
             if !Task.isCancelled { trying = nil }
         }
     }
-
-    func tryAutomatic(_ passes: @escaping @MainActor (any Brain) async throws -> Void = LocalTrial.check) {
-        guard let connection, model == .automatic else { return }
-        stopTrying()
-        trying = .automatic
-        trial = Task {
-            do { try await passes(keys.brain(for: connection)) } catch { if !Task.isCancelled { modelProblem = Self.describe(error) } }
-            if !Task.isCancelled { trying = nil }
-        }
-    }
-
-    var automatic: CloudModel? { connection?.provider.automatic(in: offered.compactMap(\.cloud)) }
 
     func chooseFromADevice(_ new: ModelChoice) async throws {
         choose(new)
@@ -208,10 +264,11 @@ final class AISettings {
         let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return problem = Self.describe(BrainError.notConnected) }
         start { [self] in
-            try await draft.brain(key: key).check()
-            try keys.save(key, for: draft)
-            take(draft)
-            if draft.provider == .venice { tryAutomatic() }
+            var new = draft
+            new.lineup = await newest(for: draft, of: try await draft.offered(key: key)) { $0.brain(key: key) }
+            try await new.brain(key: key).check()
+            try keys.save(key, for: new)
+            take(followed: new)
         }
     }
 
@@ -254,12 +311,18 @@ final class AISettings {
         start { [self] in
             await findClaudeCode()
             guard claudeCode == .usesPlan else { return }
-            let plan = with(.claudePlan)
+            var plan = with(.claudePlan)
+            plan.lineup = await newest(for: plan, of: try await keys.offered(for: plan)) { keys.brain(for: $0) }
             try await keys.brain(for: plan).check(tools: .mac)
             try Task.checkCancellation()
             settings.set(Data([1]), forKey: plan.keyAccount)
-            take(plan)
+            take(followed: plan)
         }
+    }
+
+    private func take(followed new: Connection) {
+        lineups[new.provider.rawValue] = new.lineup
+        take(new)
     }
 
     func connectAgain() { connection?.provider == .chatGPT ? signIn() : edit(connection?.provider ?? .claudePlan) }
@@ -320,7 +383,8 @@ final class AISettings {
 
     func disconnect(_ provider: Connection.Provider) {
         cancel()
-        cloud[provider.rawValue] = nil
+        stopFollowing()
+        (cloud[provider.rawValue], lineups[provider.rawValue]) = (nil, nil)
         switch provider {
         case .local:
             settings.removeObject(forKey: Self.localKey)
@@ -366,6 +430,7 @@ final class AISettings {
         connection = new
         if source != old {
             stopTrying()
+            stopFollowing()
             offered = []
         }
         settings.set(try? JSONEncoder().encode(new), forKey: "connection")

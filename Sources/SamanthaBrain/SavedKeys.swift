@@ -20,8 +20,10 @@ public struct SavedKeys {
         connection.brain(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
     }
 
-    nonisolated(nonsending) package func models(for connection: Connection) async throws -> [CloudModel] {
-        try await connection.models(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
+    package func automatic(for connection: Connection) -> Lineup? { connection.lineup ?? (connection.provider == .chatGPT ? chatGPT.lineup : nil) ?? connection.provider.start }
+
+    nonisolated(nonsending) package func offered(for connection: Connection) async throws -> Offered {
+        try await connection.offered(key: key(for: connection), chatGPT: chatGPT, claudeCode: connection.provider == .claudePlan ? ClaudeCode.find() : nil)
     }
 
     public func save(_ key: String, for connection: Connection) throws {

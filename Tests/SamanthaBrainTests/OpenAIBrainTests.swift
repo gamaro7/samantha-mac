@@ -94,10 +94,10 @@ private func incomplete(_ reason: String) -> String {
             let body = brain(level: level).body(input)
             return [body["model"] as? String, (body["reasoning"] as? [String: String])?["effort"], (body["max_output_tokens"] as? Int).map(String.init)]
         }
-        let quick = [OpenAIBrain.quick, "none", "2048"], long = String(TurnInput.longestThinking)
+        let quick = [OpenAIBrain.start.quick.id, "none", "2048"], long = String(TurnInput.longestThinking)
         #expect(sent() == quick && sent(level: "max", retry: true, isAside: true) == quick)
-        #expect(sent(level: "xhigh") == [OpenAIBrain.thinking, "xhigh", long] && sent(level: "xhigh", retry: true) == sent(level: "xhigh"))
-        #expect(sent(retry: true) == [OpenAIBrain.thinking, "low", long])
+        #expect(sent(level: "xhigh") == [OpenAIBrain.start.thinking.id, "xhigh", long] && sent(level: "xhigh", retry: true) == sent(level: "xhigh"))
+        #expect(sent(retry: true) == [OpenAIBrain.start.thinking.id, "low", long])
         let body = brain().body(TurnInput(instructions: "fixed", text: "now"))
         #expect(body["store"] as? Bool == false && body["stream"] as? Bool == true && body["temperature"] == nil)
     }

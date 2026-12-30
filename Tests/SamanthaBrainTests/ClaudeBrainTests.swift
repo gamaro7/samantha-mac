@@ -122,11 +122,11 @@ private let end = event(#"{"type":"message_stop"}"#)
                 (body["max_tokens"] as? Int).map(String.init), body["fallbacks"] as? String,
             ]
         }
-        let quick = [ClaudeBrain.haiku, "disabled", "low", "2048", nil], long = String(TurnInput.longestThinking)
+        let quick = [ClaudeBrain.start.quick.id, "disabled", "low", "2048", nil], long = String(TurnInput.longestThinking)
         #expect(sent() == quick && sent(level: "max", retry: true, isAside: true) == quick)
-        #expect(sent(level: "high") == [ClaudeBrain.sonnet, "adaptive", "high", long, "default"])
-        #expect(sent(retry: true) == [ClaudeBrain.sonnet, "adaptive", "low", long, "default"])
-        #expect(sent(level: "high", retry: true) == [ClaudeBrain.opus, "adaptive", "high", long, "default"])
+        #expect(sent(level: "high") == [ClaudeBrain.start.thinking.id, "adaptive", "high", long, "default"])
+        #expect(sent(retry: true) == [ClaudeBrain.start.thinking.id, "adaptive", "low", long, "default"])
+        #expect(sent(level: "high", retry: true) == [ClaudeBrain.start.hardest.id, "adaptive", "high", long, "default"])
     }
 
     @Test func thinkingFromBeforeAPictureWasForgottenIsLeftOutInsteadOfStoppingTheTask() async throws {

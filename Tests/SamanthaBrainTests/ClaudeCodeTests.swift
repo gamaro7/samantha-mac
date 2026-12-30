@@ -81,8 +81,11 @@ private let plain = [start, words] + end
         ]
         let claude = try SoftClaude(models: "[\(listed.joined(separator: ","))]")
         let models = try await ClaudeCode.models(of: claude.program)
-        #expect(models.map(\.name) == ["Haiku 5.5", "Sonnet 5.5", "Opus 5.5"] && models.map(\.alwaysThinks) == [false, true, true] && models.allSatisfy { $0.levels == ["low", "high"] })
+        #expect(models.map(\.name) == ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"] && models.map(\.alwaysThinks) == [true, true, false] && models.allSatisfy { $0.levels == ["low", "high"] })
         #expect(!claude.heard.contains { $0["type"] as? String == "user" } && !claude.text("environment").contains("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"))
+        let ahead = Lineup(CloudModel(id: "claude-haiku-6", name: "Haiku 6", levels: ["low"], alwaysThinks: false))
+        #expect(try await Connection(.claudePlan).offered(key: nil, claudeCode: claude.program).newest.map(\.name) == ["Haiku 5.5", "Sonnet 5.6", "Opus 5.6"], "A Claude Code that is behind takes nothing back")
+        #expect(try await Connection(.claudePlan, lineup: ahead).offered(key: nil, claudeCode: claude.program).newest.map(\.name) == ["Haiku 6", "Sonnet 5.6", "Opus 5.6"])
         let signedOut = try SoftClaude(account: "{}")
         await #expect(throws: BrainError.signedOut(.claude)) { try await ClaudeCode.models(of: signedOut.program) }
         await #expect(throws: BrainError.signedOut(.claude)) { try await ClaudeCode.models(of: nil) }
@@ -90,7 +93,7 @@ private let plain = [start, words] + end
 
     @Test func theChosenModelAnswersEveryTurnOnAPlan() async throws {
         let claude = try SoftClaude(plain), opus = CloudModel(id: "claude-opus-5-5", name: "Opus 5.5", levels: ["low", "high"], alwaysThinks: true)
-        #expect(await collect(ClaudeCodeBrain(model: opus, program: claude.program)).error == nil)
+        #expect(await collect(ClaudeCodeBrain(lineup: Lineup(opus), program: claude.program)).error == nil)
         #expect(claude.text("arguments").contains("--model claude-opus-5-5") && claude.text("arguments").contains("--effort low") && !claude.text("environment").contains("DISABLE_THINKING"))
     }
 
@@ -157,13 +160,13 @@ private let plain = [start, words] + end
     @Test func claudeCodeCanDoNothingOnItsOwn() async throws {
         let claude = try SoftClaude(plain)
         _ = await collect(ClaudeCodeBrain(program: claude.program))
-        for rule in ["--tools  --strict-mcp-config --safe-mode --no-session-persistence --permission-mode dontAsk --max-turns 1", "--model \(ClaudeBrain.haiku) --effort low"] {
+        for rule in ["--tools  --strict-mcp-config --safe-mode --no-session-persistence --permission-mode dontAsk --max-turns 1", "--model \(ClaudeBrain.start.quick.id) --effort low"] {
             #expect(claude.text("arguments").contains(rule))
         }
         for line in ["CLAUDE_CODE_DISABLE_THINKING=1", "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1", "CLAUDE_CODE_MAX_OUTPUT_TOKENS=2048"] { #expect(claude.text("environment").contains(line)) }
         let thinking = try SoftClaude(plain)
         _ = await collect(ClaudeCodeBrain(level: "high", program: thinking.program))
-        #expect(thinking.text("arguments").contains("--model \(ClaudeBrain.sonnet) --effort high") && !thinking.text("environment").contains("DISABLE_THINKING"))
+        #expect(thinking.text("arguments").contains("--model \(ClaudeBrain.start.thinking.id) --effort high") && !thinking.text("environment").contains("DISABLE_THINKING"))
     }
 
     @Test(arguments: [

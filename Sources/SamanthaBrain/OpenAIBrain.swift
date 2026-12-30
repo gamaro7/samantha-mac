@@ -8,6 +8,11 @@ package struct PlanRequest: Codable, Equatable, Sendable {
 
     package init(quick: String, thinking: String, effort: String, tools: ToolPlace) { (self.quick, self.thinking, self.effort, self.tools) = (quick, thinking, effort, tools) }
 
+    var lineup: Lineup {
+        let known = OpenAIBrain.start.all, deep = OpenAIBrain.model(thinking, knowing: known)
+        return Lineup(quick: OpenAIBrain.model(quick, knowing: known), thinking: deep, hardest: deep)
+    }
+
     package static func ways(quick: String, thinking: String) -> [PlanRequest] {
         efforts.flatMap { effort in ToolPlace.allCases.map { PlanRequest(quick: quick, thinking: thinking, effort: effort, tools: $0) } }
     }
@@ -36,21 +41,23 @@ struct OpenAIBrain: Brain {
     }
 
     static let base = URL(string: "https://api.openai.com/v1")!
-    static let quick = "gpt-6-luna", thinking = "gpt-6.1-terra"
-    static let levels = ["low", "medium", "high", "xhigh", "max"]
-    static let models = [
-        CloudModel(id: quick, name: "GPT-6 Luna", levels: levels, alwaysThinks: false), CloudModel(id: thinking, name: "GPT-6.1 Terra", levels: levels, alwaysThinks: false),
-        CloudModel(id: "gpt-6.2-sol", name: "GPT-6.2 Sol", levels: levels, alwaysThinks: true), CloudModel(id: "gpt-6.3-astra", name: "GPT-6.3 Astra", levels: levels, alwaysThinks: true),
-    ]
+    static let levels = ["low", "medium", "high", "xhigh", "max"], kinds = ["GPT Luna", "GPT Terra", "GPT Sol", "GPT Astra"]
+    static let start = {
+        let luna = CloudModel(id: "gpt-6-luna", name: "GPT-6 Luna", levels: levels, alwaysThinks: false), terra = CloudModel(id: "gpt-6.1-terra", name: "GPT-6.1 Terra", levels: levels, alwaysThinks: false)
+        return Lineup(quick: luna, thinking: terra, hardest: terra)
+    }()
 
-    private let level: String?, model: CloudModel?
+    private let level: String?, lineup: Lineup
     private let events: EventStream
     private let access: Access
     private let runner = TurnRunner()
 
-    init(level: String? = nil, model: CloudModel? = nil, access: Access) { self.init(level: level, model: model, events: EventStream(silence: level == nil ? 60 : 300), access: access) }
+    init(level: String? = nil, lineup: Lineup? = nil, access: Access) { self.init(level: level, lineup: lineup, events: EventStream(silence: level == nil ? 60 : 300), access: access) }
 
-    init(level: String? = nil, model: CloudModel? = nil, events: EventStream, access: Access) { (self.level, self.model, self.events, self.access) = (level, model, events, access) }
+    init(level: String? = nil, lineup: Lineup? = nil, events: EventStream, access: Access) {
+        (self.level, self.events, self.access) = (level, events, access)
+        self.lineup = if let lineup { lineup } else if case .plan(_, let request) = access { request.lineup } else { Self.start }
+    }
 
     private var request: PlanRequest? { if case .plan(_, let request) = access { request } else { nil } }
 
@@ -58,9 +65,20 @@ struct OpenAIBrain: Brain {
 
     private func listed() async throws -> Data { try await events.check(EventStream.request(Self.base.appending(path: "models"), key: access.bearer()), failure: CompatibleBrain.failure) }
 
-    func models() async throws -> [CloudModel] {
-        let reply = try JSONSerialization.jsonObject(with: await listed()) as? [String: Any], ids = (reply?["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
-        return Self.models.filter { ids.contains($0.id) }
+    func offered() async throws -> Offered { Self.offered(CloudModel.fields(in: try await listed()).compactMap { $0["id"] as? String }, knowing: lineup.all) }
+
+    private static var named: Regex<(Substring, Substring, Substring)> { /gpt-(\d+(?:\.\d+)?)-([a-z]+)/ }
+
+    static func offered(_ ids: [String], knowing known: [CloudModel]) -> Offered {
+        let all = ids.filter { $0.wholeMatch(of: named) != nil }.map { model($0, knowing: known + start.all) }
+        return Offered(newest: CloudModel.newestGeneration(of: all, andAlways: kinds), all: all)
+    }
+
+    static func model(_ id: String, knowing known: [CloudModel]) -> CloudModel {
+        if let model = known.first(where: { $0.id == id }) { return model }
+        guard let parts = id.wholeMatch(of: named)?.output else { return CloudModel(id: id, name: id, levels: levels, alwaysThinks: false) }
+        let model = CloudModel(id: id, name: "GPT-\(parts.1) \(parts.2.capitalized)", levels: levels, alwaysThinks: false)
+        return start.all.contains { $0.kind == model.kind } ? model : model.thinkingAlways
     }
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
@@ -129,11 +147,10 @@ struct OpenAIBrain: Brain {
 
     func interrupt() async { await runner.cancel() }
 
-    private func level(_ asked: TurnInput) -> String? { asked.level(chosen: level, of: model?.levels ?? Self.levels, alwaysThinks: model?.alwaysThinks == true) }
-    private func longest(_ asked: TurnInput) -> Int { level(asked) == nil ? TurnInput.longestReply : TurnInput.longestThinking }
+    private func longest(_ asked: TurnInput) -> Int { lineup.choice(asked, chosen: level).level == nil ? TurnInput.longestReply : TurnInput.longestThinking }
 
     func body(_ asked: TurnInput) -> [String: Any] {
-        let level = level(asked), tools = asked.tools.map(Tools.openAI)
+        let (model, level) = lineup.choice(asked, chosen: level), tools = asked.tools.map(Tools.openAI)
         var input: [[String: Any]] = [["role": "developer", "content": asked.instructions]], listed = tools
         if let tools, let place = request?.tools {
             let group: [String: Any] = ["type": "namespace", "name": "functions", "description": "What you can do on this Mac", "tools": tools]
@@ -153,7 +170,7 @@ struct OpenAIBrain: Brain {
             }
         }
         var body: [String: Any] = [
-            "model": model?.id ?? (level == nil ? request?.quick ?? Self.quick : request?.thinking ?? Self.thinking), "input": input, "stream": true, "store": false,
+            "model": model.id, "input": input, "stream": true, "store": false,
             "reasoning": ["effort": level ?? request?.effort ?? "none"],
         ]
         if request == nil { body["max_output_tokens"] = longest(asked) }

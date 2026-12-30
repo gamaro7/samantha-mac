@@ -133,6 +133,8 @@ package final class AppModel {
         wireRemote()
         planner.alerts.look = { [weak self] in (self?.status.profile.name ?? "Samantha", self?.preferences.values.hasChimes != false) }
         planner.alerts.listen { entry, answer in Task { @MainActor [weak self] in await self?.answered(entry, answer) } }
+        self.ai.mayAsk = { [weak self] in self?.refusal() == nil }
+        self.ai.isWorking = { [weak self] in self?.isBusy == true }
         updates.changed = { [weak self] state in
             self?.remote.follow(state)
             if case .downloading = state { return }
@@ -171,6 +173,7 @@ package final class AppModel {
         Task { [weak self] in
             while true {
                 self?.updates.checkDaily()
+                if let ai = self?.ai { Task { await ai.followNewest() } }
                 await self?.planner.alerts.hand()
                 try? await Task.sleep(for: .seconds(3_600))
             }
@@ -208,6 +211,7 @@ package final class AppModel {
         }
         guard couldWork != (missing == nil) else { return }
         Task { await updateMicrophone() }
+        if missing == nil { Task { await ai.followNewest() } }
         if missing == nil, !isSettingUp { greet() }
     }
 
@@ -1041,12 +1045,12 @@ package final class AppModel {
     }
 
     private var isAloud: Bool { cover.isUp || absent(.speaker) == nil }
+    private var isBusy: Bool { [.thinking, .acting, .speaking].contains(status.state) }
 
     var pill: Pill? {
         if isTyping { return .typing }
         if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy) }
         if let due = status.reminders.first, mayShow(due) { return Pill(reminder: due) }
-        let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download, !isSettingUp {
             let done = download.done / 1_000_000, total = download.total / 1_000_000

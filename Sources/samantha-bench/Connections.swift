@@ -45,15 +45,20 @@ enum Connections {
     private static func cloudModel(_ options: Options, of connection: Connection, key: String? = nil, claudeCode: URL? = nil) async throws -> CloudModel? {
         let name = options.string("model", "")
         guard !name.isEmpty else { return nil }
-        let models = try await connection.models(key: key, claudeCode: claudeCode)
+        let models = try await connection.offered(key: key, claudeCode: claudeCode).newest
         guard let model = models.first(where: { [$0.name, $0.title, $0.id].contains(name) }) else { throw BenchError("Use --model with \(models.map(\.name).joined(separator: ", "))") }
         return model
+    }
+
+    static func cloud(_ options: Options) async throws -> (connection: Connection, key: String?, claudeCode: URL?) {
+        guard let provider = providers[options.string("connection", "")], provider.start != nil, provider != .chatGPT else { throw BenchError("Use --connection claude, claude-plan, openai or venice") }
+        return provider == .claudePlan ? (Connection(provider), nil, ClaudeCode.find()) : (Connection(provider), try savedKey(provider), nil)
     }
 
     static func all(_ options: Options) async throws -> [(any Brain, name: String)] {
         guard let provider = providers[options.string("connection", "")], provider.plan == nil else { throw BenchError("Use --model all with --connection claude, openai or venice") }
         let key = try savedKey(provider)
-        return try await Connection(provider).models(key: key).map { model in
+        return try await Connection(provider).offered(key: key).newest.map { model in
             let connection = Connection(provider, model: model)
             return (connection.brain(key: key), "\(model.title), thinking \(connection.level ?? "off")")
         }

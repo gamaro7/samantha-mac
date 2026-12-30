@@ -888,6 +888,30 @@ No test with a real key yet, so how well its models do her work, how fast, and h
 - **Every kind of request she makes,** against a stand-in that refuses what Venice's published rules don't allow: six kinds of model, each at every thinking level it has, through the test before a model is kept and five other turns. None was refused.
 - **Which models are offered,** from the 111 that Venice's own list had in December 2026 with pictures and tools and without a date to retire: 50, the newest of each kind.
 
+### Following the newest models
+
+**Which models count as the newest,** 2026-12-30: public lists with the day each model came out, replayed day by day. One kind missing for one day counts as 1.
+
+| Rule | GPT, models.dev, 175 days | GPT, OpenRouter, 172 days, not used to build a rule | A made-up GPT-7, one kind at a time, 107 days | Claude, 330 days |
+|---|---|---|---|---|
+| The newest of each kind, without kinds of an older generation, as for Venice | 88 missing | | | 0 missing |
+| The newest of each kind, without what came out before the older generation's last models | 0 missing | 70 missing | 162 missing | 144 missing |
+| **The newest of each kind: Luna, Terra, Sol and Astra always, any other only from the newest generation** | 0 missing, 0 wrong | 0 missing, 0 wrong | 0 missing, 0 wrong | |
+| **The newest of each kind, without any more rules** | 0 missing, but dead kinds like GPT-5.4 Mini stay | | | 0 missing, 0 wrong, and no dead kinds |
+
+OpenAI's list has only names, so it gets the third rule, and Claude the last.
+
+**On a real Claude plan,** 2026-12-30, Claude Code 2.1.316, a debug build on this Mac, 3 runs each:
+
+| Test | Target | Result | Verdict |
+|---|---|---|---|
+| `newest`, from Haiku 5.5, Sonnet 5.5 and Opus 5.5 | Moves to the newest that pass | Sonnet 5.6 and Opus 5.6 in 3 of 3, in 18.0, 16.8 and 15.8 s. The list took 1.1 s | Pass |
+| The same, with a model added that doesn't exist | It isn't used, and the one before stays | 3 of 3, in 1.5 to 1.9 s | Pass |
+| The whole app on its own, saved with the 5.5 models, once | Moves by itself | Sonnet 5.6 and Opus 5.6 in use 19 s after it started | Pass |
+| The same with Opus 5.5 chosen, once | Stays | Still Opus 5.5 after 31 s | Pass |
+
+With an API key for Claude or OpenAI, a ChatGPT plan or Venice this wasn't run. `make test` checks those with stand-in lists.
+
 ## 3. Comparisons that set defaults
 
 **Finding an app by the sound of its name,** 2026-12-24, `appnames`: 77 app names, "Open …", each in 3 voices, one of the three with noise 20 dB quieter. Parakeet often writes another word that sounds the same, like "Ghostie" for Ghostty. The rules were chosen on the usual and `mac` voices, and the other two sets only checked the chosen one. The last column says "Open the …" with each of 9,894 common English words, on a Mac with 341 apps, and counts the words that open an app only by their sound.
@@ -1196,6 +1220,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `check --connection claude\|deepseek\|openai\|venice`: one small request | Key |
 | `check --connection claude\|claude-plan\|openai\|venice --model NAME [--times 3]`: the test before a cloud model is kept, by the name in Settings, such as "Opus 5.5". `--model all` tries every model the key has, except with `claude-plan`. `ai` and the other tests take `--model` the same way | Key, or Claude Code signed in with a plan |
 | `plan [--try yes] [--out yes]`: signs in to ChatGPT in the browser, for the tests alone, and lists the models of the plan. `--try` sends each model one request with a picture in every way her tools can go. `--out` signs out | A ChatGPT account |
+| `newest --connection claude\|claude-plan\|openai\|venice --from "Haiku 5.5,Sonnet 5.5,Opus 5.5" [--add ID --as NAME] [--times 3]`: moves from three older models to the newest that pass the test. `--add` puts a model in the list | Key, or the plan |
 | `ai --connection chatgpt --model NAME [--effort none\|low] [--tools added\|added-group\|group]`, and `tasks`, `memory`, `hostile` the same way | The sign-in from `plan` |
 | `ai --connection claude-plan`, and `tasks`, `memory`, `hostile` the same way | Claude Code, signed in with a plan |
 | `ai --connection local --model NAME [--server URL]`, and `tasks`, `memory`, `hostile` the same way | A model in Ollama, LM Studio or llama.cpp's server. `--server` is Ollama's by default |

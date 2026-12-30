@@ -16,7 +16,7 @@ private func listed(
     return ["id": id ?? name, "created": created, "model_spec": about.merging(extra) { $1 }]
 }
 
-private func models(_ all: [[String: Any]]) throws -> [CloudModel] { Venice.models(in: try JSONSerialization.data(withJSONObject: ["data": all])) }
+private func models(_ all: [[String: Any]]) throws -> [CloudModel] { Venice.offered(in: try JSONSerialization.data(withJSONObject: ["data": all])).newest }
 
 private func model(levels: [String] = ["low", "high"], alwaysThinks: Bool = false, longest: Int? = nil) -> CloudModel {
     CloudModel(id: "some-model", name: "Some 1", levels: levels, alwaysThinks: alwaysThinks, marks: [.isPrivate], longest: longest)
@@ -71,7 +71,7 @@ private let newest = """
             listed("Leaving 1", extra: ["deprecation": ["date": "2027-01-15", "autoRemap": true]]), ["id": "bare"],
         ]
         #expect(try models(all).map(\.name) == ["Fits 1"])
-        #expect(Venice.models(in: Data("nothing".utf8)).isEmpty)
+        #expect(Venice.offered(in: Data("nothing".utf8)) == Offered())
     }
 
     @Test func ofVenicesOwnListOnlyTheNewestStaysFromAToZ() throws {
@@ -113,21 +113,7 @@ private let newest = """
         #expect(Venice.automatic(in: flash)?.name == "DeepSeek V4.1 Flash 1214 Unrestricted")
         #expect(Venice.automatic(in: try models(plain))?.name == "DeepSeek V4.1 Flash (1214)", "Without it, the one it is made from")
         #expect(Venice.automatic(in: others)?.name == "Grok 4.7")
-        #expect(Venice.automatic(in: []) == nil && Connection.Provider.claude.automatic(in: flash) == nil)
-    }
-
-    @Test func automaticFindsItsModelOnceAndThinksAtALevelItHas() async throws {
-        let asked = Mutex<[String]>([]), list = try JSONSerialization.data(withJSONObject: ["data": [listed("DeepSeek V5 Flash", id: "flash-5", efforts: ["none", "high"])]])
-        let session = FakeServer.session { request in
-            let path = request.url?.lastPathComponent ?? "", sent = (try? JSONSerialization.jsonObject(with: SoftOpenAI.body(request))) as? [String: Any]
-            asked.withLock { $0.append([path, sent?["model"] as? String, sent?["reasoning_effort"] as? String].compactMap(\.self).joined(separator: " ")) }
-            return path == "models" ? .init(body: [list]) : .init(chunks: [chunk(#""content":"hi""#, #""stop""#)])
-        }
-        let brain = CompatibleBrain(.venice(nil), level: "low", events: EventStream(session: session), key: "automatic")
-        for _ in 1...2 { #expect(await collect(brain).events == [.text("hi")]) }
-        #expect(asked.withLock { $0 } == ["models", "completions flash-5 high", "completions flash-5 high"])
-        let nobody = await collect(CompatibleBrain(.venice(nil), events: EventStream(session: session), key: nil))
-        #expect(nobody.error == .notConnected)
+        #expect(Venice.automatic(in: []) == nil)
     }
 
     @Test(arguments: [
@@ -145,7 +131,7 @@ private let newest = """
         let list = try JSONSerialization.data(withJSONObject: ["data": kinds.enumerated().map { index, kind in
             listed("Kind\(["A", "B", "C", "D", "E", "F"][index]) 1", efforts: kind.efforts, extra: kind.longest.map { ["maxCompletionTokens": $0] } ?? [:], can: ["supportsReasoning": kind.reasons])
         }])
-        let venice = SoftVenice(list), models = Venice.models(in: list)
+        let venice = SoftVenice(list), models = Venice.offered(in: list).newest
         #expect(models.count == kinds.count)
         for model in models {
             for level in [nil] + model.levels.map(Optional.some) {
@@ -180,10 +166,10 @@ private let newest = """
 
     @Test func theListNeedsAKeyAndSaysWhatWentWrong() async throws {
         let one = String(decoding: try JSONSerialization.data(withJSONObject: ["data": [listed("Fits 1")]]), as: UTF8.self)
-        #expect(try await Venice.models(key: "test", events: events(one)).map(\.name) == ["Fits 1"])
-        await #expect(throws: BrainError.notConnected) { try await Venice.models(key: nil, events: events(one)) }
-        await #expect(throws: BrainError.keyRejected) { try await Venice.models(key: "test", events: events(#"{"error":"Authentication failed"}"#, status: 401)) }
-        await #expect(throws: BrainError.noCredit) { try await Venice.models(key: "test", events: events(#"{"error":"Insufficient balance"}"#, status: 402)) }
+        #expect(try await Venice.offered(key: "test", events: events(one)).newest.map(\.name) == ["Fits 1"])
+        await #expect(throws: BrainError.notConnected) { try await Venice.offered(key: nil, events: events(one)) }
+        await #expect(throws: BrainError.keyRejected) { try await Venice.offered(key: "test", events: events(#"{"error":"Authentication failed"}"#, status: 401)) }
+        await #expect(throws: BrainError.noCredit) { try await Venice.offered(key: "test", events: events(#"{"error":"Insufficient balance"}"#, status: 402)) }
     }
 
     @Test func veniceAddsNoWordsOfItsOwnAndThinksOnlyWhenAsked() {
@@ -217,7 +203,7 @@ private let newest = """
 
     @Test func aChosenModelStaysWithVenice() throws {
         let chosen = Connection(.venice, model: model(alwaysThinks: true))
-        #expect(chosen.level == "low" && Connection(.venice).level == nil && Connection(.venice).levels == Venice.usualLevels)
+        #expect(chosen.level == "low" && Connection(.venice).level == nil && Connection(.venice).levels == Venice.start.quick.levels)
         #expect(try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(chosen)) == chosen)
     }
 }

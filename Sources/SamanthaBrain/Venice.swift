@@ -1,19 +1,18 @@
 import Foundation
-import Synchronization
 
 enum Venice {
     static let base = URL(string: "https://api.venice.ai/api/v1")!
-    static let usual = "DeepSeek Flash Unrestricted", plain = "DeepSeek Flash", usualLevels = ["low", "high", "max"]
+    static let start = Lineup(CloudModel(id: "deepseek-v4-1-flash-1214-unrestricted", name: "DeepSeek V4.1 Flash 1214 Unrestricted", levels: ["low", "high", "max"], alwaysThinks: false, marks: [.isPrivate, .isUncensored]))
+    private static let plain = "DeepSeek Flash"
     private static let efforts = ["minimal", "low", "medium", "high", "xhigh", "max"]
-    private static let kept = Mutex<[String: (model: CloudModel, at: Date)]>([:])
 
-    static func models(key: String?, events: EventStream = EventStream()) async throws -> [CloudModel] {
+    static func offered(key: String?, events: EventStream = EventStream()) async throws -> Offered {
         guard key != nil else { throw BrainError.notConnected }
         let asked = base.appending(path: "models").appending(queryItems: [URLQueryItem(name: "type", value: "text")])
-        return models(in: try await events.check(EventStream.request(asked, nil, key: key), failure: CompatibleBrain.failure))
+        return offered(in: try await events.check(EventStream.request(asked, nil, key: key), failure: CompatibleBrain.failure))
     }
 
-    static func models(in listed: Data) -> [CloudModel] {
+    static func offered(in listed: Data) -> Offered {
         var dates: [String: Double] = [:]
         let fitting = CloudModel.fields(in: listed).compactMap { listed -> CloudModel? in
             guard let model = model(in: listed) else { return nil }
@@ -22,20 +21,12 @@ enum Venice {
         }
         func released(_ model: CloudModel) -> Double { dates[model.id] ?? 0 }
         let newest = CloudModel.newestOfEachKind(fitting) { old, new in released(old) == released(new) ? old.isBefore(new) : released(old) < released(new) }
-        return CloudModel.withoutReplaced(newest, released: released).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        return Offered(newest: CloudModel.withoutReplaced(newest, released: released).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }, all: fitting)
     }
 
     static func automatic(in models: [CloudModel]) -> CloudModel? {
         let kept = models.filter { $0.marks?.contains(.isPrivate) == true }
-        return kept.first { $0.kind == usual } ?? kept.first { $0.kind == plain } ?? kept.first { $0.marks == [.isPrivate] }
-    }
-
-    static func automatic(key: String?, events: EventStream) async throws -> CloudModel {
-        guard let key else { throw BrainError.notConnected }
-        if let known = kept.withLock({ $0[key] }), known.at.timeIntervalSinceNow > -3_600 { return known.model }
-        guard let found = automatic(in: try await models(key: key, events: events)) else { throw BrainError.unavailable }
-        kept.withLock { $0[key] = (found, .now) }
-        return found
+        return kept.first { $0.kind == start.quick.kind } ?? kept.first { $0.kind == plain } ?? kept.first { $0.marks == [.isPrivate] }
     }
 
     private static func model(in listed: [String: Any]) -> CloudModel? {

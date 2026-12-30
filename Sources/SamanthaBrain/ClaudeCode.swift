@@ -23,7 +23,7 @@ package enum ClaudeCode {
 
     package static func models(of program: URL? = find(), within limit: Duration = .seconds(15)) async throws -> [CloudModel] {
         guard let program else { throw BrainError.signedOut(.claude) }
-        let run = try ClaudeRun(.init(choice: .init(TurnInput(instructions: "", text: ""), chosen: nil, model: nil), instructions: "", tools: nil), program: program, listsModels: true)
+        let run = try ClaudeRun(.init(choice: .init(TurnInput(instructions: "", text: ""), chosen: nil, of: ClaudeBrain.start), instructions: "", tools: nil), program: program, listsModels: true)
         let timer = Task {
             try await Task.sleep(for: limit)
             run.stop()
@@ -42,12 +42,12 @@ package enum ClaudeCode {
 
     private static func models(in started: [String: Any]) -> [CloudModel] {
         let all = ClaudeRun.answer(started)?["models"] as? [[String: Any]] ?? []
-        return CloudModel.newestOfEachKind(all.compactMap { model in
+        return all.compactMap { model in
             guard model["value"] as? String != "default", model["disabled"] as? Bool != true, model["supportsAdaptiveThinking"] as? Bool == true,
                 let id = model["resolvedModel"] as? String, let levels = model["supportedEffortLevels"] as? [String], !levels.isEmpty
             else { return nil }
             return CloudModel(id: id, name: ClaudeBrain.name(of: id), levels: levels, alwaysThinks: model["supportsThinkingOff"] as? Bool != true)
-        }, in: ClaudeBrain.kinds)
+        }
     }
 
     private static func printed(by program: URL, _ arguments: [String], within limit: Duration) async -> Data {
@@ -81,7 +81,7 @@ final class ClaudeRun: Sendable {
         if !choice.thinks { variables["CLAUDE_CODE_DISABLE_THINKING"] = "1" }
         let child = try Child(program, [
             "-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--tools", "", "--strict-mcp-config",
-            "--safe-mode", "--no-session-persistence", "--permission-mode", "dontAsk", "--max-turns", "1", "--model", choice.model, "--effort", choice.effort,
+            "--safe-mode", "--no-session-persistence", "--permission-mode", "dontAsk", "--max-turns", "1", "--model", choice.model.id, "--effort", choice.effort,
         ], adding: variables)
         let (events, feed) = AsyncStream.makeStream(of: Data.self)
         (self.setup, self.child, self.events) = (setup, child, events)
@@ -149,15 +149,15 @@ final class ClaudeCodeBrain: Brain {
 
     private struct Waiting { let run: ClaudeRun, leaving: Task<Void, any Error> }
 
-    private let level: String?, model: CloudModel?, program: URL?, patience: Duration
+    private let level: String?, lineup: Lineup, program: URL?, patience: Duration
     private let runner = TurnRunner(), waiting = Mutex<Waiting?>(nil)
 
-    init(level: String? = nil, model: CloudModel? = nil, program: URL?, patience: Duration = .seconds(300)) { (self.level, self.model, self.program, self.patience) = (level, model, program, patience) }
+    init(level: String? = nil, lineup: Lineup = ClaudeBrain.start, program: URL?, patience: Duration = .seconds(300)) { (self.level, self.lineup, self.program, self.patience) = (level, lineup, program, patience) }
 
     deinit { rest() }
 
     private func setup(_ input: TurnInput) -> ClaudeRun.Setup {
-        ClaudeRun.Setup(choice: ClaudeBrain.Choice(input, chosen: level, model: model), instructions: input.instructions, tools: input.tools)
+        ClaudeRun.Setup(choice: ClaudeBrain.Choice(input, chosen: level, of: lineup), instructions: input.instructions, tools: input.tools)
     }
 
     func prepare(instructions: String, tools: Toolset?) async throws { try wait(for: setup(TurnInput(instructions: instructions, text: "", tools: tools))) }

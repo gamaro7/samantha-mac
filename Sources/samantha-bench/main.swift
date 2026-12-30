@@ -157,6 +157,7 @@ do {
     case "ai": try await CommandBench.run(options)
     case "effects": try await EffectBench.run(options)
     case "plan": try await PlanBench.run(options)
+    case "newest": try await NewestBench.run(options)
     case "check" where options.string("connection", "") == "local":
         let model = try Connections.localModel(options), start = ContinuousClock.now
         do {

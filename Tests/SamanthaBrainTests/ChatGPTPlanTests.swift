@@ -175,24 +175,28 @@ import Testing
         #expect(!plan.isConnected && plan.brain() is NoAI)
         openAI.given.withLock { $0.refusals = refusals }
         try await connect(plan)
-        let ways = PlanRequest.ways(quick: OpenAIBrain.quick, thinking: OpenAIBrain.thinking)
+        let ways = PlanRequest.ways(quick: OpenAIBrain.start.quick.id, thinking: OpenAIBrain.start.thinking.id)
         #expect(ways.count == 6 && plan.account.request == ways[refusals])
         #expect(plan.isConnected && openAI.plan.isConnected && plan.brain(level: "high") is OpenAIBrain)
-        #expect(openAI.given.withLock { $0.tried } == Array(repeating: OpenAIBrain.quick, count: refusals + 1))
+        #expect(openAI.given.withLock { $0.tried } == Array(repeating: OpenAIBrain.start.quick.id, count: refusals + 1))
     }
 
     @Test func aModelThePlanDoesNotListIsReplacedByItsFirst() async throws {
-        openAI.given.withLock { $0.models = ["plan-best", OpenAIBrain.thinking] }
+        openAI.given.withLock { $0.models = ["plan-best", OpenAIBrain.start.thinking.id] }
         try await connect(openAI.plan)
-        #expect(openAI.plan.account.request == PlanRequest(quick: "plan-best", thinking: OpenAIBrain.thinking, effort: "none", tools: .added))
+        #expect(openAI.plan.account.request == PlanRequest(quick: "plan-best", thinking: OpenAIBrain.start.thinking.id, effort: "none", tools: .added))
+        #expect(openAI.plan.lineup?.names == "plan-best, and GPT-6.1 Terra when thinking")
+        openAI.given.withLock { $0.models = ["gpt-6-luna", "gpt-7-luna", "gpt-7.1-terra"] }
+        try await connect(openAI.plan)
+        #expect(openAI.plan.lineup?.names == "GPT-7 Luna, and GPT-7.1 Terra when thinking")
     }
 
-    @Test func aPlanOffersTheModelsSheKnowsThatItLists() async throws {
-        openAI.given.withLock { $0.models = ["gpt-6.3-astra", OpenAIBrain.quick, "plan-best"] }
+    @Test func aPlanOffersTheNewestOfWhatItLists() async throws {
+        openAI.given.withLock { $0.models = ["gpt-6.3-astra", OpenAIBrain.start.quick.id, "plan-best"] }
         let plan = openAI.plan
         try await connect(plan)
-        #expect(try await plan.cloudModels().map(\.name) == ["GPT-6 Luna", "GPT-6.3 Astra"])
-        let body = (plan.brain(model: OpenAIBrain.models[3]) as? OpenAIBrain)?.body(TurnInput(instructions: "fixed", text: "now"))
+        #expect(try await plan.offered(knowing: []).newest.map(\.name) == ["GPT-6 Luna", "GPT-6.3 Astra"])
+        let body = (plan.brain(lineup: Lineup(OpenAIBrain.model("gpt-6.3-astra", knowing: []))) as? OpenAIBrain)?.body(TurnInput(instructions: "fixed", text: "now"))
         #expect(body?["model"] as? String == "gpt-6.3-astra" && (body?["reasoning"] as? [String: Any])?["effort"] as? String == "low")
     }
 

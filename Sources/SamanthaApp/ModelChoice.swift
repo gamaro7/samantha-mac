@@ -17,7 +17,7 @@ enum ModelChoice: Hashable {
 
     func about(_ connection: Connection) -> String? {
         switch self {
-        case .automatic: connection.provider.usual
+        case .automatic: connection.automatic?.names
         case .cloud: "Does everything you ask"
         case .own: LocalModel.isSmall(connection.local?.billions) ? "Found on your server, \(LocalModel.strengths)" : "Found on your server"
         }
@@ -62,8 +62,8 @@ struct MarkedModel: Identifiable {
     @MainActor static func all(_ ai: AISettings, matching search: String = "") -> [MarkedModel] {
         guard ai.connection?.provider == .venice else { return [] }
         return ai.models.map { choice in
-            let model = choice.cloud ?? ai.automatic
-            return MarkedModel(choice: choice, marks: model?.marks ?? [], about: choice == .automatic ? model?.name ?? ai.connection?.provider.usual : nil, isChosen: choice == ai.model)
+            let model = choice.cloud ?? ai.connection?.automatic?.quick
+            return MarkedModel(choice: choice, marks: model?.marks ?? [], about: choice == .automatic ? model?.name : nil, isChosen: choice == ai.model)
         }.filter { $0.matches(search) }
     }
 }

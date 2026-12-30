@@ -400,9 +400,9 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(try shown(sealed).value == "GLM 5.3 Flash" && shown(sealed).tags == ["TEE", "Uncensored"] && shown(sealed).note == "\(CloudModel.Mark.isSealed.meaning) \(CloudModel.Mark.isUncensored.meaning)")
     let claude = try #require(PhoneSetting.model(AISettings(picture: Connection(.claude), connected: [.claude])))
     #expect(try shown(opus).tags == ["Anonymized"] && claude.tags == nil && claude.kind == .choice)
-    #expect(PhoneSetting.model(AISettings(picture: Connection(.venice), connected: [.venice]))?.note == "DeepSeek Flash Unrestricted")
+    #expect(try PhoneSetting.model(AISettings(picture: Connection(.venice), connected: [.venice]))?.note == shown(nil).note)
     #expect([.claude, .openAI, .venice].map { ModelChoice.automatic.inFull(Connection($0)) } == [
-        "Automatic: Haiku 5.5, and Sonnet 5.6 when thinking", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek Flash Unrestricted",
+        "Automatic: Haiku 5.5, and Sonnet 5.6 when thinking", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek V4.1 Flash 1214 Unrestricted",
     ])
     #expect(ModelChoice.cloud(opus).refused(BrainError.keyRejected) == "Your key can’t use Claude Opus 5.6.")
 
@@ -419,17 +419,98 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(await page("nobody").last?.label == PhoneSetting.noModel)
 }
 
-@MainActor @Test func venicesAutomaticIsTriedOnceItIsConnected() async throws {
-    let ai = try aiSettings(Connection(.venice), in: MemorySettings())
-    func tried(_ passes: @escaping @MainActor (any Brain) async throws -> Void) async throws {
-        ai.tryAutomatic(passes)
-        #expect(ai.trying == .automatic && PhoneSetting.model(ai)?.note == "Trying Automatic")
-        for _ in 0..<500 where ai.trying != nil { try await Task.sleep(for: .milliseconds(10)) }
+private func claude(_ name: String, thinks: Bool = true) -> CloudModel {
+    CloudModel(id: "claude-\(name.lowercased().replacing(/[ .]/, with: "-"))", name: name, levels: ["low", "high"], alwaysThinks: thinks, thinkingOff: thinks ? nil : "disabled")
+}
+
+private func offered(_ newest: CloudModel..., older: CloudModel...) -> Offered { Offered(newest: newest, all: newest + older) }
+
+@MainActor private func wait(until isTrue: () -> Bool) async throws { for _ in 0..<500 where !isTrue() { try await Task.sleep(for: .milliseconds(10)) } }
+
+@MainActor @Test func automaticMovesToANewerModelOnlyOnceItPasses() async throws {
+    let store = MemorySettings(), ai = try aiSettings(Connection(.claude), in: store), all = [claude("Haiku 6", thinks: false), claude("Sonnet 6"), claude("Opus 6")]
+    let new = Offered(newest: all, all: all + [claude("Haiku 5.5"), claude("Sonnet 5.6"), claude("Opus 5.6")])
+    var tests = 0, swaps = 0, isRefused = true
+    ai.changed = { swaps += 1 }
+    func follow() async throws {
+        ai.follow(new) { _ in
+            tests += 1
+            if tests == 3, isRefused { throw LocalTrial.Problem.toolsIgnored }
+        }
+        try await wait { ai.isFollowing == false }
     }
-    try await tried { _ in throw LocalTrial.Problem.toolsIgnored }
-    #expect(ai.modelProblem == LocalTrial.Problem.toolsIgnored.text && ai.connection == Connection(.venice), "It stays connected, so another model can be chosen")
-    try await tried { _ in }
-    #expect(ai.modelProblem == nil && ai.model == .automatic)
+    try await follow()
+    #expect(tests == 3 && swaps == 1 && ai.model == .automatic && ai.trying == nil && ai.modelProblem == nil)
+    #expect(ai.connection?.lineup?.names == "Haiku 6, and Sonnet 6 when thinking" && ai.connection?.lineup?.hardest.name == "Opus 5.6")
+    #expect(PhoneSetting.model(ai)?.note == "Haiku 6, and Sonnet 6 when thinking")
+    isRefused = false
+    try await follow()
+    #expect(tests == 3 && swaps == 1, "The one that failed rests for a day, and the others are in use")
+
+    let again = AISettings(settings: store, folder: Folder().url)
+    #expect(again.connection == ai.connection)
+    ai.setThinking("high")
+    ai.use(.deepSeek)
+    ai.use(.claude)
+    #expect(ai.connection?.lineup?.quick.name == "Haiku 6")
+    ai.disconnect(.claude)
+    ai.use(.claude)
+    #expect(ai.connection?.lineup == nil, "Another account may not have it")
+}
+
+@MainActor @Test func aNewerModelWaitsWhileItCannotBeTriedOrSheIsWorking() async throws {
+    let ai = try aiSettings(Connection(.claude)), new = offered(claude("Haiku 6", thinks: false), older: claude("Haiku 5.5"))
+    var tests = 0
+    ai.mayAsk = { false }
+    ai.follow(new) { _ in tests += 1 }
+    #expect(!ai.isFollowing)
+    ai.mayAsk = { true }
+    for trouble in [BrainError.offline, .limitReached(retryAfter: nil), .noCredit, .unavailable] {
+        ai.follow(new) { _ in
+            tests += 1
+            throw trouble
+        }
+        try await wait { !ai.isFollowing }
+    }
+    #expect(tests == 4 && ai.connection?.lineup?.quick.name == "Haiku 5.5", "None of that is the model's fault, so it is tried again")
+    var isWorking = true
+    ai.isWorking = { isWorking }
+    ai.follow(new) { _ in tests += 1 }
+    try await wait { tests == 5 }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(ai.isFollowing && ai.connection?.lineup?.quick.name == "Haiku 5.5")
+    isWorking = false
+    try await wait { !ai.isFollowing }
+    #expect(ai.connection?.lineup?.quick.name == "Haiku 6")
+
+    ai.follow(offered(claude("Haiku 7", thinks: false))) { _ in try await Task.sleep(for: .seconds(60)) }
+    ai.use(.deepSeek)
+    #expect(!ai.isFollowing && ai.connection == Connection(.deepSeek))
+}
+
+@MainActor @Test func aNewerModelThatCannotStopThinkingIsKeptThinking() async throws {
+    let ai = try aiSettings(Connection(.openAI)), luna = CloudModel(id: "gpt-7-luna", name: "GPT-7 Luna", levels: ["low", "high"], alwaysThinks: false)
+    var tests = 0
+    func refuse(_: any Brain) throws {
+        tests += 1
+        if tests == 1 { throw BrainError.failed(status: 400, message: "none isn’t supported") }
+    }
+    ai.follow(offered(luna), refuse)
+    try await wait { !ai.isFollowing }
+    #expect(tests == 2 && ai.connection?.lineup?.quick == luna.thinkingAlways && ai.connection?.level == "low")
+    #expect(PhoneSetting.thinking(try #require(ai.connection)).options?.contains("Off") == false)
+}
+
+@MainActor @Test func anOldModelThatWasChosenStaysWhileTheListHasTheNewest() async throws {
+    let old = claude("Opus 5.5"), store = MemorySettings()
+    let ai = AISettings(picture: Connection(.claude, model: old), connected: [.claude], offered: [claude("Haiku 6"), claude("Opus 6")].map(ModelChoice.cloud))
+    #expect(ai.model == .cloud(old) && ai.models.map(\.name) == ["Automatic", "Haiku 6", "Opus 6", "Opus 5.5"])
+    let chosen = try aiSettings(Connection(.claude, model: old), in: store)
+    chosen.follow(offered(claude("Haiku 6"), claude("Opus 6"), older: old)) { _ in Issue.record("It tried another model") }
+    #expect(!chosen.isFollowing && chosen.connection == Connection(.claude, model: old))
+    #expect(AISettings(settings: store, folder: Folder().url).model == .cloud(old))
+    let row = PhoneSetting.model(ai)
+    #expect(row?.value == "Opus 5.5" && row?.options == ["Automatic", "Haiku 6", "Opus 6", "Opus 5.5"])
 }
 
 @MainActor @Test func theAIInUseHasItsModelAndThinkingRightUnderIt() async throws {

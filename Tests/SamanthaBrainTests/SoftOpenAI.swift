@@ -38,7 +38,7 @@ final class SoftOpenAI: Sendable {
         var refreshes = 0, exchanges: [[String: String]] = [], revoked: [String] = [], asked: [[String: String]] = []
         var nonce = "", scope = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct", subject = "user-1"
         var refusal: FakeServer.Reply?, whileRefreshing: (@Sendable () -> Void)?
-        var models = [OpenAIBrain.quick, OpenAIBrain.thinking], refusals = 0, wayRefusal = SoftOpenAI.refused("invalid_request_error")
+        var models = [OpenAIBrain.start.quick.id, OpenAIBrain.start.thinking.id], refusals = 0, wayRefusal = SoftOpenAI.refused("invalid_request_error")
         var tried: [String] = []
     }
 
