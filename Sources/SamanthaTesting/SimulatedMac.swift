@@ -244,7 +244,14 @@ public actor SimulatedMac: Hands {
     public func photograph(longEdge: Int) throws -> Photograph {
         guard let camera else { throw Problem("Pictures don't work here. Use the numbers.") }
         let seen = look()
-        return try camera(seen.window, seen.controls.filter { $0.role != Snapshot.page }.map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") } + world.shownLines)
+        return try camera(seen.window, Self.drawn(in: seen).map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") } + world.shownLines)
+    }
+
+    private static func drawn(in seen: Snapshot) -> [Snapshot.Control] { seen.controls.filter { $0.role != Snapshot.page } }
+
+    private func control(at y: Int) -> Int? {
+        let drawn = Self.drawn(in: look()), row = DrawnScreen.row(at: y)
+        return camera != nil && drawn.indices.contains(row) ? drawn[row].number : nil
     }
 
     public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
@@ -264,6 +271,10 @@ public actor SimulatedMac: Hands {
 
     public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
         way.begin(request, at: world.front)
+        if case .click(_, let y, let kind) = action, let number = control(at: y) {
+            give([number], of: screen().1)
+            return await perform(.press(control: number, kind), for: request, by: .ai)
+        }
         return await perform(action, for: request, by: .ai)
     }
 

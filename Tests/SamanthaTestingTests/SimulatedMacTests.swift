@@ -28,6 +28,14 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         guard case .done = await run(mac, .write(app: "WhatsApp", text: "later", send: false)) else { Issue.record("Nothing was sent"); return }
     }
 
+    @Test(arguments: [(1, "Wi-Fi"), (4, "Appearance"), (40, "General")])
+    func aClickOnItsPicturePressesWhatIsDrawnThere(row: Int, pane: String) async {
+        let mac = SimulatedMac(camera: { _, _ in Photograph(jpeg: .init(), width: DrawnScreen.width, height: DrawnScreen.height) })
+        await run(mac, .open("System Settings"))
+        await run(mac, .click(x: 90, y: DrawnScreen.top(ofRow: row) + 14, .left))
+        #expect(await mac.world.pane == pane)
+    }
+
     @Test func aShortcutThatChangesNothingIsSaidOnce() async {
         let mac = SimulatedMac()
         await run(mac, .open("Safari"))

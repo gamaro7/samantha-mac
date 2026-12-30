@@ -39,7 +39,7 @@ extension DrawnScreen {
     static func photograph(of window: String, _ lines: [String]) throws -> Photograph {
         let jpeg = try jpeg { pen in
             pen.window(window)
-            for (row, line) in lines.enumerated() { pen.write(line, x: 60, y: 80 + row * 52, size: 24) }
+            for (row, line) in lines.enumerated() { pen.write(line, x: 60, y: top(ofRow: row), size: 24) }
         }
         return Photograph(jpeg: jpeg, width: width, height: height, outline: ScreenCapture.outline(of: try picture(in: jpeg)))
     }
