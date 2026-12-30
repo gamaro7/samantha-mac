@@ -44,6 +44,7 @@ package struct Pill: Equatable {
     init(_ notice: Session.Notice) {
         let button: Button = switch notice.remedy {
         case .dismiss: .dismiss
+        case .allow: .allow
         case .raiseLimit: .raiseLimit
         case .connect: .connect
         case .changeKey: .changeKey

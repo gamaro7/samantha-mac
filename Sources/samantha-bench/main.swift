@@ -75,7 +75,7 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
                                                                 Real devices are only started, in silence. The rest needs virtual ones, so nothing is heard
                                                                 --unplug waits 8 s for you to take the chosen one away
   greeting                                                      calls her in three voices as if she last spoke hours ago, through a pretend microphone
-  reminders [--only voice|routine|locked|quit|kill]              reminders and a routine in the whole app: by voice, while the Mac is locked, and after she quits or crashes
+  reminders [--only voice|routine|missing|locked|quit|kill]      reminders and a routine in the whole app: by voice, while the Mac is locked, and after she quits or crashes
   reopening [--runs 20]                                         how soon she hears again after unlocking, with a stand-in for the lock and a pretend microphone
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]

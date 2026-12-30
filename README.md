@@ -89,7 +89,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 </p>
 
 1. **Character.** Samantha, Jarvis or Alfred, and your name.
-2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. **Notifications** are optional, for reminders while the Mac is locked. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
+2. **Permissions.** Microphone, Accessibility and Screen Recording. She works only with all three allowed, and Screen Recording may need her reopened. **Notifications** are optional, for reminders while the Mac is locked. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
 3. **Ears and voice.** About 920 MB, once. The first start takes a few minutes.
 4. **Your AI.** A model on your Mac, your ChatGPT or Claude plan, an API key, or skip: instant commands work without it.
 5. **Remote.** Optional, on macOS 26 or later. Add a passkey to use her from a browser. See [Remote](#remote).
@@ -268,7 +268,7 @@ Say “Remind me at five to call Amy”, and she tells you at five. Or let her d
 </p>
 
 - **Reminders.** She chimes and says it, and it stays until you answer. While the Mac is locked or she is closed, macOS shows it instead, if you allowed notifications.
-- **Routines.** She does these with your AI, once nobody has touched the Mac for a minute. The Mac has to be on and unlocked. The window shows how the last times went.
+- **Routines.** She does these with your AI, once nobody has touched the Mac for a minute. The Mac has to be on and unlocked, with all three permissions allowed. The window shows how the last times went.
 - **The time.** The app works it out, not the AI, and she says the one she kept: “Call Amy, today at 5 in the afternoon.” With only “at seven”, she takes the half of the day that fits, like the morning for breakfast. When it isn’t clear, she asks.
 - **High thinking.** For your schedule she always thinks at High, if your AI can, even with [**Thinking**](#ai) off. If you chose a higher level, like Max, she uses that. It takes a second or two more, and a wrong reminder costs more than that. When a routine runs, it uses the level you chose.
 - **Your yes.** If a routine sends a message, she asks when you make it whether she may send it each time, only to the person you named. If you say no, she asks at every run. Deleting and paying always ask.

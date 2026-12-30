@@ -220,13 +220,13 @@ struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil, isInUse: @escaping @Sendable () async -> Bool = { false }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: Bool = true, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil, holdUp: @escaping @Sendable () async -> String? = { nil }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, refusal: Session.Notice? = nil, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
         script = Script(replies, error: error, time: delay)
         log = Log()
         hands = Hands(log)
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, schedule: schedule, isInUse: isInUse, clock: clock, date: date, mayAsk: { mayAsk }, settings: settings)
+            brain: ScriptedBrain(script: script), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, schedule: schedule, holdUp: holdUp, clock: clock, date: date, refusal: { refusal }, settings: settings)
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
@@ -3848,10 +3848,12 @@ struct Stage {
         #expect(await stage.log.used.allSatisfy { $0.input > 500 && $0.output > 0 })
     }
 
-    @Test func theDailyLimitStopsTheAIOnly() async {
-        let stage = Stage([#"say "Hi.""#], mayAsk: false)
-        await stage.hear("Hey Samantha, how are you?")
-        await stage.until("a notice") { await stage.log.status?.notice == Session.limitReached }
+    @Test(arguments: [Session.limitReached, .init("I need Screen Recording to work.", .allow)], [UserRequest.Place.mac, .phone])
+    func whatStopsTheAIStopsEveryRequestToIt(_ refusal: Session.Notice, from place: UserRequest.Place) async {
+        let stage = Stage([#"say "Hi.""#], refusal: refusal)
+        await stage.session.listen()
+        await stage.session.heard(.finished("How are you?", lastSound: .now), from: place)
+        await stage.until("a notice") { await stage.log.status?.notice == refusal }
         #expect(await stage.script.asked.isEmpty)
         await stage.hear("Scroll down.")
         #expect(await stage.log.commands.count == 1)

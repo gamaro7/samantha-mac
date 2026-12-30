@@ -203,8 +203,8 @@ package final class AppModel {
         if let missing {
             if !isSettingUp { problem = .notAllowed(missing) }
             if let session = parts?.session { Task { await session.stop() } }
-        } else if case .notAllowed = problem {
-            problem = nil
+        } else {
+            clearMissing()
         }
         guard couldWork != (missing == nil) else { return }
         Task { await updateMicrophone() }
@@ -214,6 +214,18 @@ package final class AppModel {
     private func askForMissing() -> Permission? {
         if let missing { problem = .notAllowed(missing) }
         return missing
+    }
+
+    private func clearMissing() {
+        if case .notAllowed = problem { problem = nil }
+        if status.notice?.remedy == .allow, let session = parts?.session { Task { await session.dismiss() } }
+    }
+
+    func refusal() -> Session.Notice? { missing?.notice ?? (spent.isLimitReached ? Session.limitReached : nil) }
+
+    func holdUp() async -> String? {
+        guard missing == nil else { return Session.whileNotAllowed }
+        return await isMacInUse() ? Session.whileUsed : nil
     }
 
     private func ownCover(_ isLocked: @escaping @MainActor () -> Bool) -> CoverKeeper {
@@ -489,7 +501,7 @@ package final class AppModel {
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
             hands: hands,
-            history: history, lessons: lessons, schedule: planner.schedule, isInUse: { [weak self] in await self?.isMacInUse() ?? true }, mayAsk: { [weak self] in await self?.spent.isLimitReached != true },
+            history: history, lessons: lessons, schedule: planner.schedule, holdUp: { [weak self] in if let self { await holdUp() } else { Session.whileUsed } }, refusal: { [weak self] in await self?.refusal() },
             settings: { [weak self] in await self?.ownSettings() ?? [] })
         parts = Parts(session: session, listener: listener, speaker: speaker, route: route, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
@@ -611,7 +623,7 @@ package final class AppModel {
     }
 
     func settle() async {
-        guard preferences.values.remembers, await recall.hasWaiting, !spent.isLimitReached, let brain = ai.quickBrain else { return }
+        guard preferences.values.remembers, await recall.hasWaiting, refusal() == nil, let brain = ai.quickBrain else { return }
         do {
             for usage in try await recall.settle(with: brain, as: status.profile.name) { spent.add(usage) }
         } catch {
@@ -789,13 +801,13 @@ package final class AppModel {
         Task {
             switch due.entry.errand {
             case .remind: await session.answer(reminder: due.id, yes ? .done : .usual)
-            case .act: if yes { await session.run(routine: due.id) } else { await session.skip(routine: due.id) }
+            case .act: if yes { run(due.entry) } else { await session.skip(routine: due.id) }
             }
         }
     }
 
     func run(_ routine: Entry) {
-        if let session = parts?.session { Task { await session.run(routine: routine.id) } }
+        if let session = parts?.session, askForMissing() == nil { Task { await session.run(routine: routine.id) } }
     }
 
     private func answered(_ entry: Int, _ answer: ReminderAnswer) async {
@@ -1004,9 +1016,8 @@ package final class AppModel {
             let deep = problem == .downloadDamaged || problem == .notStarted
             Task { await prepare(deep: deep) }
         case .allow:
-            guard case .notAllowed(let permission) = problem else { return }
-            problem = nil
-            permission.ask()
+            clearMissing()
+            missing?.ask()
         }
     }
 
@@ -1050,7 +1061,7 @@ package final class AppModel {
         return pill
     }
 
-    private var waiting: Pill? { status.routine.map(Pill.init(waiting:)) }
+    private var waiting: Pill? { missing == nil ? status.routine.map(Pill.init(waiting:)) : nil }
 
     private func mayShow(_ reminder: Due) -> Bool {
         switch status.state {
@@ -1102,7 +1113,7 @@ package final class AppModel {
 extension AppModel.Problem {
     var pill: Pill {
         switch self {
-        case .notAllowed(let permission): Pill(.problem, "I need \(permission.name) to work.", button: .allow)
+        case .notAllowed(let permission): Pill(permission.notice)
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
         case .silentMicrophone: Pill(.muted, "Your microphone is silent. You can type.", button: .dismiss)
         case .notConnected(.microphone, let name): Pill(.muted, "Can’t find \(name)", detail: "I can’t hear you until it’s back", button: .useMacs)

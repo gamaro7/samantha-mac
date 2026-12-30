@@ -14,10 +14,10 @@ import Testing
         schedule = Schedule(file: FileManager.default.temporaryDirectory.appending(path: "schedule-\(UUID())/Schedule.json"), date: now.date)
     }
 
-    private func stage(_ replies: [String] = [], error: BrainError? = nil, waits: Session.Waits = .untimed(), habits: Session.Habits = .untimed, calm: Duration = .zero, inUse: @escaping @Sendable () async -> Bool = { false }, clock: Timekeeper = Timekeeper()) -> Stage {
+    private func stage(_ replies: [String] = [], error: BrainError? = nil, waits: Session.Waits = .untimed(), habits: Session.Habits = .untimed, calm: Duration = .zero, holdUp: @escaping @Sendable () async -> String? = { nil }, clock: Timekeeper = Timekeeper()) -> Stage {
         var waits = waits
         waits.calm = calm
-        return Stage(replies, error: error, habits: habits, waits: waits, schedule: schedule, isInUse: inUse, clock: clock, date: now.date)
+        return Stage(replies, error: error, habits: habits, waits: waits, schedule: schedule, holdUp: holdUp, clock: clock, date: now.date)
     }
 
     private func itIs(_ time: String, _ stage: Stage) async {
@@ -218,23 +218,23 @@ import Testing
         #expect(await stage.script.asked.count == 2)
     }
 
-    @Test func aRoutineWaitsWhileTheMacIsInUse() async throws {
-        let inUse = Mutexed(true), stage = stage(["look\n", #"say "Nothing today.""#], inUse: { inUse.value })
+    @Test(arguments: [Session.whileUsed, Session.whileNotAllowed]) func aRoutineWaitsWhileSomethingHoldsItUp(_ why: String) async throws {
+        let held = Mutexed<String?>(why), stage = stage(["look\n", #"say "Nothing today.""#], holdUp: { held.value })
         try await schedule.addMyDay()
         await itIs("2026-12-30T09:00", stage)
         await stage.until("it waits") { await stage.log.status?.routine?.id == 1 }
         #expect(await stage.script.asked.isEmpty)
-        inUse.value = false
+        held.value = nil
         await itIs("2026-12-30T09:12", stage)
         await stage.until("she answers") { await stage.mouth.said.count == 1 }
         await stage.speakAll(1)
         await stage.until("it is written down") { await schedule.entries.first?.runs.count == 1 }
-        #expect(await schedule.entries.first?.runs.first?.note == "12 minutes late, \(Session.whileUsed)")
+        #expect(await schedule.entries.first?.runs.first?.note == "12 minutes late, \(why)")
         #expect(await stage.log.status?.routine == nil)
     }
 
     @Test func aWaitingRoutineCanBeStartedOrSkipped() async throws {
-        let stage = stage(["look\n", #"say "Nothing today.""#], inUse: { true })
+        let stage = stage(["look\n", #"say "Nothing today.""#], holdUp: { Session.whileUsed })
         try await schedule.addMyDay()
         await itIs("2026-12-30T09:00", stage)
         await stage.until("it waits") { await stage.log.status?.routine != nil }
@@ -602,8 +602,8 @@ import Testing
     }
 }
 
-final class Mutexed: Sendable {
-    private let kept: Mutex<Bool>
-    init(_ value: Bool) { kept = Mutex(value) }
-    var value: Bool { get { kept.withLock(\.self) } set { kept.withLock { $0 = newValue } } }
+final class Mutexed<Value: Sendable>: Sendable {
+    private let kept: Mutex<Value>
+    init(_ value: Value) { kept = Mutex(value) }
+    var value: Value { get { kept.withLock(\.self) } set { kept.withLock { $0 = newValue } } }
 }

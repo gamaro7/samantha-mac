@@ -679,17 +679,20 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         #expect(!AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder).isMuted)
     }
 
-    @Test func aPermissionTurnedOffIsAskedForUntilItIsBack() {
+    @Test func aPermissionTurnedOffStopsHerUntilItIsBack() async {
         let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder), all = Set(Permission.allCases)
         model.recheckPermissions(all)
         #expect(model.missing == nil && model.problem == nil && model.canHear)
         model.recheckPermissions([.microphone, .accessibility])
         #expect(model.missing == .screenRecording && model.problem == .notAllowed(.screenRecording) && !model.canHear)
         #expect(model.pill?.button == .allow)
+        #expect(model.refusal() == Permission.screenRecording.notice)
+        #expect(await model.holdUp() == Session.whileNotAllowed)
         model.recheckPermissions([.accessibility])
         #expect(model.problem == .notAllowed(.microphone))
         model.recheckPermissions(all)
-        #expect(model.missing == nil && model.problem == nil)
+        #expect(model.missing == nil && model.problem == nil && model.refusal() == nil)
+        #expect(await model.holdUp() != Session.whileNotAllowed)
     }
 
     @Test func aSilentMicrophoneIsToldOnceAndGoesWithTheFirstSound() async {

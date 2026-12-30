@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaControl
+import SamanthaSession
 import SamanthaSpeech
 import SwiftUI
 
@@ -15,6 +16,8 @@ package enum Permission: String, CaseIterable {
         case .screenRecording: "To see the screen at each step of a task. macOS may ask to reopen the app."
         }
     }
+
+    var notice: Session.Notice { Session.Notice("I need \(name) to work.", .allow) }
 
     fileprivate var whyAndHow: String {
         guard self == .accessibility, AccessibilityAccess.isOnlyInSettings else { return why }

@@ -20,7 +20,8 @@ enum ReminderBench {
         own.use(#"{"isRemoteOn":false,"hasFace":false,"wakesByName":true}"#)
         if only.isEmpty || ["voice", "routine"].contains(only) { try own.use(Connections.hers(options)) }
         for part in ["voice", "routine"] where only.isEmpty || only == part { try await launch(part, own, folder) }
-        guard !["voice", "routine"].contains(only), try await mayShow() else { return }
+        if only == "missing" { try await launch(only, own, folder) }
+        guard !["voice", "routine", "missing"].contains(only), try await mayShow() else { return }
         if only.isEmpty || only == "locked" { try await launch("locked", own, folder) }
         for ending in ["quit", "kill"] where only.isEmpty || only == ending {
             try await launch(ending, own, folder)
@@ -54,6 +55,7 @@ enum ReminderBench {
                     switch part {
                     case "voice": try await byVoice(play)
                     case "routine": try await aRoutine(play)
+                    case "missing": try await withoutAPermission(play)
                     case "locked": try await whileLocked(play, lock)
                     case "back": try await afterwards(play)
                     default:
@@ -100,6 +102,19 @@ enum ReminderBench {
         _ = await until(seconds: 20) { play.model.status.state == .asleep }
         report("she sleeps again afterwards", play.model.status.state == .asleep, "\(play.model.status.state)")
         if !wasOpen { Calculator.running?.terminate() }
+        for entry in await play.schedule.entries { try await play.schedule.delete(entry.id) }
+    }
+
+    private static func withoutAPermission(_ play: Play) async throws {
+        guard case .notAllowed(let permission) = play.model.problem else { throw BenchError("every permission is allowed, so nothing is missing") }
+        let due = Date.now.addingTimeInterval(5)
+        try await play.schedule.add(.act, "Open Calculator.", Timing(from: due, .daily))
+        try await play.schedule.add(.remind, bread, Timing(from: due))
+        report("a reminder still rings without \(permission)", await until(seconds: 20) { play.saysIt }, "\(play.model.status.state)")
+        let isHeld = await until(seconds: 120) { FaceKeeper.idle > 75 && play.model.status.state == .asleep && play.model.status.routine != nil }
+        let hasStarted = await until(seconds: 15) { let runs = await play.routine?.runs; return runs?.isEmpty != true || play.model.status.state != .asleep || Calculator.isOpen }
+        report("a routine waits without \(permission)", isHeld && !hasStarted, "held: \(isHeld), started: \(hasStarted), last touched \(Int(FaceKeeper.idle)) s ago")
+        report("she still says what is missing", play.model.problem == .notAllowed(permission), "\(permission)")
         for entry in await play.schedule.entries { try await play.schedule.delete(entry.id) }
     }
 

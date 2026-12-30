@@ -9,7 +9,7 @@ public actor Session {
     public enum State: Equatable, Sendable { case asleep, listening, thinking, acting, speaking, needsYou, paused }
 
     public struct Notice: Equatable, Sendable, ExpressibleByStringLiteral {
-        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, changeKey, addCredit, manageUsage, signIn, aiSettings }
+        public enum Remedy: Sendable { case dismiss, allow, raiseLimit, connect, changeKey, addCredit, manageUsage, signIn, aiSettings }
         public let text: String
         public let remedy: Remedy
 
@@ -91,8 +91,8 @@ public actor Session {
     private let history: History?
     private let lessons: Lessons?
     private let schedule: Schedule?
-    private let isInUse: @Sendable () async -> Bool
-    private let mayAsk: @Sendable () async -> Bool
+    private let holdUp: @Sendable () async -> String?
+    private let refusal: @Sendable () async -> Notice?
 
     private var status: Status {
         didSet { if status != oldValue { send.yield(.status(status)) } }
@@ -255,13 +255,13 @@ public actor Session {
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
         hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil,
-        isInUse: @escaping @Sendable () async -> Bool = { false }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
+        holdUp: @escaping @Sendable () async -> String? = { nil }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, refusal: @escaping @Sendable () async -> Notice? = { nil },
         settings: @escaping @Sendable () async -> [OwnSetting] = { [] }
     ) {
         (self.clock, self.settings, self.date, openedAt, beganAt) = (clock, settings, date, date(), clock.now())
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
-        (self.hands, self.waits, self.limits, self.history, self.lessons, self.mayAsk) = (hands, waits, limits, history, lessons, mayAsk)
-        (self.schedule, self.isInUse) = (schedule, isInUse)
+        (self.hands, self.waits, self.limits, self.history, self.lessons, self.refusal) = (hands, waits, limits, history, lessons, refusal)
+        (self.schedule, self.holdUp) = (schedule, holdUp)
         status = Status(profile: active)
         (updates, send) = AsyncStream.makeStream()
     }
@@ -891,7 +891,7 @@ public actor Session {
     }
 
     private func reading(of text: String, to question: Question) async -> HeardAnswer.Meaning {
-        guard let heard = HeardAnswer(text, to: question), await mayAsk() else { return .other }
+        guard let heard = HeardAnswer(text, to: question), await refusal() == nil else { return .other }
         let (answer, used) = await brain.askAside(heard.text, instructions: HeardAnswer.instructions, within: waits.reading, clock: clock)
         send.yield(.used(used))
         return answer.map(heard.meaning) ?? .other
@@ -1212,7 +1212,7 @@ public actor Session {
 
     private func round(_ id: Int, isLookAsked: Bool) async -> Next {
         guard var now = work else { return .gone }
-        guard await mayAsk() else { return .problem(Self.limitReached) }
+        if let refusal = await refusal() { return .problem(refusal) }
         if now.learned == nil { now.learned = await fitting(now.request.said) }
         let learned = now.rounds.isEmpty ? now.learned ?? "" : ""
         shown = nil
@@ -1660,7 +1660,7 @@ public actor Session {
 
     private func effect(of step: Action, _ request: UserRequest) async -> StepEffect {
         guard let shown, let question = StepEffect.question(about: step, on: shown, for: request.said) else { return .shown }
-        guard await mayAsk() else { return .silent }
+        guard await refusal() == nil else { return .silent }
         let (answer, used) = await brain.askAside(question, instructions: StepEffect.instructions, within: patience, clock: clock)
         send.yield(.used(used))
         return StepEffect(answer: answer)
@@ -1876,7 +1876,8 @@ public actor Session {
     private static let passing = Set([BrainError.offline, .interrupted, .unavailable].map { notice(for: $0).text })
     static let beforeAgain = Duration.seconds(20), mostAgain = 5
     static let stoppedRoutine = "It was stopped before it was finished.", keptFailing = "It kept failing.", tookTooLong = "It took too long, so I stopped."
-    static let whileClosed = "while I wasn’t open", whileAsleep = "while this Mac was asleep", whileLocked = "while this Mac was locked", whileUsed = "as you were using the Mac"
+    static let whileClosed = "while I wasn’t open", whileAsleep = "while this Mac was asleep", whileLocked = "while this Mac was locked"
+    public static let whileUsed = "as you were using the Mac", whileNotAllowed = "while I was missing a permission"
 
     public func keepSchedule() async {
         guard let schedule, keeping.isEmpty else { return }
@@ -2006,8 +2007,8 @@ public actor Session {
         if wanted == nil {
             guard !isLocked else { return }
             let isTalkedTo = status.state != .asleep && turn.map { clock.now() - $0.at < waits.calm } == true
-            if await isInUse() || isTalkedTo {
-                if whys[next.id]?.isEmpty != false { whys[next.id] = Self.whileUsed }
+            if let why = await holdUp() ?? (isTalkedTo ? Self.whileUsed : nil) {
+                if whys[next.id]?.isEmpty != false { whys[next.id] = why }
                 return status.routine = next
             }
         }
