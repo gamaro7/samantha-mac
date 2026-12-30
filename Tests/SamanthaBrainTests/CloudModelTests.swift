@@ -15,11 +15,11 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
             return #"{"id":"\#(id)","capabilities":{"image_input":{"supported":\#(sees)},"effort":{\#(effort)},"thinking":{"types":{"adaptive":{"supported":\#(!levels.isEmpty)}}}}}"#
         }
         let all = [
-            listed("claude-fable-5-2"), listed("claude-opus-5-5"), listed("claude-opus-5-6"), listed("claude-opus-4-8"), listed("claude-sonnet-5-5"), listed("claude-haiku-4-5-20251001", levels: []),
+            listed("claude-fable-5-2"), listed("claude-opus-5-5"), listed("claude-opus-5-6"), listed("claude-opus-4-8"), listed("claude-sonnet-5-5"), listed("claude-sonnet-5-6"), listed("claude-haiku-4-5-20251001", levels: []),
             listed("claude-haiku-5-5"), listed("claude-blind-6", sees: false),
         ]
         let models = try await ClaudeBrain(events: events(#"{"data":[\#(all.joined(separator: ","))]}"#), key: "test").models()
-        #expect(models.map(\.name) == ["Haiku 5.5", "Sonnet 5.5", "Opus 5.6", "Fable 5.2"] && models.map(\.alwaysThinks) == [false, false, true, true])
+        #expect(models.map(\.name) == ["Haiku 5.5", "Sonnet 5.6", "Opus 5.6", "Fable 5.2"] && models.map(\.alwaysThinks) == [false, true, true, true])
         #expect(models.allSatisfy { $0.levels == ["low", "max"] })
         await #expect(throws: BrainError.keyRejected) { try await ClaudeBrain(events: events("{}", status: 401), key: "test").models() }
         await #expect(throws: BrainError.notConnected) { try await ClaudeBrain(events: events("{}"), key: nil).models() }
@@ -58,11 +58,11 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
             let thinking = (body["thinking"] as? [String: Any])?["type"] as? String, effort = (body["output_config"] as? [String: Any])?["effort"] as? String
             return [body["model"] as? String, thinking, effort, body["fallbacks"] as? String ?? "none"].map { $0 ?? "?" }
         }
-        let opus = model("claude-opus-5-6"), haiku = model(ClaudeBrain.haiku, alwaysThinks: false), sonnet = model(ClaudeBrain.sonnet, alwaysThinks: false)
+        let opus = model("claude-opus-5-6"), haiku = model(ClaudeBrain.haiku, alwaysThinks: false), sonnet = model("claude-sonnet-5-5", alwaysThinks: false)
         #expect(sent(nil, quick) == [ClaudeBrain.haiku, "disabled", "low", "none"] && sent(nil, hard) == [ClaudeBrain.sonnet, "adaptive", "low", "default"])
         #expect(sent(opus, quick) == ["claude-opus-5-6", "adaptive", "low", "default"] && sent(opus, hard, level: "high") == ["claude-opus-5-6", "adaptive", "high", "default"])
         #expect(sent(haiku, quick) == [ClaudeBrain.haiku, "disabled", "low", "none"] && sent(haiku, hard) == [ClaudeBrain.haiku, "adaptive", "low", "none"])
-        #expect(sent(sonnet, quick) == [ClaudeBrain.sonnet, "between_tools", "low", "none"] && sent(sonnet, hard) == [ClaudeBrain.sonnet, "adaptive", "low", "default"])
+        #expect(sent(sonnet, quick) == ["claude-sonnet-5-5", "between_tools", "low", "none"] && sent(sonnet, hard) == ["claude-sonnet-5-5", "adaptive", "low", "default"])
     }
 
     @Test func openAIOffersOnlyTheModelsSheKnowsThatTheKeyHas() async throws {

@@ -118,7 +118,7 @@ In Settings, **AI**, your own model is under **On this Mac**, and the others are
 | AI | Automatic, thinking off | Automatic, thinking on | Models you can choose | Thinking levels | Get a key |
 |---|---|---|---|---|---|
 | Your own model | | | Any on your server that passes the test | The ones it has | No key. [ollama.com](https://ollama.com/download) |
-| Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| Claude | Claude Haiku 5.5 | Claude Sonnet 5.6 | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | DeepSeek | DeepSeek Flash | DeepSeek Flash | None, as only this one reads pictures | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
 | OpenAI | GPT-6 Luna | GPT-6.1 Terra | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra, if your account has them | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
 | Venice | DeepSeek Flash Unrestricted | DeepSeek Flash Unrestricted | The newest of each kind that reads pictures and uses tools, from A to Z | The ones the model has | [venice.ai](https://venice.ai/settings/api) |
@@ -136,7 +136,7 @@ Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatG
 
 **Model.** **Automatic** suits most people. A model you choose does everything, with thinking on or off. She tries it first, and keeps it only if it can type a code word from a screenshot into a search field. Otherwise she says why, and the one before stays in use. A Claude plan offers the models your version of Claude Code supports.
 
-**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to Claude Opus 5.5 after two failed steps. Some models always think, such as Claude Opus 5.5 and GPT-6.2 Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
+**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to Claude Opus 5.6 after two failed steps. Some models always think, such as Claude Opus 5.6 and GPT-6.2 Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
 
 **Your ChatGPT plan**
 

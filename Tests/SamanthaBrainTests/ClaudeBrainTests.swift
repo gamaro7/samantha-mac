@@ -1,5 +1,6 @@
 import Foundation
 import SamanthaTesting
+import Synchronization
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
@@ -117,7 +118,7 @@ private let end = event(#"{"type":"message_stop"}"#)
             input.isAside = isAside
             let body = brain(level: level).body(input)
             return [
-                body["model"] as? String, (body["thinking"] as? [String: String])?["type"], (body["output_config"] as? [String: String])?["effort"],
+                body["model"] as? String, (body["thinking"] as? [String: Any])?["type"] as? String, (body["output_config"] as? [String: String])?["effort"],
                 (body["max_tokens"] as? Int).map(String.init), body["fallbacks"] as? String,
             ]
         }
@@ -126,6 +127,22 @@ private let end = event(#"{"type":"message_stop"}"#)
         #expect(sent(level: "high") == [ClaudeBrain.sonnet, "adaptive", "high", long, "default"])
         #expect(sent(retry: true) == [ClaudeBrain.sonnet, "adaptive", "low", long, "default"])
         #expect(sent(level: "high", retry: true) == [ClaudeBrain.opus, "adaptive", "high", long, "default"])
+    }
+
+    @Test func thinkingFromBeforeAPictureWasForgottenIsLeftOutInsteadOfStoppingTheTask() async throws {
+        let betas = Mutex<[String?]>([]), session = FakeServer.session { request in
+            betas.withLock { $0.append(request.value(forHTTPHeaderField: "anthropic-beta")) }
+            return .init(chunks: [start, text("Hi."), stop("end_turn"), end])
+        }
+        var input = actingInput
+        input.history[1] = .init(.assistant, "press #3", thoughts: [.claude(#"{"type":"thinking","thinking":"","signature":"s"}"#)])
+        for (level, setting, kinds) in [(nil, nil, ["tool_use"]), ("low", "drop_block", ["thinking", "tool_use"])] as [(String?, String?, [String])] {
+            let claude = ClaudeBrain(level: level, events: EventStream(session: session), key: "test"), body = claude.body(input)
+            let binding = (body["thinking"] as? [String: Any])?["block_binding"] as? [String: String], said = (body["messages"] as? [[String: Any]])?[1]["content"] as? [[String: Any]]
+            #expect(binding?["prefix_mismatch_behavior"] == setting && said?.map { $0["type"] as? String } == kinds)
+            #expect(await collect(claude, input).error == nil)
+        }
+        #expect(betas.withLock { $0 } == [nil, "server-side-fallback-2026-07-01,thinking-binding-controls-2026-08-01"])
     }
 
     @Test func requestsThatActCarryTheToolsAndThePastCalls() throws {

@@ -841,6 +841,18 @@ What Claude Code sends was measured on 2026-12-28 on Linux: the real Claude Code
 
 All four can be chosen. All missed the target for the first word. Most of the rest of the 22 start with a lookup, which that count leaves out.
 
+**Automatic with thinking on is Sonnet 5.6,** 2026-12-30, Claude Code 2.1.316, thinking at Low, a debug build on this Mac, 3 runs of `ai` for each model, all six side by side:
+
+| Test | Target | Sonnet 5.6 | Sonnet 5.5 |
+|---|---|---|---|
+| Valid lines | At least 95% | 102 of 102 | 91 of 91 |
+| Screenshots accepted | All | 9 of 9 | 9 of 9 |
+| First word, typical in each run | Under 1.0 s | 1,965, 1,922 and 1,921 ms | 1,865, 3,228 and 2,017 ms |
+| First word, slow in each run | | 2,543, 2,668 and 2,351 ms | 4,023, 4,132 and 4,281 ms |
+| Done or a right first step in one reply, of 22 | | 13, 13 and 13 | 13, 13 and 13 |
+
+Both missed the target for the first word. Sonnet 5.6 and Opus 5.6 also answered a second turn after the first one's picture was left out, once each on Claude Code 2.1.296, the oldest she accepts, and 2.1.316. With an API key this wasn't run.
+
 **Thinking off on a plan:** Claude Code 2.1.316 still let Haiku 5.5 think in 15 of 15 runs, 3 for each way to turn it off: two variables, its option, its setting, and two variables together. The first word took 1.2 to 2.1 s. That is a likely reason why the plan misses the target.
 
 **The test and a lookup:** all four models look up the search field before they type into it, as her instructions say, and the test once judged only the first reply: 0 of 12 passed. It now answers up to 3 lookups, for a model on the Mac too. The results of local models in this file are from before that and weren't repeated.

@@ -378,15 +378,15 @@ function drawVenice(){const own=ownModel(),used=r('Venice','Key saved on this Ma
   aiWindow('An anonymized model',inPlace(meaning('Anonymized'),picked('Claude Opus 5.6','Anonymized'),['This model always thinks. Low is fastest',pop('Low')]))].join('')}
 function drawModels(){const warn=t=>`<span style="color:var(--warn)">${lines(t)}</span>`,small='quick for chat and simple steps';
  const always=['This model always thinks. Low is fastest',pop('Low')],claude=(...settings)=>ownModel()+clouds({claude:r('Claude','Claude plan, through Claude Code',inUse('Claude'))+modelRows(...settings)})+usage('Claude');
- const kinds=[`Automatic: ${AUTOMATIC}`,'','Haiku 5.5','Sonnet 5.5','Opus 5.5','Fable 5.2'];
+ const kinds=[`Automatic: ${AUTOMATIC}`,'','Haiku 5.5','Sonnet 5.6','Opus 5.6','Fable 5.2'];
  $('#modelrows').innerHTML=[
   aiWindow('Nothing connected yet',ownModel()+clouds()+usage()),
   aiWindow('Claude in use',claude(AUTOMATIC,pop('Automatic'))),
   aiWindow('Your own model in use',ownModel(ownInUse('qwen3.5:27b'))+clouds()+usage()),
   aiWindow('Choosing a model',claude(AUTOMATIC,pop('Automatic'),THINKING,menuUnder(kinds[0],...kinds))),
-  aiWindow('While it is tried',claude('Trying Opus 5.5',two('<i class="spin"></i>',btn('Cancel')))),
-  aiWindow('A model that always thinks',claude('Does everything you ask',pop('Opus 5.5'),always)),
-  aiWindow('A model that doesn’t pass',claude(warn('Opus 5.5 didn’t use Samantha’s tools, so it can’t act on the Mac. Automatic is still in use.'),pop('Automatic'))),
+  aiWindow('While it is tried',claude('Trying Opus 5.6',two('<i class="spin"></i>',btn('Cancel')))),
+  aiWindow('A model that always thinks',claude('Does everything you ask',pop('Opus 5.6'),always)),
+  aiWindow('A model that doesn’t pass',claude(warn('Opus 5.6 didn’t use Samantha’s tools, so it can’t act on the Mac. Automatic is still in use.'),pop('Automatic'))),
   aiWindow('An AI with one model that fits',ownModel()+clouds({deep:r('DeepSeek','Key saved on this Mac',inUse('DeepSeek'))+modelRows('Its only one that reads pictures',val('DeepSeek Flash'))})+usage())].join('');
  drawVenice();
  $('#smallmodel').innerHTML=[

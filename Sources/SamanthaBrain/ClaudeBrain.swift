@@ -1,12 +1,12 @@
 import Foundation
 
 struct ClaudeBrain: Brain {
-    static let haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-5", opus = "claude-opus-5-5"
+    static let haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-6", opus = "claude-opus-5-6"
     static let levels = ["low", "medium", "high", "xhigh", "max"], kinds = ["Haiku", "Sonnet", "Opus", "Fable"]
-    private static let thinkingOff = [haiku: "disabled", sonnet: "between_tools"]
+    private static let thinkingOff = [haiku: "disabled", "claude-sonnet-5-5": "between_tools"]
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
-    private static let fallbackBeta = "server-side-fallback-2026-07-01"
+    private static let fallbackBeta = "server-side-fallback-2026-07-01", bindingBeta = "thinking-binding-controls-2026-08-01"
     static let longestEdge = 1_920
     let pictureEdge = longestEdge
 
@@ -57,11 +57,11 @@ struct ClaudeBrain: Brain {
 
     func interrupt() async { await runner.cancel() }
 
-    static func messages(_ input: TurnInput, prefix: String = "", checksSize: Bool = true) -> [[String: Any]] {
+    static func messages(_ input: TurnInput, prefix: String = "", checksSize: Bool = true, keepsThoughts: Bool = true) -> [[String: Any]] {
         Tools.turns(input).map { turn in
             switch turn {
             case .assistant(let spoken, let uses, let thoughts):
-                let thought = thoughts.compactMap { if case .claude(let block) = $0 { Tools.fields(block) } else { nil } }, said: [[String: Any]] = spoken.isEmpty ? [] : [["type": "text", "text": spoken]]
+                let thought = thoughts.compactMap { if keepsThoughts, case .claude(let block) = $0 { Tools.fields(block) } else { nil } }, said: [[String: Any]] = spoken.isEmpty ? [] : [["type": "text", "text": spoken]]
                 return ["role": "assistant", "content": thought + said + uses.map { ["type": "tool_use", "id": $0.id, "name": prefix + $0.name, "input": $0.input] }]
             case .user(let text, let answers, let screenshot):
                 var content: [[String: Any]] = answers.map { ["type": "tool_result", "tool_use_id": $0.id, "content": $0.result] }
@@ -76,15 +76,16 @@ struct ClaudeBrain: Brain {
     }
 
     func body(_ input: TurnInput) -> [String: Any] {
-        let choice = Choice(input, chosen: level, model: model)
+        let choice = Choice(input, chosen: level, model: model), off = ["type": Self.thinkingOff[choice.model] ?? "disabled"]
+        let thinking: [String: Any] = choice.thinks ? ["type": "adaptive", "block_binding": ["prefix_mismatch_behavior": "drop_block"]] : off
         var body: [String: Any] = [
             "model": choice.model,
             "max_tokens": choice.longest,
-            "thinking": ["type": choice.thinks ? "adaptive" : Self.thinkingOff[choice.model] ?? "disabled"],
+            "thinking": thinking,
             "output_config": ["effort": choice.effort],
             "stream": true,
             "system": [["type": "text", "text": input.instructions, "cache_control": ["type": "ephemeral"]] as [String: Any]],
-            "messages": Self.messages(input),
+            "messages": Self.messages(input, keepsThoughts: choice.thinks),
         ]
         if let tools = input.tools { body["tools"] = Tools.anthropic(tools) }
         if input.mustAnswer { body["tool_choice"] = ["type": "none"] }
@@ -101,7 +102,8 @@ struct ClaudeBrain: Brain {
 
     private func request(_ body: [String: Any]) throws -> URLRequest {
         var headers = try headers
-        if body["fallbacks"] != nil { headers["anthropic-beta"] = Self.fallbackBeta }
+        let isBound = (body["thinking"] as? [String: Any])?["block_binding"] != nil, betas = (body["fallbacks"] == nil ? [] : [Self.fallbackBeta]) + (isBound ? [Self.bindingBeta] : [])
+        if !betas.isEmpty { headers["anthropic-beta"] = betas.joined(separator: ",") }
         return try EventStream.post(Self.endpoint, body, headers: headers)
     }
 

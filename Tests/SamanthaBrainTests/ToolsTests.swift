@@ -139,7 +139,7 @@ import Testing
         let deepSeek = body(CompatibleBrain(.deepSeek, key: nil).body, all[0], all[1], all[2])[2]
         #expect(deepSeek["reasoning_content"] as? String == "first" && deepSeek["tool_calls"] != nil)
         #expect(body(CompatibleBrain(.deepSeek, key: nil).body, .words("one", field: "reasoning"), .words("two", field: "reasoning"))[2]["reasoning"] as? String == "onetwo")
-        let claude = try #require(body(ClaudeBrain(key: nil).body, all[0], all[1], all[2])[1]["content"] as? [[String: Any]])
+        let claude = try #require(body(ClaudeBrain(level: "low", key: nil).body, all[0], all[1], all[2])[1]["content"] as? [[String: Any]])
         #expect(claude.map { $0["type"] as? String } == ["thinking", "tool_use"] && Tools.json(claude[0]) == block)
         let openAI = body(OpenAIBrain(access: .key(nil)).body, all[0], all[1], all[2])
         #expect(openAI.map { $0["type"] as? String } == [nil, nil, "reasoning", "function_call", "function_call_output", nil] && Tools.json(openAI[2]) == item)

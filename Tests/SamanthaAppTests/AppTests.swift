@@ -366,7 +366,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         ai.choose(new, passes)
         for _ in 0..<500 where ai.trying != nil { try await Task.sleep(for: .milliseconds(10)) }
     }
-    #expect(ai.model == .automatic && PhoneSetting.model(ai)?.note == "Haiku 5.5, and Sonnet 5.5 when thinking")
+    #expect(ai.model == .automatic && PhoneSetting.model(ai)?.note == "Haiku 5.5, and Sonnet 5.6 when thinking")
     try await choose(.cloud(opus)) { _ in throw LocalTrial.Problem.toolsIgnored }
     #expect(ai.model == .automatic && ai.modelProblem == "Opus 5.5 didn’t use Samantha’s tools, so it can’t act on the Mac. Automatic is still in use.")
     #expect(PhoneSetting.model(ai)?.isProblem == true && PhoneSetting.model(ai)?.note == ai.modelProblem)
@@ -402,7 +402,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(try shown(opus).tags == ["Anonymized"] && claude.tags == nil && claude.kind == .choice)
     #expect(PhoneSetting.model(AISettings(picture: Connection(.venice), connected: [.venice]))?.note == "DeepSeek Flash Unrestricted")
     #expect([.claude, .openAI, .venice].map { ModelChoice.automatic.inFull(Connection($0)) } == [
-        "Automatic: Haiku 5.5, and Sonnet 5.5 when thinking", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek Flash Unrestricted",
+        "Automatic: Haiku 5.5, and Sonnet 5.6 when thinking", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek Flash Unrestricted",
     ])
     #expect(ModelChoice.cloud(opus).refused(BrainError.keyRejected) == "Your key can’t use Claude Opus 5.6.")
 
