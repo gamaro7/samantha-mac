@@ -83,6 +83,11 @@ extension RequestKind {
         }
     }
 
+    public static func isForTheSchedule(_ request: String) -> Bool {
+        let said = request.replacing(SafetyGate.quotes, with: "")
+        return !isForAnApp(said) && (givesATime(said) || names(planning, Words.normalized(said)))
+    }
+
     private static func telling(_ words: some Sequence<String>) -> [String] { words.filter { $0.count > 2 && !isATime($0) && !joining.contains($0) } }
 
     package static func areAlike(_ one: String, _ other: String) -> Bool {

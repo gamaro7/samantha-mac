@@ -136,7 +136,7 @@ Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatG
 
 **Model.** **Automatic** suits most people. A model you choose does everything, with thinking on or off. She tries it first, and keeps it only if it can type a code word from a screenshot into a search field. Otherwise she says why, and the one before stays in use. A Claude plan offers the models your version of Claude Code supports.
 
-**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to Claude Opus 5.5 after two failed steps. Some models always think, such as Claude Opus 5.5 and GPT-6.2 Sol. For them it starts at Low.
+**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to Claude Opus 5.5 after two failed steps. Some models always think, such as Claude Opus 5.5 and GPT-6.2 Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
 
 **Your ChatGPT plan**
 
@@ -270,6 +270,7 @@ Say “Remind me at five to call Amy”, and she tells you at five. Or let her d
 - **Reminders.** She chimes and says it, and it stays until you answer. While the Mac is locked or she is closed, macOS shows it instead, if you allowed notifications.
 - **Routines.** She does these with your AI, once nobody has touched the Mac for a minute. The Mac has to be on and unlocked. The window shows how the last times went.
 - **The time.** The app works it out, not the AI, and she says the one she kept: “Call Amy, today at 5 in the afternoon.” With only “at seven”, she takes the half of the day that fits, like the morning for breakfast. When it isn’t clear, she asks.
+- **High thinking.** For your schedule she always thinks at High, if your AI can, even with [**Thinking**](#ai) off. If you chose a higher level, like Max, she uses that. It takes a second or two more, and a wrong reminder costs more than that. When a routine runs, it uses the level you chose.
 - **Your yes.** If a routine sends a message, she asks when you make it whether she may send it each time, only to the person you named. If you say no, she asks at every run. Deleting and paying always ask.
 - **If the Mac was off,** a reminder comes once she's back. A routine still runs later the same day, or is marked as missed.
 
@@ -617,7 +618,7 @@ The first choice listed is the one she starts with.
 | **AI** | **Set up**, **Connect**, **Add key** and **Use** | Connects a model on your Mac, a plan or a key, as in [AI](#ai) |
 | | **Manage usage** | Opens your plan's usage, while a plan is in use |
 | | **Model** | **Automatic**, or a model of the AI in use, as in [AI](#ai) |
-| | **Thinking** | Off, or a level the model in use has, like Low, High or Max. She turns it on by herself after two failed steps |
+| | **Thinking** | Off, or a level the model in use has, like Low, High or Max. She turns it on by herself for your schedule, and after two failed steps |
 | | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action |

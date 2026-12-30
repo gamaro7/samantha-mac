@@ -157,7 +157,7 @@ public actor Session {
         var tried: String?
         var stoppedFor = ""
         var before = ""
-        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, readings: Set<String> = [], halves: [String: HalfOfTheDay.Half] = [:], hasToldTheTime = false, closing = Closing.open
+        var routine: (due: Due, began: Date)?, trouble: String?, again = 0, planned: Set<Int> = [], knowsTheSchedule = false, hasUsedTheSchedule = false, readings: Set<String> = [], halves: [String: HalfOfTheDay.Half] = [:], hasToldTheTime = false, closing = Closing.open
         mutating func leave(for place: String) {
             defer { self.place = place }
             guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
@@ -171,6 +171,7 @@ public actor Session {
             if let left, left > lastNew { self.left = nil }
         }
         mutating func forgetPictures() { for index in rounds.indices where index != left { rounds[index].screenshot = nil } }
+        var thinksHard: Bool { hasUsedTheSchedule || request.routine == nil && RequestKind.isForTheSchedule(allSaid) }
         var allSaid: String { before.isEmpty ? request.said : before + "\n" + request.said }
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
@@ -1262,7 +1263,7 @@ public actor Session {
             instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting, isGoingOn: !now.rounds.isEmpty), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
-        (input.isSeeing, input.mustAnswer) = (shown != nil || pictured != nil, now.looks.isOver)
+        (input.isSeeing, input.thinksHard, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.looks.isOver)
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, isGoingOn: !now.rounds.isEmpty) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
         let told = now.results
@@ -1610,6 +1611,7 @@ public actor Session {
     }
 
     static let notKept = "Nothing can be planned here."
+    static let lookFirst = "not done yet. Nothing has changed. Find the one they mean in this list, then call it with that number. "
 
     private func arrange(_ action: Action, _ id: Int, _ failure: inout String?) async -> Next? {
         func note(_ result: String) { work?.results.append(Snapshot.result(of: action.line, result)) }
@@ -1617,9 +1619,11 @@ public actor Session {
             note("failed. \(Self.notKept)")
             return .again(isLookAsked: false)
         }
-        if action == .schedule {
+        self.work?.hasUsedTheSchedule = true
+        let isTooSoon = switch action { case .unplan: !work.thinksHard; case .replan(_, _, let asked, _): asked.isEmpty && !work.thinksHard; default: false }
+        if action == .schedule || isTooSoon {
             self.work?.knowsTheSchedule = true
-            note(await schedule.written(ringing: Set(status.reminders.map(\.id))))
+            note((isTooSoon ? Self.lookFirst : "") + (await schedule.written(ringing: Set(status.reminders.map(\.id)))))
             return .again(isLookAsked: false)
         }
         let ending: Ending

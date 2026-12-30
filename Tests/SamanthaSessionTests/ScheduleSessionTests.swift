@@ -545,18 +545,43 @@ import Testing
         #expect(await stage.mouth.sentences == ["Call Amy, tonight at 6."])
         #expect(await stage.script.asked[1].text.contains("1. reminder: \"Call Amy\", once at 17:00"))
         #expect(await schedule.entries[0].timing == timing("2026-12-29T18:00"))
-        await stage.script.will(["unplan 1\n", #"say "Deleted.""#])
+        await stage.script.will(["schedule\n", "unplan 1\n", #"say "Deleted.""#])
         await stage.speakAll(1)
         await stage.hear("Delete the reminder to call Amy")
         await stage.until("it is gone") { await schedule.entries.isEmpty }
         #expect(await stage.log.questions.isEmpty)
     }
 
-    @Test func aNumberThatIsntThereIsToldToTheAI() async throws {
-        let stage = stage(["unplan 4\n", #"say "I couldn’t find it.""#])
-        await stage.wakeAndHear("Delete the rent reminder")
+    @Test(arguments: [("What is on my schedule?", true), ("Is there anything I should do?", false)])
+    func onlyTheScheduleIsThoughtAboutHard(request: String, isClear: Bool) async throws {
+        let stage = stage(["schedule\n", Self.done, #"say "It is sunny.""#])
+        try await schedule.addAmy()
+        await stage.wakeAndHear(request)
+        await stage.until("she answered") { await [stage.script.asked.count, stage.mouth.sentences.count] == [2, 1] }
+        await stage.speakAll(1)
+        await stage.hear("How is the weather?")
+        await stage.until("the next request") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked.map(\.thinksHard) == [isClear, true, false], "At once when the words say so, else from her first look at the schedule, and to the end of that request")
+    }
+
+    @Test(arguments: [("Delete", "unplan 1\n"), ("Pause", "replan 1 on false\n"), ("Change", "replan 1 text \"Call Amy back\"\n")])
+    func nothingIsChangedBeforeSheThoughtHard(verb: String, call: String) async throws {
+        let stage = stage([call, call, #"say "Done.""#])
+        try await schedule.addAmy()
+        let before = await schedule.entries
+        await stage.wakeAndHear("\(verb) the one to call Amy")
         await stage.until("the second round") { await stage.script.asked.count >= 2 }
-        #expect(await stage.script.asked[1].text.contains("failed. Nothing on the schedule has the number 4"))
+        #expect(await stage.script.asked[1].text.contains(Session.lookFirst))
+        #expect(await stage.script.asked[1].text.contains("1. reminder: \"Call Amy\""))
+        #expect(await stage.script.asked[1].thinksHard)
+        await stage.until("it is done at the second call") { await schedule.entries != before }
+    }
+
+    @Test func aNumberThatIsntThereIsToldToTheAI() async throws {
+        let stage = stage(["schedule\n", "unplan 4\n", #"say "I couldn’t find it.""#])
+        await stage.wakeAndHear("Delete the rent reminder")
+        await stage.until("the third round") { await stage.script.asked.count >= 3 }
+        #expect(await stage.script.asked[2].text.contains("failed. Nothing on the schedule has the number 4"))
     }
 
     @Test func passwordsAreNeverKept() async throws {

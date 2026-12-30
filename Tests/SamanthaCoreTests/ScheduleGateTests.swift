@@ -90,6 +90,13 @@ import Testing
         #expect(gate.decide(.unplan(2), about("Look up the weather", "Delete the weather routine", "routine")) == .allow)
     }
 
+    @Test(arguments: [
+        ("Open my slides at 6, please", true), ("Every Friday, back up my photos", true), ("In ten minutes, tell me to call Amy", true), ("Cancel the plant reminder", true),
+        ("What's on my schedule?", true), ("Put milk on my list in Notes at the top", false), ("Add call Amy at six to my Reminders app", false),
+        ("Open Safari", false), ("What time is it in Oslo?", false), ("Write “remind me at five” in this note", false),
+    ])
+    func theAppKnowsWhatIsForTheSchedule(request: String, isIt: Bool) { #expect(RequestKind.isForTheSchedule(request) == isIt) }
+
     @Test func theListIsOnlyReadAndTheUsersOwnHandsNeedNoYes() {
         #expect(gate.decide(.schedule, asked("Summarise this page")) == .allow)
         for action in [adding, .unplan(1), .replan(1, text: "", .init(), isOn: false)] { #expect(gate.decide(action, asked("", .user)) == .allow) }

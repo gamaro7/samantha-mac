@@ -103,7 +103,7 @@ extension PhoneSetting {
 
     static func thinking(_ connection: Connection) -> Self {
         let levels = levels(of: connection), canThink = levels.count > 1
-        let note = !canThink ? "This model can’t think" : connection.alwaysThinks ? "This model always thinks. \(levels[0].1) is fastest" : "Off is fastest. Turns on by itself after two failed tries"
+        let note = !canThink ? "This model can’t think" : connection.alwaysThinks ? "This model always thinks. \(levels[0].1) is fastest" : "Off is fastest. Turns on by itself for your schedule and after two failed tries"
         return Self(.ai, "Thinking", note: note, .choice, value: name(of: connection.level, in: levels), options: levels.map(\.1), until: canThink ? nil : "the model in use can think")
     }
 
