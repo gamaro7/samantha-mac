@@ -1033,6 +1033,7 @@ struct Stage {
         #expect(asked.map { $0.text.contains(Session.nothingNew) } == [false, false, true, true, false])
         #expect(asked.map { $0.text.contains(Session.answerNow) } == asked.map(\.mustAnswer))
         #expect(asked.map(\.mustAnswer) == [false, false, false, false, true])
+        #expect(asked.map { $0.text.hasSuffix(Session.inWords) } == asked.map(\.mustAnswer), "Every AI reads it as the last line")
         #expect(asked[4].text.contains(#"You tried: find "model", find "key", find "local", find "download"."#))
         #expect(asked.map(\.history.count) == [0, 2, 2, 2, 2], "Only the last fruitless step stays in what the AI sees of itself")
         #expect(asked[4].history.last?.text == #"find "download""#)

@@ -141,13 +141,13 @@ private let done = "data: [DONE]\n\n"
         #expect(short["temperature"] as? Double == 0 && (short["thinking"] as? [String: String])?["type"] == "disabled", "The same short question gets the same answer, at once")
     }
 
-    @Test func aRoundThatMustAnswerKeepsItsToolsAndOnlyAnswers() {
+    @Test func aRoundThatMustAnswerKeepsItsToolsAndCallsNone() {
         var input = TurnInput(instructions: "fixed", text: "now", tools: .mac)
         #expect(brain().body(input)["tool_choice"] == nil)
         input.mustAnswer = true
-        let body = brain().body(input), named = body["tool_choice"] as? [String: Any]
-        #expect((named?["function"] as? [String: String]) == ["name": "done"] && (body["tools"] as? [Any])?.isEmpty == false)
-        #expect(brain(level: "high").body(input)["tool_choice"] as? String == "none", "DeepSeek refuses a named tool while it thinks")
+        for body in [brain().body(input), brain(level: "high").body(input)] {
+            #expect(body["tool_choice"] as? String == "none" && (body["tools"] as? [Any])?.isEmpty == false)
+        }
     }
 
     @Test func theInstructionsComeFirstAndThePictureLast() throws {

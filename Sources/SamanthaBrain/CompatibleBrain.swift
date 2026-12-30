@@ -141,7 +141,7 @@ struct CompatibleBrain: Brain {
             server.isVenice ? "max_completion_tokens" : "max_tokens": min(longest, server.venice?.longest ?? longest),
         ]
         if let tools = input.tools { body["tools"] = Tools.compatible(tools) }
-        if input.mustAnswer { body["tool_choice"] = server.isLocal || server.isVenice || level != nil ? "none" : ["type": "function", "function": ["name": "done"]] }
+        if input.mustAnswer { body["tool_choice"] = "none" }
         if server.isVenice {
             body["venice_parameters"] = ["include_venice_system_prompt": false]
             if let level, level != LocalModel.on { body["reasoning_effort"] = level } else if !server.levels.isEmpty { body["reasoning"] = ["enabled": level != nil] }

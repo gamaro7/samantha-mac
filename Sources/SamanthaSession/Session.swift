@@ -1264,6 +1264,7 @@ public actor Session {
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting, isGoingOn: !now.rounds.isEmpty), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
         (input.isSeeing, input.thinksHard, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.looks.isOver)
+        if now.looks.isOver { input.text += "\n\n" + Self.inWords }
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, isGoingOn: !now.rounds.isEmpty) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
         let told = now.results
@@ -1337,6 +1338,7 @@ public actor Session {
     static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
     static let nothingNew = "Your last steps only looked, and brought nothing you hadn't seen or read before, so what you look for likely isn't here. "
         + "Don't do them again. Go another way, or tell the user what you found and what isn't there."
+    static let inWords = "Answer now, in words, without calling a tool."
     static let answerNow = "You have looked at all of this before. Tell the user now what you found, and plainly what isn't there."
     static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. " + missed
     static let clickedBefore = "not done again. You clicked there already and the screen hasn't changed since. If that did what was asked, go on with the next step, or call done if there is none. " + missed

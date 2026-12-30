@@ -192,8 +192,6 @@ final class ClaudeCodeBrain: Brain {
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream(isAside: input.isAside) { [self] continuation in
-            var input = input
-            if input.mustAnswer { input.text += "\n\nAnswer now, in words, without calling a tool." }
             var reply = ClaudeBrain.Reply(usesTools: input.tools != nil, prefix: ClaudeRun.prefix)
             defer { continuation.yield(reply.pause()) }
             let setup = setup(input), run = try taken(setup)

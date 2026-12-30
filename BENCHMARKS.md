@@ -642,6 +642,16 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 
 `tabs --only scrolled` checks what tells two pictures apart, on a drawn page in Chrome, Firefox and Safari. In pictures of the window, of 2,560 fields up to 14 differ when the page is back at the same place, and 220 or more after a scroll of 80 points. The limit is 25.
 
+### Making her answer in words
+
+2026-12-30, a debug build. When looking on brings nothing new, her AI has to give the final answer. 8 saved moments, 5 tries each, DeepSeek:
+
+| Asked by | Answers |
+|---|---|
+| Allowing only the tool that ends the task | 15 of 40 |
+| Allowing no tool | 25 of 40 |
+| Allowing no tool, and “Answer now, in words, without calling a tool.” as the last line | 40 of 40 |
+
 ### Several tabs, windows and apps
 
 2026-12-26, a debug build.
