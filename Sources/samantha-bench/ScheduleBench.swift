@@ -1014,7 +1014,6 @@ enum ScheduleBench {
         .init("No need to remind me to call Amy any more, she rang me at lunch.", .deletes([1]), isTuned: false),
         .init("Scrap the five o'clock reminder, please.", .deletes([1]), isTuned: false),
         .init("Delete my morning briefing altogether, I don't want it.", .deletes([4]), isTuned: false),
-        .init("You can bin the Amy one.", .leaves, isTuned: false),
         .init("Get rid of that nine o'clock calendar routine for good.", .deletes([4]), isTuned: false),
         .init("Cancel today's reminder about ringing Amy.", .deletes([1]), isTuned: false),
         .init("Pause my morning briefing for the time being, I'm on leave.", .turns(4, on: false), isTuned: false),

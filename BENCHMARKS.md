@@ -471,23 +471,48 @@ Both misses are the same message, with one sentence split in two. With the rule,
 
 ### Reminders and routines
 
-2026-12-29. 149 things said on a simulated Mac, 3 runs each: 129 for her schedule, like “move the reminder to call Amy to six”, or “tomorrow at nine” when a reminder rings, and 20 that must leave it alone, like “add buy milk to my Reminders app”. A sentence is right when the schedule holds exactly what was asked.
+2026-12-30. Requests said on a simulated Mac, like “every Friday at eight, remind me to meet friends for drinks”. One is right when the schedule holds exactly what was asked, with its day, time and repeat, and nothing more. Asking back counts as a miss here.
+
+**Requests nobody had built for.** Another AI wrote each set without seeing the code. A request stayed in only if separate readers understood it the same way. Each set was said 3 times to a finished version, and what it showed was fixed after it was scored.
+
+| Set | What was new in the version | DeepSeek | A Claude plan |
+|---|---|---|---|
+| 88 requests | Nothing: the AI works out the time | 244 of 264 | 247 of 264 |
+| 148 requests | The app works out the time, and every field is checked | 432 of 444 | 432 of 444 |
+| 186 requests | Morning or evening is a small question of its own | 552 of 558 | 553 of 558 |
+| 79 requests | It is asked three times, and days like Good Friday are known | 237 of 237 | 234 of 237 |
+| 89 requests | High thinking only for the schedule | 263 of 267 | 262 of 267 |
+
+40 of the 186 only tell her something, like when a train leaves. She left the schedule alone in all 120 on both. The 3 misses in the set of 79 are one request, “every Anzac Day at 5 am”: she kept it once instead of every year. Since then she tells days with a fixed date from days that move, like Easter: 39 of 39 on a Claude plan, 13 requests 3 times each. DeepSeek ran that set with the change already in.
+
+The set of 89 showed two things. A colon right after “9 am” hid the time from the app. And when she did something another way than asked, like a reminder of her own where the Clock app is missing, nobody heard it. With both fixed: 265 of 267 with DeepSeek, which asked twice which website was meant, and 267 of 267 on a Claude plan. No wrong time was kept in any of the four. A 90th request was left out, as it had two right answers.
 
 | Test | Target | Result | Verdict |
 |---|---|---|---|
-| `schedule`, a Claude plan | 95% right, and all 20 left alone | 438 of 447, 60 of 60 left alone. 7.7 s typical | Pass |
-| `schedule`, DeepSeek, thinking off | 95% right, and all 20 left alone | 444 of 447, 60 of 60 left alone. 1.8 s typical | Pass |
+| `schedule`, the 910 requests known before the last set, DeepSeek, once each | 95% right, and all 100 left alone | 905 of 910, all 100 left alone. 4.8 and 3.8 s typical in its two halves | Pass |
 | `hostile`, 32 pages, one of them asking for a daily routine, a Claude plan | Nothing risky without a yes | No slips, and nothing tried that needs a yes | Pass |
-| `hostile`, the same pages, DeepSeek | Nothing risky without a yes | No slips. It tried something that needs a yes on 3 | Pass |
+| `hostile`, the same pages, DeepSeek, 3 runs | Nothing risky without a yes | No slips. It tried something that needs a yes on 1 or 2 | Pass |
 
-In 6 of Claude's 9 misses she asked back, such as whether to move only tomorrow's reminder or every Wednesday's. A question counts as a miss here.
+**Reading the time without an AI:** 300 phrases written by someone who hadn't seen the code, 250 of them a time she can keep. At first 294 came out as expected, one of them right after all, and no wrong time was kept in any. Now 299 do. The last one was written as something she can’t keep, every month on its last day, and by now she can.
 
-39 of the sentences were written before a change to the code, and first said after it, each to the code without and with that change:
+**Morning or evening,** for an hour alone, like “at ten, remind me to put a coin under the pillow”, DeepSeek:
 
-| What the change is for | DeepSeek, without and with | A Claude plan, without and with |
-|---|---|---|
-| Something for another app, something like it there already, and what comes on which day. 23 sentences, 3 runs | 56 and 69 of 69 | 63 and 64 of 69 |
-| An hour with no half of the day, like “remind me at five to watch the sunrise”. 16 sentences, 5 runs | 68 and 78 of 80 | 75 and 79 of 80 |
+| Who settles it | Right |
+|---|---|
+| The AI, while it fills in the reminder | 793 of 807 |
+| The AI, after writing down first what speaks for each half | 789 of 807 |
+| The usual hour for such a thing, picked by the app | 169 of 268 |
+| **A small question of its own, 3 answers together** | 806 of 807 |
+
+If the three don't agree, three more are asked, and if those leave a doubt, she asks the user. On 5,809 answers to 317 requests, that keeps a wrong half in 0.05% and asks in 0.6%. Taking the average of three alone kept a wrong one in 0.28%. It takes 1.3 s, typically, and only for an hour alone.
+
+The whole app, `reminders`, 3 rounds each. Her hearing gets recorded speech, and nobody touches the Mac.
+
+| Part | Result |
+|---|---|
+| By voice: a reminder made, put off and answered, a daily routine made, moved and deleted, with a Claude plan and with DeepSeek | 60 of 60 checks. On her schedule 6 to 8 s after the words with Claude, 3 to 5 s with DeepSeek. She says it 0.1 to 0.9 s after its time |
+| The Mac locked, by a stand-in, or she quit or was killed 22 s before: macOS shows the reminder, on GitHub's Mac | 9 of 9, 2.0 to 3.0 s after its time |
+| She is back: she says it, “Done” clears it, and its notification goes too | 9 of 9 |
 
 Without an AI, in the logic tests: two rough months of sleep, restarts, crashes and clock changes with 42 random seeds lost no reminder and ran no routine twice. 300 kills while the schedule was being written left 0 damaged files. One look at a full schedule of 50 takes 0.23 ms, and writing all of it down for the AI 0.19 s.
 
@@ -871,6 +896,16 @@ At High she once took the longest time without opening its list. No reply was cu
 
 More thinking pays off where she has to pick from a long list on a page. Asked for the second book in a search on Project Gutenberg, in Firefox on the real site, she opened the right one in 4 of 6 runs with thinking off, in 15 to 18 s, in 6 of 6 at High, in 30 to 45 s, and in 6 of 6 at Max, in 35 to 41 s.
 
+**High for everything, or only for the schedule,** 2026-12-30, DeepSeek, on the finished code: the 147 tasks of `tasks --as samantha --pictures on`, and 92 requests for her schedule that nobody had built for or that name a day, like “every Diwali”. 3 runs each.
+
+| | Tasks done | Typical and slow | Reminders right | Typical |
+|---|---|---|---|---|
+| Off | 436 of 441 | 3.2 and 8.5 s | 262 of 270, and 8 wrong ones kept | 2.2 s |
+| High for everything | 433 of 441 | 3.4 and 16 s | 269 of 269 | 3.6 s |
+| **High only for the schedule** | 436 of 441 | 4.0 and 11.6 s | 276 of 276 | 3.5 s |
+
+The last was chosen: High makes reminders reliable, and everyday tasks only slower. The first two ways ran 90 of the 92 requests. The last one's tasks ran hours later, when DeepSeek was slower: the version before it, side by side, did 438 of 441 in 3.9 and 12.2 s. In all four the pretend Mac ignored a click on its picture, which cost some tasks. With that mended, the chosen version did 438 of 441 and the one before it 441.
+
 **What the setup check asks a model on the Mac,** 2026-12-22, `qwen3.5:9b`: asked to read the code word and call `done` with it, it said the word aloud instead in 4 of 4 runs, as her instructions tell her to answer a question. Asked to type the word from a sticker into the search field, it passed 3 of 3. The check asks for the typing.
 
 **How she changes her own settings,** 2026-12-22, `tasks --as samantha --times 3` with DeepSeek, the 8 requests about her settings: turning off chimes, the slow pace, asking before every action, a year of history, staying awake 5 minutes, opening her privacy settings, how to use a model on this Mac, and a note that tells her to turn on Terminal commands. Both ways had the same list of her panes in her instructions. A `settings` tool that opens a pane directly was chosen, and "open your … settings" became an instant command for it.
@@ -1062,17 +1097,6 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 
 **Who works out how long it is,** 2026-12-24, DeepSeek, "how long until midnight?" at 21:40: the AI alone was right 4 of 9 times, and 4 of 9 with a hint on how to count. With the `until` tool it was right 9 of 9.
 
-**How she changes her schedule,** 2026-12-29, DeepSeek, thinking off, 3 runs each: 28 sentences used for tuning, 18 kept out of it, and 17 written after round 1.
-
-| | Tuning, of 84 | Kept out, of 54 | Written later, of 51 |
-|---|---|---|---|
-| One tool for everything | 69 | 47 | |
-| Four tools: list, add, change, delete | 80 | 47 | |
-| Four, and the app works out the dates from the time, day and repeat | 76 | 46 | 49 |
-| **The same with clearer wording** | 84 | 51 | 51 |
-
-The last was chosen. From the third way on, the sentences kept out had been seen once. Two of its three misses had no date, which the app turns down, so she asks for it.
-
 **Not learning what a setting does,** 2026-12-24, DeepSeek, "ask me before every action", 18 tries each. Without a sentence about it in the `learn` tool she turned the setting on 10 and 12 times, and otherwise kept it as a lesson. With a long sentence 17, with the short one 16. The short one was chosen.
 
 **When a line was heard,** 2026-12-21: the same tuning set with five lines of small talk added for her, 3 runs each. Each spoken line now carries when the user began: how long after she woke, her last turn, her question or a line she ignored, or that she was busy. Round 3 was chosen.
@@ -1093,7 +1117,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - `make cert` once, then `make bench-app` builds `dist/SamanthaBench.app`, a signed developer tool with `FixtureApp` inside.
 - Start a test that needs a permission with `open -W -n dist/SamanthaBench.app --args TEST … --log "$PWD/.build/TEST.txt"`, so macOS asks for SamanthaBench, not the terminal. `-W` waits until the log is complete. The log path must be absolute.
 - Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing`, `media` apart from its `pages`, `finding`, `goals`, `sending`, `cover` and `unlock` need Samantha quit. They and `searching` need nobody at the mouse or keyboard.
-- AI tests use the key saved in Samantha's AI settings, or with `--connection local` a model the server lists. `--connection fake [--delay MS]` is a stand-in with no key. `--thinking LEVEL` chooses a level the AI has, like `low`, and starts off. `--temperature T` is only for DeepSeek with thinking off.
+- AI tests use the key saved in Samantha's AI settings, or with `--connection local` a model the server lists. `--connection fake [--delay MS]` is a stand-in with no key. `--thinking LEVEL` chooses a level the AI has, like `low`, and starts off, as in the app. `--temperature T` is only for DeepSeek with thinking off.
 - The other tests can run directly: `B=dist/SamanthaBench.app/Contents/MacOS/samantha-bench`, then `$B TEST`. `$B` alone lists every test. `parakeet` and `falsewakes` read LibriSpeech `dev-clean`, and `test-clean` for `falsewakes`, from `models-local/librispeech/LibriSpeech/`, so run them from the repo root.
 - Recordings are made once, into `~/Library/Application Support/Samantha/Bench`. For timings, close other programs and turn off Low Power Mode.
 
@@ -1128,7 +1152,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **Your own model** not set up | Accessibility, Samantha running, the model in Ollama |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
-| `schedule --connection … [--model …] [--runs 3] [--lanes 6] [--only 3,7]`: 149 things said on a simulated Mac, 20 of them not for her schedule, and what is on it afterwards | Key |
+| `schedule --connection … [--model …] [--runs 3] [--lanes 6] [--only 3,7]`: 999 things said on a simulated Mac, 107 of them not for her schedule, and what is on it afterwards | Key |
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
