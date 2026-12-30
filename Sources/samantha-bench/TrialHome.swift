@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaApp
 import SamanthaBrain
 import SamanthaCore
 
@@ -47,5 +48,12 @@ struct TrialHome {
         let isOpen = { kill(app.processIdentifier, 0) == 0 }
         for _ in 0..<(seconds * 10) where isOpen() { try? await Task.sleep(for: .milliseconds(100)) }
         return !isOpen()
+    }
+}
+
+extension AppModel {
+    func whenReady() async throws {
+        guard await !until(seconds: 240, every: .milliseconds(250), { isReady }) else { return }
+        throw BenchError("she isn’t ready after 4 minutes: \(problem.map { "\($0)" } ?? "no problem told"), \(download.map { "\($0.done) of \($0.total) bytes here" } ?? "not downloading")")
     }
 }

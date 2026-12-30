@@ -42,7 +42,8 @@ enum ReopeningBench {
     }
 
     private static func lockAndCall(_ model: AppModel, _ microphone: PretendMicrophone, _ runs: Int) async throws {
-        _ = try await waitFor("her microphone", seconds: 200) { @MainActor in model.isReady && model.isMicrophoneOn ? true : nil }
+        try await model.whenReady()
+        _ = try await waitFor("her microphone", seconds: 20) { @MainActor in model.isMicrophoneOn ? true : nil }
         let call = try await Recordings.load("reopening", [Recordings.Item(text: "Hey Samantha.", voice: "mac:Daniel")])[0]
         var closed = Timings(), opened = Timings(), heard = 0, wrong: [String] = []
         for run in 1...runs {

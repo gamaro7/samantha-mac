@@ -50,7 +50,7 @@ enum ReminderBench {
         SamanthaApp.run(hearing: microphone.frames, isLocked: { lock.isLocked }) { model in
             Task {
                 do {
-                    _ = try await waitFor("her, ready to listen", seconds: 240) { @MainActor in model.isReady ? true : nil }
+                    try await model.whenReady()
                     let play = Play(model: model, microphone: microphone)
                     switch part {
                     case "voice": try await byVoice(play)

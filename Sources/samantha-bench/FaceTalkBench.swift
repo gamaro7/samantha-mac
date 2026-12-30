@@ -48,7 +48,8 @@ enum FaceTalkBench {
     }
 
     private static func converse(with model: AppModel, _ microphone: PretendMicrophone, _ runs: Int, only part: String, filmsIn folder: URL?) async throws {
-        let face = try await waitFor("her, ready to listen", seconds: 200) { @MainActor in model.isReady ? model.face : nil }
+        try await model.whenReady()
+        let face = try await waitFor("her face", seconds: 5) { @MainActor in model.face }
         try await Task.sleep(for: .seconds(3))
         if part.isEmpty { try await showCost(of: face) }
         let heart = Heartbeat(), mark = MovingMark(), camera = try await Camera(shrunk: 2, mark: mark)

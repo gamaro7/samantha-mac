@@ -38,7 +38,7 @@ enum GreetingBench {
     }
 
     private static func converse(with model: AppModel, _ microphone: PretendMicrophone, _ voice: String, _ isGoingOn: Bool) async throws {
-        _ = try await waitFor("her, ready to listen", seconds: 200) { @MainActor in model.isReady ? true : nil }
+        try await model.whenReady()
         try await Task.sleep(for: .seconds(3))
         let spoken = try await Recordings.load("greeting-\(voice)", ["Hey Samantha.", "What's the tallest mountain in the world?"].map { Recordings.Item(text: $0, voice: "mac:\(voice)") })
         if isGoingOn {
