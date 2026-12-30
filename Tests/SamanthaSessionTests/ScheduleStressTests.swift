@@ -116,13 +116,14 @@ private struct Dice: RandomNumberGenerator {
         for entry in await life.schedule.entries where entry.isOn { #expect(entry.next(after: now) != nil || entry.due(at: now, .current) != nil, "\(entry.text) would never come again") }
     }
 
-    @Test func lookingAtAFullScheduleEverySecondCostsNextToNothing() async throws {
-        let life = Life()
-        for index in 0..<Schedule.most { try await life.schedule.add(index % 2 == 0 ? .act : .remind, "Thing \(index)", Timing(from: life.now.date().addingTimeInterval(Double(3_600 + index)), Timing.Repeat.allCases[index % 6])) }
-        let clock = ContinuousClock(), took = await clock.measure { for _ in 0..<200 { _ = await life.schedule.due(at: life.now.date()) } }
-        let reading = await clock.measure { _ = await life.schedule.written() }
-        print("One look at \(Schedule.most) entries: \(took / 200). The whole list for the AI: \(reading)")
-        #expect(reading < .seconds(1))
-        #expect(took / 200 < .milliseconds(2))
+    @Test func lookingAtAFullScheduleEverySecondCostsNextToNothing() async {
+        await #expect(processExitsWith: .success) {
+            let life = Life()
+            for index in 0..<Schedule.most { try await life.schedule.add(index % 2 == 0 ? .act : .remind, "Thing \(index)", Timing(from: life.now.date().addingTimeInterval(Double(3_600 + index)), Timing.Repeat.allCases[index % 6])) }
+            let clock = ContinuousClock(), took = await clock.measure { for _ in 0..<200 { _ = await life.schedule.due(at: life.now.date()) } }
+            let reading = await clock.measure { _ = await life.schedule.written() }
+            #expect(reading < .seconds(1))
+            #expect(took / 200 < .milliseconds(2))
+        }
     }
 }

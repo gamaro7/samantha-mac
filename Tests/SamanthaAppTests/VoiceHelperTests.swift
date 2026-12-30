@@ -19,6 +19,15 @@ import Testing
 
     private static let ready = #"printf '\000\000\000\000\000\000\000\000'"#
 
+    private static let failing = #"{ printf '\000\000\000\000\362\377\377\377No model here'; exit 3; }"#
+
+    private static let counting = #"""
+        runs=$(cat "$0.runs" 2>/dev/null || echo 0)
+        echo $((runs + 1)) > "$0.runs"
+        """#
+
+    private static let crashingOnce = #"[ "$runs" = 0 ] && read -r line && exit 1"#
+
     private static let answer = #"""
         while read -r line; do
           id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
@@ -53,10 +62,7 @@ import Testing
 
     @Test func aCrashedHelperRestartsAndASentenceAskedMeanwhileWaitsForIt() async throws {
         let folder = Folder()
-        let program = try folder.program(#"""
-            runs=$(cat "$0.runs" 2>/dev/null || echo 0)
-            echo $((runs + 1)) > "$0.runs"
-            """# + "\n" + Self.ready + "\n" + #"[ "$runs" = 0 ] && read -r line && exit 1"# + "\n" + Self.answer)
+        let program = try folder.program(Self.counting + "\n" + Self.ready + "\n" + Self.crashingOnce + "\n" + Self.answer)
         let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
         await #expect(throws: VoiceFailure.stopped) { try await collect(helper) }
         #expect(try await collect(helper) == [0.5])
@@ -79,24 +85,18 @@ import Testing
 
     @Test func aHelperThatCannotLoadAgainSaysWhyAndIsTriedAgainForTheNextSentence() async throws {
         let folder = Folder()
-        let program = try folder.program(#"""
-            runs=$(cat "$0.runs" 2>/dev/null || echo 0)
-            echo $((runs + 1)) > "$0.runs"
-            case "$runs" in 1|2) printf '\000\000\000\000\362\377\377\377No model here'; exit 3;; esac
-            """# + "\n" + Self.ready + "\n" + #"[ "$runs" = 0 ] && read -r line && exit 1"# + "\n" + Self.answer)
-        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+        let program = try folder.program(Self.counting + "\n" + #"[ -e "$0.broken" ] && "# + Self.failing + "\n" + Self.ready + "\n" + Self.crashingOnce + "\n" + Self.answer)
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program), broken = program.appendingPathExtension("broken")
+        try Data().write(to: broken)
         await #expect(throws: VoiceFailure.stopped) { try await collect(helper) }
         await #expect(throws: VoiceFailure("No model here")) { try await collect(helper) }
+        try FileManager.default.removeItem(at: broken)
         #expect(try await collect(helper) == [0.5])
     }
 
     @Test func aHelperThatFailsToStartOnceIsStartedAgain() async throws {
         let folder = Folder()
-        let program = try folder.program(#"""
-            runs=$(cat "$0.runs" 2>/dev/null || echo 0)
-            echo $((runs + 1)) > "$0.runs"
-            [ "$runs" = 0 ] && exit 3
-            """# + "\n" + Self.ready + "\n" + Self.answer)
+        let program = try folder.program(Self.counting + "\n" + #"[ "$runs" = 0 ] && exit 3"# + "\n" + Self.ready + "\n" + Self.answer)
         let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
         #expect(try await collect(helper) == [0.5])
     }
@@ -108,7 +108,7 @@ import Testing
 
     @Test func aHelperThatCannotLoadSaysWhy() async throws {
         let folder = Folder()
-        let program = try folder.program(#"printf '\000\000\000\000\362\377\377\377No model here'; exit 3"#)
+        let program = try folder.program(Self.failing)
         await #expect(throws: VoiceFailure("No model here")) { try await VoiceHelper.start(voices: ["af_aoede"], program: program) }
     }
 

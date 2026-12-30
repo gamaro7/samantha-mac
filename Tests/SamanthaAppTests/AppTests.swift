@@ -166,15 +166,17 @@ private let builtIn = BuiltInProfiles.folder
     #expect(drawn.withLock { $0 } > 200_000)
 }
 
-@MainActor @Test func readingHerSettingsForTheAITakesNoTime() async throws {
-    let model = AppModel(try ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
-    var fastest = Duration.seconds(60)
-    for _ in 0..<30 {
-        let started = ContinuousClock.now
-        _ = await model.ownSettings()
-        fastest = min(fastest, .now - started)
+@Test func readingHerSettingsForTheAITakesNoTime() async {
+    await #expect(processExitsWith: .success) { @MainActor in
+        let model = AppModel(try ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
+        var fastest = Duration.seconds(60)
+        for _ in 0..<30 {
+            let started = ContinuousClock.now
+            _ = await model.ownSettings()
+            fastest = min(fastest, .now - started)
+        }
+        #expect(fastest < .milliseconds(50))
     }
-    #expect(fastest < .milliseconds(50))
 }
 
 @MainActor @Test func aDeviceTakesAFailureOffTheListButNotOutOfTheHistory() async throws {
