@@ -2,12 +2,13 @@ import Foundation
 import SamanthaCore
 
 package enum Refusal: LocalizedError, Equatable {
-    case notNewer, noImage, stopped, notSent, wrongFile, diskFull, cannotOpen, notHers, wrongVersion
+    case unreachable, notNewer, noImage, stopped, notSent, wrongFile, diskFull, cannotOpen, notHers, wrongVersion
     case builtHere, readOnlyPlace, notAllowed, cannotSwap, alreadyUpdating, replaced, cancelled
     case didNotStart(String, back: String), notPutBack(String), failed(String)
 
     package var errorDescription: String? {
         switch self {
+        case .unreachable: "GitHub couldn’t be reached"
         case .notNewer: "There is no newer version"
         case .noImage: "GitHub gives no disk image that can be checked"
         case .stopped: "The download stopped. Check the internet"
@@ -30,7 +31,7 @@ package enum Refusal: LocalizedError, Equatable {
         }
     }
 
-    package var mayPass: Bool { self == .stopped || self == .notSent }
+    package var mayPass: Bool { [.unreachable, .stopped, .notSent].contains(self) }
 
     init(_ error: any Error) {
         self = switch error {

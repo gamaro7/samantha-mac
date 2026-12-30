@@ -575,9 +575,9 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 }
 
-@MainActor @Suite struct UpdatesTests {
-    private static let page = URL(string: "https://github.com/someone/samantha/releases/tag/v1")!
-    private static let new = Release(version: "1.10.0", page: page, image: nil)
+@MainActor @Suite(.serialized) struct UpdatesTests {
+    private nonisolated static let page = URL(string: "https://github.com/someone/samantha/releases/tag/v1")!
+    private nonisolated static let new = Release(version: "1.10.0", page: page, image: nil), newest = Release(version: "1.11.0", page: page, image: nil)
 
     private func read(_ tag: String, page: String = page.absoluteString, status: Int = 200) -> Updates.State {
         Updates.read(Data(#"{"tag_name": "\#(tag)", "html_url": "\#(page)"}"#.utf8), status: status, current: "1.2.0", repository: "someone/samantha")
@@ -606,6 +606,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
             (.checking(Self.new), "Checking 1.10.0", [], "Checking 1.10.0", nil, nil, 1),
             (.waiting(Self.new), "1.10.0 is ready, and goes in once Jarvis is free", [.cancel], "1.10.0 goes in once Jarvis is free", nil, nil, nil),
             (.failed(Self.new, .stopped), "The download stopped. Check the internet", [.download, .tryAgain], "Update to 1.10.0", .tryAgain, .retry, nil),
+            (.failed(Self.new, .unreachable), "GitHub couldn’t be reached", [.download, .tryAgain], "Update to 1.10.0", .tryAgain, .retry, nil),
             (.failed(Self.new, .didNotStart("1.10.0", back: "1.2.0")), "1.10.0 didn’t start, so 1.2.0 is back", [.download], "Version 1.10.0 is available…", .download, .download, nil),
             (.failed(Self.new, .diskFull), "There isn’t enough free space on this Mac", [.download], "Version 1.10.0 is available…", .download, .download, nil),
             (.failed(Self.new, .notHers), "The new version isn’t signed as Samantha, so it wasn’t installed", [.look], nil, nil, .dismiss, nil),
@@ -625,9 +626,39 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         let updates = Updates(.newer(Self.new, byHand: nil))
         updates.leave = { Issue.record("She let go"); return true }
         updates.press(.update)
-        #expect(updates.state == .downloading(Self.new, 0, of: 0))
-        for _ in 0..<2_000 where updates.state.fraction != nil { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(updates.state == .failed(Self.new, .builtHere) && updates.pill?.button == .download)
+        try await expect(updates, .failed(Self.new, .builtHere))
+        #expect(updates.pill?.button == .download)
+    }
+
+    @Test(arguments: [(Updates.State.newer(new, byHand: nil), Updates.Act.update), (.failed(new, .stopped), .tryAgain)])
+    func anUpdateBringsTheNewestThereIsNotTheOneFoundBefore(_ found: Updates.State, _ act: Updates.Act) async throws {
+        let updates = Updates(found) { .newer(Self.newest, byHand: nil) }
+        updates.press(act)
+        try await expect(updates, .failed(Self.newest, .builtHere))
+    }
+
+    @Test func anUpdateThatCannotReachGitHubSaysSoAndCanBeTriedAgain() async throws {
+        let updates = Updates(.newer(Self.new, byHand: nil)) { .unreachable }
+        updates.press(.update)
+        try await expect(updates, .failed(Self.new, .unreachable))
+        #expect(updates.pill?.text.text == "GitHub couldn’t be reached" && updates.pill?.button == .retry)
+    }
+
+    @Test func anUpdateFoundButNotInstalledIsFoundAgainAfterARestart() async throws {
+        defer { UserDefaults.standard.removeObject(forKey: "checkedForUpdates") }
+        let found = Updates.State.newer(Self.new, byHand: nil), before = Updates(.unknown) { found }
+        before.press(.look)
+        try await expect(before, found)
+        let after = Updates(.unknown) { .upToDate }
+        #expect(before.checked != nil && after.checked == nil)
+        after.checkDaily()
+        try await expect(after, .upToDate)
+        #expect(Updates(.unknown).checked == after.checked, "Up to date, the next look is a day later")
+    }
+
+    private func expect(_ updates: Updates, _ state: Updates.State) async throws {
+        for _ in 0..<2_000 where updates.state != state { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(updates.state == state)
     }
 
     @Test(arguments: [
@@ -640,8 +671,8 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     @Test func anOrderToUpdateSaysWhatComesOfIt() async throws {
         let ready = Updates(.newer(Self.new, byHand: nil))
         #expect(try await ready.order() == "Updating to version 1.10.0. I’ll be back in a minute." && ready.isOrdered)
-        while ready.state.fraction != nil { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(ready.state == .failed(Self.new, .builtHere) && !ready.isOrdered)
+        try await expect(ready, .failed(Self.new, .builtHere))
+        #expect(!ready.isOrdered)
         let newest = Updates(.upToDate)
         #expect(try await newest.order() == "This is the newest version, \(Updates.current)." && !newest.isOrdered)
         for (state, why) in [(Updates.State.unreachable, "GitHub couldn’t be reached."), (.newer(Self.new, byHand: .readOnlyPlace), "To update here, move Samantha to Applications first.")] {

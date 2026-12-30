@@ -225,11 +225,11 @@ const S={
 
 const NOW='1.14.0',NEXT='1.14.1',ISOUT=`Version ${NEXT} is available`;
 const UPDATES={
- new:{l:'A new version',i:'asleep',t:()=>ISOUT,v:()=>btn('Update'),m:`Update to ${NEXT}`,w:'Update does the rest: download, check, change over and open again. The icon stays as it is.'},
+ new:{l:'A new version',i:'asleep',t:()=>ISOUT,v:()=>btn('Update'),m:`Update to ${NEXT}`,w:'Update looks for the newest once more, then does the rest: download, check, change over and open again. The icon stays as it is.'},
  downloading:{l:'Downloading',i:'updating',done:.41,t:()=>`Downloading ${NEXT}, 12 of 30 MB`,v:()=>btn('Cancel'),m:`Downloading ${NEXT}, 12 of 30 MB`,off:1,w:'A lost connection is tried twice more, from where it stopped.'},
  checking:{l:'Checking',i:'checking',t:()=>`Checking ${NEXT}`,v:()=>'<i class="spin"></i>',m:`Checking ${NEXT}`,off:1,w:'The file, the signature and the version. It takes a moment.'},
  waiting:{l:'Ready, but busy',i:'speaking',t:()=>`${NEXT} is ready, and goes in once ${P[who].n} is free`,v:()=>btn('Cancel'),m:()=>`${NEXT} goes in once ${P[who].n} is free`,off:1,w:'Work, speech and a Remote visit are never interrupted.'},
- stopped:{l:'The download stopped',i:'notUpdated',bad:1,t:()=>'The download stopped. Check the internet',v:()=>two(btn('Download'),btn('Try again')),m:`Update to ${NEXT}`,head:'Try again',w:'Only what another try can fix offers Try again.'},
+ stopped:{l:'The download stopped',i:'notUpdated',bad:1,t:()=>'The download stopped. Check the internet',v:()=>two(btn('Download'),btn('Try again')),m:`Update to ${NEXT}`,head:'Try again',w:'Only what another try can fix offers Try again. “GitHub couldn’t be reached” looks the same.'},
  failed:{l:'It didn’t start',i:'notUpdated',bad:1,t:()=>`${NEXT} didn’t start, so ${NOW} is back`,v:()=>btn('Download'),m:`${ISOUT}…`,head:'Download',w:'The old version is kept until the new one has started. Every other failure looks like this, with its own reason, such as “There isn’t enough free space on this Mac”.'},
  refused:{l:'Not signed as Samantha',i:'notUpdated',bad:1,t:()=>'The new version isn’t signed as Samantha, so it wasn’t installed',v:()=>btn('Check now'),head:'Dismiss',w:'No Download here: a file that failed the check shouldn’t be opened by hand either.'},
  local:{l:'Built on this Mac',i:'asleep',t:()=>`${ISOUT}. This copy was built on this Mac, so it can’t update itself`,v:()=>btn('Download'),m:`${ISOUT}…`,w:'macOS would see the release as another app and ask for every permission again.'},

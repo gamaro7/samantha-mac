@@ -60,7 +60,7 @@ You need a Mac with Apple silicon, macOS 15 or later and 2 GB free. She understa
 
 She isn't distributed through Apple. Every release is signed with the project's own certificate, so your permissions carry over.
 
-**To update,** click **Update to** and the new version in her menu, or say “update yourself”. She checks the download's signature, and opens again once she's free. She looks for a new version once a day. If you built your copy yourself, replace it with the one in the new **Samantha.dmg**.
+**To update,** click **Update to** and the new version in her menu, or say “update yourself”. She checks the download's signature, and opens again once she's free. She looks for a new version once a day, and again when you update, so you always get the newest. If you built your copy yourself, replace it with the one in the new **Samantha.dmg**.
 
 <details>
 <summary><strong>Check that your copy came from this project</strong></summary>
@@ -527,7 +527,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Other connections**
 
-- GitHub, once a day to check for updates, and when you update her.
+- GitHub, to check for updates once a day and when she starts with one waiting, and when you update her.
 - Hugging Face, for the speech models, and for each extra voice when first used.
 - With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your browser to your Mac. They see your internet address and sealed messages they can't read. When you connect, Google and Cloudflare tell each side its own address. The browser opens the page from GitHub, and asks it for the newest version.
 - Nothing else. There is no telemetry.

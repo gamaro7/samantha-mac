@@ -11,6 +11,8 @@ final class Updates {
         case downloading(Release, Int, of: Int), checking(Release), waiting(Release), failed(Release, Refusal)
     }
 
+    typealias Look = @MainActor () async -> State
+
     enum Act: String { case update = "Update", tryAgain = "Try again", cancel = "Cancel", download = "Download", look = "Check now" }
 
     var state: State {
@@ -29,13 +31,14 @@ final class Updates {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var search: Task<Void, Never>?
     @ObservationIgnored private var opened: NSRunningApplication?
+    @ObservationIgnored private let look: Look?
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
     static let repository = (Bundle.main.object(forInfoDictionaryKey: "SamanthaRepository") as? String)
         .flatMap { $0.wholeMatch(of: /[A-Za-z0-9-]+\/[A-Za-z0-9._-]+/) == nil ? nil : $0 }
 
-    init(_ state: State = repository == nil ? .nowhere : .unknown) {
-        self.state = state
+    init(_ state: State = repository == nil ? .nowhere : .unknown, look: Look? = repository.map(gitHub)) {
+        (self.state, self.look) = (state, look)
         checked = UserDefaults.standard.object(forKey: "checkedForUpdates") as? Date
     }
 
@@ -46,7 +49,7 @@ final class Updates {
     func press(_ act: Act) {
         isSeen = true
         switch act {
-        case .update, .tryAgain: update()
+        case .update, .tryAgain: Task { await updateToNewest() }
         case .cancel: work?.cancel()
         case .download: if let release = state.release { NSWorkspace.shared.open(release.page) }
         case .look: check()
@@ -54,10 +57,9 @@ final class Updates {
     }
 
     func order() async throws(Problem) -> String {
+        if work == nil { await updateToNewest() }
         if work == nil {
-            await find()
             switch state {
-            case .newer(_, nil): update()
             case .upToDate: return "This is the newest version, \(Self.current)."
             case .newer(_, let why?): throw Problem(why.explained + ".")
             default: throw Problem(state.row("", checked: nil).words + ".")
@@ -76,19 +78,31 @@ final class Updates {
 
     private func check() { Task { await find() } }
 
+    private func updateToNewest() async {
+        let known = state.release
+        await find()
+        switch state {
+        case .newer(let newest, nil): update(to: newest)
+        case .unreachable: if let known { state = .failed(known, .unreachable) }
+        default: break
+        }
+    }
+
     private func find() async {
-        guard work == nil, let repository = Self.repository else { return }
+        guard work == nil, let look else { return }
         let search = search ?? Task {
             state = .looking
-            state = await Self.look(repository)
+            state = await look()
             self.search = nil
             guard state != .unreachable else { return }
             checked = .now
-            UserDefaults.standard.set(checked, forKey: "checkedForUpdates")
+            UserDefaults.standard.set(state == .upToDate ? checked : nil, forKey: "checkedForUpdates")
         }
         self.search = search
         await search.value
     }
+
+    private nonisolated static func gitHub(_ repository: String) -> Look { { await look(repository) } }
 
     private static func look(_ repository: String) async -> State {
         let latest = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
@@ -108,8 +122,8 @@ final class Updates {
         return new > mine ? .newer(release, byHand: nil) : .upToDate
     }
 
-    private func update() {
-        guard work == nil, let release = state.release else { return }
+    private func update(to release: Release) {
+        guard work == nil else { return }
         state = .downloading(release, 0, of: release.image?.bytes ?? 0)
         work = Task {
             let (steps, send) = AsyncStream.makeStream(of: Updater.Step.self, bufferingPolicy: .bufferingNewest(1))
@@ -181,7 +195,7 @@ extension Updates.State {
         case .nowhere: Row(words: "This copy was built without a place to look for updates")
         case .unknown, .upToDate: Row(words: checked.map { "Up to date, checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet", acts: [.look])
         case .looking: Row(words: "Checking…", acts: [.look])
-        case .unreachable: Row(words: "GitHub couldn’t be reached", acts: [.look])
+        case .unreachable: Row(words: Refusal.unreachable.explained, acts: [.look])
         case .newer(let release, nil): Row(words: "Version \(release.version) is available", acts: [.update])
         case .newer(let release, let why?): Row(words: "Version \(release.version) is available. \(why.explained)", acts: [.download])
         case .downloading(let release, let done, let all): Row(words: "Downloading \(release.version), \(Self.megabytes(done)) of \(Self.megabytes(all)) MB", acts: [.cancel])
