@@ -169,6 +169,7 @@ struct LedBrain: Brain {
     private let steps: Steps, brain: any Brain
     var pictureEdge: Int { brain.pictureEdge }
     var firstWordWait: Duration? { brain.firstWordWait }
+    var hasAStrongerModel: Bool { brain.hasAStrongerModel }
 
     private actor Steps {
         private var left: [String]
@@ -199,6 +200,7 @@ struct WatchedBrain: Brain {
     let log = Log()
     var pictureEdge: Int { brain.pictureEdge }
     var firstWordWait: Duration? { brain.firstWordWait }
+    var hasAStrongerModel: Bool { brain.hasAStrongerModel }
 
     actor Log {
         private(set) var turns: [(input: TurnInput, asked: ContinuousClock.Instant)] = []

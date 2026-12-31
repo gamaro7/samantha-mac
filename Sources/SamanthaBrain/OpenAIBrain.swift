@@ -48,6 +48,7 @@ struct OpenAIBrain: Brain {
     }()
 
     private let level: String?, lineup: Lineup
+    var hasAStrongerModel: Bool { lineup.hasAStrongerModel }
     private let events: EventStream
     private let access: Access
     private let runner = TurnRunner()

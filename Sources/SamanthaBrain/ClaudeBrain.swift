@@ -9,6 +9,7 @@ struct ClaudeBrain: Brain {
     private static let fallbackBeta = "server-side-fallback-2026-07-01", bindingBeta = "thinking-binding-controls-2026-08-01"
     static let longestEdge = 1_920
     let pictureEdge = longestEdge
+    var hasAStrongerModel: Bool { lineup.hasAStrongerModel }
 
     private let level: String?, lineup: Lineup
     private let events: EventStream

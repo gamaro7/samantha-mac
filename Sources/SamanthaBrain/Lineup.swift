@@ -15,6 +15,7 @@ public struct Lineup: Codable, Equatable, Sendable {
     package init(_ only: CloudModel) { self.init(quick: only, thinking: only, hardest: only) }
 
     var all: [CloudModel] { [quick, thinking, hardest] }
+    var hasAStrongerModel: Bool { quick.id != thinking.id }
 
     package var names: String { quick.name == thinking.name ? quick.name : "\(quick.name), and \(thinking.name) when thinking" }
 

@@ -766,6 +766,14 @@ public actor Session {
 
     private func weighed(_ step: String) async -> Weighed {
         guard await refusal() == nil else { return .unanswered }
+        let first = await looked(at: step)
+        guard case .brings(let kind) = first, kind != .none, brain.hasAStrongerModel else { return first }
+        let (isHarmless, used) = await brain.callsHarmless(step, within: waits.thinkingAside, clock: clock)
+        send.yield(.used(used))
+        return isHarmless ? .brings(.none) : first
+    }
+
+    private func looked(at step: String) async -> Weighed {
         let limit = patience, pause = limit / 4
         return await withTaskGroup(of: (answer: String?, used: Usage).self) { [brain, clock, send] looks in
             for wait in [.zero, pause] {

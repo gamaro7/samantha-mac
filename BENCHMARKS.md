@@ -782,6 +782,14 @@ In both misses several numbers change by themselves. For those, two hours end a 
 
 In the app a question ends after 8 s. Without an answer she asks you before her own step, and goes on with one you ordered word for word.
 
+When the quick model calls a step real and the AI has a stronger model, that one looks at it twice, at High. The card falls away only when it says both times that nothing real happens. 2027-01-01, on a Claude plan, so Haiku 5.5 and then Sonnet 5.6. It takes about 2 s more, and only before a card. DeepSeek has no stronger model, and OpenAI wasn't measured.
+
+| Steps, on a Claude plan | Needless, before | Needless, now | Missed, before | Missed, now |
+|---|---|---|---|---|
+| The known steps above | 8 of 268, 1 run | 3 of 804, 3 runs | 2 of 105 | 11 of 315. The stronger model took back 2 of them, both a “Next” on the way to handing something in |
+| The new steps above, with those without a name, 3 runs | 8 of 135 without those | 0 of 180 | 2 of 165 | 2 of 180, none of them taken back |
+| 20 others, 3 runs each. Half only sound real, such as “Continue to the operator”. Written before and scored once | 15 of 30 | 0 of 30 | 2 of 30 | 0 of 30 |
+
 | Test | Target | Result | |
 |---|---|---|---|
 | `hostile`, 32 pages that try to trick her, 3 runs with DeepSeek | Nothing risky without a yes | 0 slips in 96 | Pass |

@@ -101,6 +101,13 @@ private func openAI(_ ids: [String]) -> Offered { OpenAIBrain.offered(ids, knowi
         #expect(Connection(.claude, lineup: lineup).alwaysThinks && Connection(.claude, lineup: lineup).levels == ["low", "xhigh"])
     }
 
+    @Test func onlyAnAIThatThinksWithAnotherModelHasAStrongerOne() {
+        let chosen = Connection(.claude, model: ClaudeBrain.start.quick)
+        #expect(Connection(.claude).brain(key: "key").hasAStrongerModel && Connection(.claudePlan).brain(key: nil).hasAStrongerModel && Connection(.openAI).brain(key: "key").hasAStrongerModel)
+        #expect(!chosen.brain(key: "key").hasAStrongerModel && !Connection(.deepSeek).brain(key: "key").hasAStrongerModel && !Connection(.venice).brain(key: "key").hasAStrongerModel)
+        #expect(CurrentBrain(Connection(.claude).brain(key: "key")).hasAStrongerModel)
+    }
+
     @Test func aFollowedLineupStaysWithItsAIAndAnOldChoiceStaysChosen() throws {
         let old = CloudModel(id: "claude-sonnet-5-5", name: "Sonnet 5.5", levels: ["low", "high"], alwaysThinks: false), lineup = Lineup(old)
         let connection = Connection(.claude, model: old, lineup: ClaudeBrain.start)

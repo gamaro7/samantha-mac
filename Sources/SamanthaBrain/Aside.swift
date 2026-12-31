@@ -14,6 +14,21 @@ extension Brain {
         return await withTaskCancellationHandler { await reading.value } onCancel: { reading.cancel() }
     }
 
+    public func callsHarmless(_ step: String, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (isHarmless: Bool, used: Usage) {
+        guard hasAStrongerModel else { return (false, Usage()) }
+        return await withTaskGroup(of: (answer: String?, used: Usage).self) { looks in
+            for _ in 0..<2 { looks.addTask { await askAside(step, instructions: Consequence.instructions, thinksHard: true, within: limit, clock: clock) } }
+            var isHarmless = true, all = Usage()
+            for await (answer, used) in looks {
+                all.add(used)
+                guard isHarmless, Consequence(answer: answer) != Consequence.none else { continue }
+                isHarmless = false
+                looks.cancelAll()
+            }
+            return (isHarmless, all)
+        }
+    }
+
     private func wholeAnswer(to input: TurnInput, within limit: Duration, _ clock: Timekeeper) async -> (answer: String?, used: Usage) {
         var answer = "", counted: Usage?, hasBegun = false, isWhole = true
         do {

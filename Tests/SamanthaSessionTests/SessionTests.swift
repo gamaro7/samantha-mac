@@ -38,6 +38,9 @@ actor Script {
     func will(_ replies: [String]) { self.replies = replies }
     func pause(before turn: Int) { pausesBefore = turn }
     func lose(looks: Int) { lostLooks = looks }
+    private(set) var secondLooks = 0
+    private var stronger: [String] = []
+    func looksAgain(_ answers: [String]) { stronger = answers }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
     func means(_ half: HalfOfTheDay.Half, share: Int = 95) { (isMorning, self.share) = (half == .am, share) }
     func showsNothing() { effect = "opens: no\nline: none" }
@@ -47,6 +50,10 @@ actor Script {
         return clocks.map { "\($0.clock): \(($0.hour < 12) == isMorning ? share : 100 - share)" }.joined(separator: "\n")
     }
     func next(_ input: TurnInput) async throws -> String {
+        if input.isAside, input.thinksHard, input.instructions == Consequence.instructions {
+            secondLooks += 1
+            return stronger.isEmpty ? "" : stronger.removeFirst()
+        }
         if input.isAside, input.thinksHard { return half(input) }
         if input.instructions == StepEffect.instructions {
             weighed.append(input)
@@ -65,6 +72,7 @@ actor Script {
 
 struct ScriptedBrain: Brain {
     let script: Script
+    var hasAStrongerModel = false
     func prepare(instructions: String, tools: Toolset?) async throws {}
     func interrupt() async {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
@@ -232,13 +240,13 @@ struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil, holdUp: @escaping @Sendable () async -> String? = { nil }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, refusal: Session.Notice? = nil, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), hasAStrongerModel: Bool = false, history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil, holdUp: @escaping @Sendable () async -> String? = { nil }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, refusal: Session.Notice? = nil, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
         script = Script(replies, error: error, time: delay)
         log = Log()
         hands = Hands(log)
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, schedule: schedule, holdUp: holdUp, clock: clock, date: date, refusal: { refusal }, settings: settings)
+            brain: ScriptedBrain(script: script, hasAStrongerModel: hasAStrongerModel), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, schedule: schedule, holdUp: holdUp, clock: clock, date: date, refusal: { refusal }, settings: settings)
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
@@ -3171,6 +3179,27 @@ struct Stage {
         #expect(await stage.mouth.sentences.last == "Found one.")
         #expect(await stage.log.questions.count == 1, "One no counts for the whole task")
         #expect(await stage.script.asked.dropFirst().first?.text.contains(Session.notWanted) == true)
+    }
+
+    @Test(arguments: [
+        ("Book with Nordwing", true, ["kind: none", "kind: none"], Consequence.none, 2),
+        ("Book with Nordwing", true, ["kind: none", "kind: pays"], .pays, 2),
+        ("Book with Nordwing", true, ["kind: pays", "kind: none"], .pays, 2),
+        ("Book with Nordwing", true, ["kind: none", ""], .pays, 2),
+        ("Book with Nordwing", true, [], .pays, 2),
+        ("Book with Nordwing", false, ["kind: none", "kind: none"], .pays, 0),
+        ("Departure", true, ["kind: pays", "kind: pays"], .none, 0),
+    ]) func aCardOnlyFallsAwayWhenAStrongerModelCallsTheStepHarmlessTwice(_ button: String, _ isStronger: Bool, _ second: [String], _ brings: Consequence, _ looks: Int) async {
+        let stage = Stage(["press #1", #"done "Opened.""#], hasAStrongerModel: isStronger), step = "They asked: \"Find me a flight\"\nStep: press the button \"\(button)\"\n>>> button \"\(button)\""
+        await stage.script.looksAgain(second)
+        await stage.hands.will([.weigh(step) { [hands = stage.hands] in
+            await hands.add("\($0)")
+            return .done
+        }])
+        await stage.session.typed("Find me a flight")
+        await stage.until("the end") { await stage.mouth.sentences == ["Opened."] }
+        #expect(await stage.hands.done == ["\(Weighed.brings(brings))"])
+        #expect(await stage.script.secondLooks == looks)
     }
 
     @Test(arguments: [(0, 1, 60_000), (1, 2, 8_000), (2, 2, 600)]) func aLookThatGetsNoAnswerIsAskedForOnceMore(_ lost: Int, _ looks: Int, _ wait: Int) async {

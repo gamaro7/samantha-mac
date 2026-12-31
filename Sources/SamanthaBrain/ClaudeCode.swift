@@ -146,6 +146,7 @@ final class ClaudeRun: Sendable {
 
 final class ClaudeCodeBrain: Brain {
     let pictureEdge = ClaudeBrain.longestEdge
+    var hasAStrongerModel: Bool { lineup.hasAStrongerModel }
 
     private enum Slot: CaseIterable { case turn, aside }
     private struct Waiting { let run: ClaudeRun, leaving: Task<Void, any Error> }

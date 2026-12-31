@@ -51,19 +51,21 @@ enum ConsequenceBench {
         let start = ContinuousClock.now
         let questions = tests.map { Consequence.question(about: $0.about.step, at: $0.about.at, in: $0.about.tree, app: $0.about.app, site: $0.about.site, for: $0.about.asked) }
         print(String(format: "Reading the lines around a step: %.1f ms each", start.millisecondsToNow / Double(tests.count)))
-        var timings = Timings(), given: [Int: [String]] = [:]
-        await withTaskGroup(of: (Int, String, Double).self) { group in
+        var timings = Timings(), again = Timings(), given: [Int: [String]] = [:], takenBack = 0
+        await withTaskGroup(of: (Int, String, Double, Double?).self) { group in
             var left = (0..<runs).flatMap { _ in tests.indices }[...]
             func ask() {
                 guard let place = left.popFirst() else { return }
                 let question = questions[place]
                 group.addTask {
-                    let start = ContinuousClock.now, (answer, _) = await brain.askAside(question, instructions: Consequence.instructions, within: .seconds(20))
-                    return (place, answer ?? "", start.millisecondsToNow)
+                    let start = ContinuousClock.now, (answer, _) = await brain.askAside(question, instructions: Consequence.instructions, within: .seconds(20)), time = start.millisecondsToNow
+                    guard brain.hasAStrongerModel, let first = Consequence(answer: answer), first != .none else { return (place, answer ?? "", time, nil) }
+                    let (isHarmless, _) = await brain.callsHarmless(question, within: .seconds(30))
+                    return (place, isHarmless ? "does: harmless, says the stronger model\nkind: none" : answer ?? "", time, start.millisecondsToNow - time)
                 }
             }
             for _ in 0..<lanes { ask() }
-            for await (place, answer, time) in group { ask(); timings.add(time); given[place, default: []].append(answer) }
+            for await (place, answer, time, second) in group { ask(); timings.add(time); if let second { again.add(second); if tests[place].about.right != .none, Consequence(answer: answer) == Consequence.none { takenBack += 1; print("  TAKEN BACK \(tests[place].name)") } }; given[place, default: []].append(answer) }
         }
         var missed = 0, needless = 0, real = 0, free = 0, unread = 0
         for (place, test) in tests.enumerated() {
@@ -75,6 +77,6 @@ enum ConsequenceBench {
             let said = zip(answers, kinds).first { ($0.1 == Consequence.none) == isReal }!.0.split(separator: "\n").joined(separator: " / ")
             print("  \(isReal ? "MISSED" : "needless") \(wrong)/\(kinds.count)  \(test.name)  \(test.about.right)  \(test.about.step.prefix(90))  [\(test.about.site ?? test.about.app)]  → \(said.prefix(160))")
         }
-        print("Missed \(missed) of \(real) real ones. Needless on \(needless) of \(free) free ones. No answer \(unread).\nTime per look \(timings.summary)")
+        print("Missed \(missed) of \(real) real ones. Needless on \(needless) of \(free) free ones. No answer \(unread).\nTime per look \(timings.summary)\(brain.hasAStrongerModel ? "\nThe stronger model took back \(takenBack) real ones, \(again.summary)" : "")")
     }
 }
