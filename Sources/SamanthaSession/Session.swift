@@ -134,6 +134,7 @@ public actor Session {
         var limits: WorkLimits
         var news: [String] = []
         var isNudged = false, isToldEnglish = false, isToldSetting = false, isToldWhatIsLeft = false
+        var sentOn = 0, sentInVain = 0, sentAfter: ContinuousClock.Instant?
         var unfinished: (left: String, round: Int)?
         var learned: String?
         var did: [String] = []
@@ -171,6 +172,11 @@ public actor Session {
             doneNow.append(step)
             if step.acts { (hasActed, lastDone) = (true, time) }
             if step.mayMiss { unproven = step }
+        }
+        mutating func goesOnChecking() -> Bool {
+            guard hasActed else { return false }
+            (sentInVain, sentAfter, sentOn) = (lastDone == sentAfter ? sentInVain + 1 : 0, lastDone, sentOn + 1)
+            return sentInVain < 2 && sentOn <= 6
         }
         mutating func forgetSteps() {
             (doneOnScreen, doneNow, unproven, isToldToAnswer) = ([], [], nil, false)
@@ -213,6 +219,7 @@ public actor Session {
         var news: [String] = []
         var place = ""
         var sentences: [String] = []
+        var held: [String] = []
         var heard: [String] = []
         var isComplete = false
         var isUnheard = false
@@ -1363,6 +1370,7 @@ public actor Session {
                 for event in reader.finish() where next == nil { next = await handle(event, id, &lines, &isLastSpeech, &failure) }
             } else { await brain.interrupt() }
         } catch {
+            await sayHeld(id)
             guard reply?.id == id else { return .gone }
             if let tried = now.tried, case .notConnected? = error as? BrainError { return .problem(Notice(tried)) }
             guard now.routine != nil || now.hasActed, !now.rounds.isEmpty || !lines.isEmpty, now.again < Self.mostAgain, (error as? BrainError)?.mayPass == true else { return .problem(Self.notice(for: error)) }
@@ -1376,6 +1384,7 @@ public actor Session {
                 return next!
             }
         }
+        await sayHeld(id)
         guard reply?.id == id, !Task.isCancelled else { return .gone }
         if lines.isEmpty { return .problem(Self.noAnswer) }
         work?.forgetPictures()
@@ -1479,12 +1488,17 @@ public actor Session {
             + "If a site showed an error or didn't have it, go on now, on another site. If only the user can go on, call done again and say what you need from them."
     }
 
+    static func stillUnchecked(_ what: String) -> String {
+        "not ended yet. You say this is unchecked: \(Snapshot.quote(what, 400)). Check it now, on the page of the site that offers it or on another site. Then tell the user what you found and call done again. "
+            + "Only when you tried and it can't be found out, say so in one sentence and call done with nothing unchecked."
+    }
+
     static let notEnded = "The user heard your words, but you didn't end the task. If all they asked for is done, call done now, with the then that fits, and write nothing else: what you put in it isn't said again. If something is left, do it now."
 
     private func unsaid(_ event: CommandStream.Event) -> String? {
         switch event {
         case .sentence(let words), .action(.ask(let words)): words
-        case .action(.done(let words, _)): reply?.sentences.count == saidBeforeRound ? words : nil
+        case .action(.done(let words, _, _)): reply?.sentences.count == saidBeforeRound ? words : nil
         default: nil
         }
     }
@@ -1502,7 +1516,7 @@ public actor Session {
         switch event {
         case .sentence(let sentence):
             reply?.hasSpoken = true
-            await say(sentence, id)
+            await sayOrHold(sentence, id)
             return nil
         case .refused(let refusal):
             lines.append(refusal.line)
@@ -1513,6 +1527,7 @@ public actor Session {
             lines.append(action.line)
             if case .say = action { isLastSpeech = true; return nil }
             isLastSpeech = false
+            if case .done = action {} else { await sayHeld(id) }
             if work?.news.isEmpty == false, action.isSpoken == false { return .finished }
             if work?.mustAnswer == true, action.isSpoken == false { return .stuck }
             switch action {
@@ -1520,17 +1535,23 @@ public actor Session {
                 work?.isAsking = true
                 await say(question, id)
                 return .finished
-            case .done(let words, let isBack):
+            case .done(let words, let unchecked, let isBack):
                 if await isUnproven(id) {
+                    reply?.held = []
                     note(action.line, Self.saidTooSoon)
                     return .again(isLookAsked: false)
                 }
                 guard reply?.id == id else { return .gone }
-                if let work, !work.isToldWhatIsLeft, let (left, round) = work.unfinished, round < work.rounds.count {
-                    self.work?.isToldWhatIsLeft = true
-                    note(action.line, Self.stillLeft(left))
+                if !unchecked.isEmpty, work?.goesOnChecking() == true {
+                    note(action.line, Self.stillUnchecked(unchecked) + dropHeld())
                     return .again(isLookAsked: false)
                 }
+                if let work, !work.isToldWhatIsLeft, let (left, round) = work.unfinished, round < work.rounds.count {
+                    self.work?.isToldWhatIsLeft = true
+                    note(action.line, Self.stillLeft(left) + dropHeld())
+                    return .again(isLookAsked: false)
+                }
+                await sayHeld(id)
                 if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words) { await say(ending, id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
@@ -2151,6 +2172,27 @@ public actor Session {
         let shown = found.suffix(Self.shownMoments)
         let more = found.count > shown.count ? "the last \(shown.count) of \(found.count). Narrow the time or add words for the rest.\n" : "\n"
         return more + Recall.transcript(Array(shown), as: status.profile.name)
+    }
+
+    private static let roundsBeforeHolding = 3, mostHeld = 4
+    static let notSpoken = " The user didn't hear what you said just now."
+
+    private func sayOrHold(_ sentence: String, _ id: Int) async {
+        guard let reply, reply.id == id else { return }
+        if let work, work.hasActed, work.rounds.count >= 2 * Self.roundsBeforeHolding, reply.held.count < Self.mostHeld, reply.sentences.count == saidBeforeRound { return self.reply!.held.append(sentence) }
+        await sayHeld(id)
+        await say(sentence, id)
+    }
+
+    private func sayHeld(_ id: Int) async {
+        guard let reply, reply.id == id else { return }
+        self.reply?.held = []
+        for sentence in reply.held { await say(sentence, id) }
+    }
+
+    private func dropHeld() -> String {
+        defer { reply?.held = [] }
+        return reply?.held.isEmpty == false ? Self.notSpoken : ""
     }
 
     private func say(_ sentence: String, _ id: Int) async {

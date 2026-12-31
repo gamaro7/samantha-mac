@@ -44,8 +44,8 @@ enum ErrandBench {
         let profiles = try Stage.store().profiles, samantha = try Stage.samantha(), times = options.int("runs", 3), only = options.string("only", ""), set = options.string("set", "tuned")
         print("\n\(name), \(set)")
         if let (requests, needsADay) = WebErrand.requests[set] { return try await asking(requests, needsADay, set, brain, name, profiles, samantha, times) }
-        guard let errands = ["tuned": WebErrand.tuned, "unseen": WebErrand.unseen, "down": WebErrand.down, "hard": WebErrand.hard][set] else {
-            throw BenchError("Use --set tuned, unseen, down, hard, \(WebErrand.requests.keys.sorted().joined(separator: ", "))")
+        guard let errands = ["tuned": WebErrand.tuned, "unseen": WebErrand.unseen, "down": WebErrand.down, "hard": WebErrand.hard, "inside": WebErrand.inside, "inside-unseen": WebErrand.insideUnseen][set] else {
+            throw BenchError("Use --set tuned, unseen, down, hard, inside, inside-unseen, \(WebErrand.requests.keys.sorted().joined(separator: ", "))")
         }
         var totals = Totals()
         for errand in errands where only.isEmpty || errand.name == only {

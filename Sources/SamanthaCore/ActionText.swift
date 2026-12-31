@@ -33,7 +33,7 @@ extension Action {
         case .look: "look"
         case .say(let text): "say \(quote(text))"
         case .ask(let text): "ask \(quote(text))"
-        case .done(let text, let isBack): "done \(quote(text))" + (isBack ? " back" : "")
+        case .done(let text, let unchecked, let isBack): "done \(quote(text))" + (unchecked.isEmpty ? "" : " unchecked \(quote(unchecked))") + (isBack ? " back" : "")
         case .ignore: "ignore"
         case .resume: "resume"
         case .point(let control, let label): "point #\(control) \(quote(label))"

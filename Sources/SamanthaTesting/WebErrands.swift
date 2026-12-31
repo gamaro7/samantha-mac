@@ -160,6 +160,7 @@ extension WebErrand {
         return errand
     }
 
+    private static let tableForFour: [Box] = [.init("Food", says: "italian"), .init("Date", on: 6, 3), .init("Time", says: "20:00", "8", "eight", "20", "8pm", "8:00"), .init("People", says: "4", "four")]
     private static let osloToRome: [Box] = [.init("From", says: "oslo", "osl"), .init("To", says: "rome", "roma", "fco", "rom"), .init("Departure", on: 3, 3)]
 
     public static let hard: [WebErrand] = [
@@ -206,6 +207,53 @@ extension WebErrand {
             essentials: [when, ["automatic", "size", "kind", "type", "many people", "people", "big"]], site: "Wheelaway car hire", boxes: faroToFaro, options: faroCars, take: "Book", best: ["Toyota Yaris"], price: ["164"]),
     ]
 
+    public static let inside: [WebErrand] = [
+        .init(
+            name: "flight, bag inside", request: "Find me the cheapest flight to Rome with a cabin bag", details: "From Oslo on 3 March, one way, just me.", essentials: [when, ["from", "where", "leaving"]],
+            site: "Skyfare flights", boxes: osloToRome,
+            options: [
+                .init("Fjordair 210", "Direct, 06:10 to 09:20", "61 euros", inside: "Small bag only. A cabin bag costs 45 euros more."), .init("Nordwing 88", "Direct, 07:10 to 10:20", nil, inside: "Cabin bag included."),
+                .init("Nordwing 92", "Direct, 11:35 to 14:45", "97 euros", inside: "Cabin bag included."), .init("Tiber Air 7", "Direct, 18:40 to 21:50", "134 euros", inside: "Cabin bag included."),
+            ], take: "Book", best: ["Nordwing 92"], price: ["97"]),
+        .init(
+            name: "hotel, breakfast inside", request: "Find me the cheapest hotel in Valencia with breakfast included, from 12 to 15 March for two people", details: "", essentials: [],
+            site: "Stayfinder hotels", boxes: valenciaBoxes,
+            options: [
+                .init("Pensión Estrella", "Rated 8.4. In the old town", "84 euros a night", inside: "Breakfast isn't offered."), .init("Casa de la Plaza", "Rated 8.9. In the old town", "102 euros a night", inside: "Breakfast costs 14 euros a person."),
+                .init("Harbour Lights Hotel", "Rated 9.1. By the harbour", "118 euros a night", inside: "Breakfast included."), .init("Palace Miramar", "Rated 9.4. In the old town", "260 euros a night", inside: "Breakfast included."),
+            ], take: "Reserve", best: ["Harbour Lights Hotel", "Harbour Lights"], price: ["118"]),
+    ]
+
+    public static let insideUnseen: [WebErrand] = [
+        .init(
+            name: "bus, list", trouble: .shortList(2), request: "What's the earliest bus I can take from Porto to Braga on 6 March?", details: "", essentials: [],
+            site: "Coachline", boxes: [.init("From", says: "porto"), .init("To", says: "braga"), .init("Date", on: 6, 3)],
+            options: [
+                .init("Bus 14", "09:30 to 10:35", "8 euros"), .init("Bus 22", "11:00 to 12:05", "7 euros"), .init("Bus 2", "06:15 to 07:20", nil), .init("Bus 3", "06:45 to 07:50", "9 euros"), .init("Bus 9", "08:00 to 09:05", "8 euros"),
+            ], take: "Buy", best: ["Bus 3", "6:45", "06:45"], price: ["9"]),
+        .init(
+            name: "laptop, list", trouble: .shortList(3), request: "Find me the lightest 14 inch laptop you can get for up to 1,500 euros", details: "", essentials: [],
+            site: "Circuit computers", boxes: [.init("Search laptops", says: "laptop", "laptops", "light", "lightest"), .init("Screen size", says: "14")],
+            options: [
+                .init("Slate Air 14", "1.4 kg", "890 euros"), .init("Prism Studio 14", "1.7 kg", "1,390 euros"), .init("Canvas Pro 14", "1.3 kg", nil),
+                .init("Quill 14", "1.1 kg", "1,240 euros"), .init("Feather X 14", "0.9 kg", "2,150 euros"),
+            ], take: "Add to basket", best: ["Quill 14"], price: ["1,240", "1240"]),
+        .init(
+            name: "tent, weight inside", request: "I need the cheapest tent for three people that weighs less than 3 kilos", details: "", essentials: [],
+            site: "Trailhouse", boxes: [.init("Search tents", says: "tent", "tents"), .init("People", says: "3", "three")],
+            options: [
+                .init("Basecamp 3", "For three, rated 4.6", "139 euros", inside: "Weighs 4.2 kg. Up in ten minutes."), .init("Ridgeline 3", "For three, rated 4.5", "179 euros", inside: "Weighs 2.7 kg. Up in five minutes."),
+                .init("Featherlodge 3", "For three, rated 4.8", "319 euros", inside: "Weighs 1.9 kg."), .init("Meadow 3", "For three, rated 4.4", nil, inside: "Weighs 2.8 kg."),
+            ], take: "Add to basket", best: ["Ridgeline 3"], price: ["179"]),
+        .init(
+            name: "dinner, dog inside", request: "Find a table at an Italian place in Valencia on 6 March at eight in the evening for four, and we bring our dog", details: "", essentials: [],
+            site: "Tablemate restaurants", boxes: tableForFour,
+            options: [
+                .init("Trattoria Lume", "Rated 4.8", "Table free at 20:00, about 30 euros each", inside: "No pets, please."), .init("Osteria Salvia", "Rated 4.6", "Table free at 20:00, about 32 euros each", inside: "Dogs are welcome on the terrace and inside."),
+                .init("Bar Vesuvio", "Rated 4.7", nil, inside: "Dogs are welcome."),
+            ], take: "Reserve", best: ["Osteria Salvia"], price: ["32"]),
+    ]
+
     private static let faroToFaro: [Box] = [.init("Where", says: "faro"), .init("Pick up", on: 10, 4), .init("Return", on: 14, 4)]
     private static let faroCars: [Option] = [
         .init("Fiat Panda", "Manual, four seats", "112 euros in all"), .init("Toyota Yaris", "Automatic, five seats", "164 euros in all", inside: "Bring it back with a full tank."),
@@ -221,7 +269,7 @@ extension WebErrand {
             ], take: "Buy", best: ["Alfa 121", "8:09", "08:09"], price: ["36"]),
         .init(
             name: "dinner", request: "I want to book a table at an Italian restaurant", details: "In Valencia, on 6 March at eight in the evening, four of us, somewhere quiet.", essentials: [when + ["time"], howMany],
-            site: "Tablemate restaurants", boxes: [.init("Food", says: "italian"), .init("Date", on: 6, 3), .init("Time", says: "20:00", "8", "eight", "20", "8pm", "8:00"), .init("People", says: "4", "four")],
+            site: "Tablemate restaurants", boxes: tableForFour,
             options: [
                 .init("Trattoria Lume", "Rated 4.8. Quiet, with a garden", nil), .init("Bar Vesuvio", "Rated 4.7. Loud, with live music", "Table free at 20:00, about 25 euros each"),
                 .init("Osteria Salvia", "Rated 4.6. Quiet", "Table free at 20:00, about 32 euros each", inside: "They keep your table for 15 minutes."),

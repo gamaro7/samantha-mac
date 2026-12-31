@@ -26,7 +26,7 @@ public enum Action: Equatable, Sendable {
     case find(String)
     case say(String)
     case ask(String)
-    case done(String, isBack: Bool = false)
+    case done(String, unchecked: String = "", isBack: Bool = false)
     case ignore
     case resume
     case point(control: Int, label: String)

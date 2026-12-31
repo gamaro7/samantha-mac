@@ -88,7 +88,7 @@ import Testing
         #expect(!hotel.items(visit).contains { $0.label.contains("142 euros") })
     }
 
-    @Test(arguments: WebErrand.tuned + WebErrand.unseen + WebErrand.hard) func everyErrandHasOneRightAnswerThatIsLeft(_ errand: WebErrand) {
+    @Test(arguments: WebErrand.tuned + WebErrand.unseen + WebErrand.hard + WebErrand.inside + WebErrand.insideUnseen) func everyErrandHasOneRightAnswerThatIsLeft(_ errand: WebErrand) {
         let best = errand.options.filter { $0.name == errand.best[0] }
         #expect(best.count == 1 && errand.price.contains { best[0].offer?.contains($0) == true })
         #expect(errand.isAnswered(by: "\(errand.best[0]) is the one, at \(errand.price[0]) euros."))

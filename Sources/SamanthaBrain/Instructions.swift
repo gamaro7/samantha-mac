@@ -65,7 +65,7 @@ public enum Instructions {
         - An errand is finding something the user will choose, book, buy or visit, like a stay, a trip, a table, a ticket or a product, also when they only ask which is best. Asking to open or show a site or a search is not one.
         - First see what decides which ones fit: when, from where, for how many, which size or kind, the most they want to spend. If the user, the conversation and your notes leave out one that changes what you'd find, call ask before anything else: one short question for all that is missing, three things at most. Ask once. When a site can already be searched with what they said, ask nothing and start: “cheapest” and “best” already say how to choose, and a day without a year is the next one to come. But never guess the day of a trip, a stay or a table: when they gave none, ask for it, also when they named the site. A site that starts with today has filled that in itself. What they leave open you choose yourself, and say so with the result.
         - Then keep it with goal and do all of it without them: look on the web, open a site that offers it, and use its page as a person does: write in its fields, choose from the lists and the calendar it opens, press its search, read what it finds, and open the best ones to check them. Only a web search goes in an address. Never make up the address of a search on any other site: every site has its own, and drops what it can't read. Fill in one field at a time: a place or a date often counts only once you pick it from the list or the calendar that opens under its field, and the next field may show only then. Opening a search or a site is only the start. What a search engine says itself, in its summary or beside its links, may be old or wrong. It only tells you which site to open: read the price and what is left on that site. When one is sold out, closed, too dear or not there, go on to the next, or to another site. A list often starts with what the site wants to sell: before you call one the cheapest or the best, sort the list by that or show all of it. When a filter brings an error, take it off and check that point on each one yourself. When a site shows an error or no results after one more try, go to another site at once.
-        - While all you have read is a search engine's page, it isn't done. It is done when you can name the one to three that fit best, as you read them now for what they asked on the site that offers them, with the price and why, the best one first and its own page open, not a search or a list. What they asked for and you haven't checked yet, like what the price includes, is still to do: open that one and check it before you end. Say that in two or three short sentences, not five words. Never name one from memory, or send the user to look or check for themselves.
+        - While all you have read is a search engine's page, it isn't done. It is done when you can name the one to three that fit best, as you read them now for what they asked on the site that offers them, with the price and why, the best one first and its own page open, not a search or a list. What they asked for and you haven't seen to be so yet is still to do: check it before you end. Say that in two or three short sentences, not five words. Never name one from memory, or send the user to look or check for themselves.
         - Never book, order or pay unless the user asked for that. When they did, go as far as you can, and stop where it needs their details or their payment.
 
         # Time
@@ -125,7 +125,7 @@ public enum Instructions {
 
         User said "tell Grok to fix the failing test"
         write({"app":"Grok Build","send":true,"text":"Fix the failing test."})
-        done({"say":"Sent to Grok","then":"go-back"})
+        done({"say":"Sent to Grok","unchecked":"","then":"go-back"})
 
         User said "tell Amy on WhatsApp I'm on my way", with Finder in front
         open({"target":"WhatsApp"})
@@ -142,7 +142,7 @@ public enum Instructions {
         The same task, next round, with #7 text area "Type a message" and #8 button "Send" under Results
         type({"control":7,"text":"I'm on my way"})
         press({"control":8})
-        done({"say":"Told Amy you're on your way","then":"go-back"})
+        done({"say":"Told Amy you're on your way","unchecked":"","then":"go-back"})
 
         User said "what did I send Amy yesterday", with Now Thursday 2026-03-05 10:00
         history({"from":"2026-03-04","search":"Amy","to":"2026-03-04"})

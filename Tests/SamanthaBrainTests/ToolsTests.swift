@@ -40,7 +40,8 @@ import Testing
         ("key", #"{"keys": "cmd+shift+t"}"#, "key cmd+shift+t"),
         ("menu", #"{"path": "File > Export"}"#, #"menu "File > Export""#),
         ("click", #"{"x": 10, "y": 20, "button": "double"}"#, "click 10 20 double"),
-        ("done", #"{"say": "Sent", "then": "stay"}"#, #"done "Sent""#), ("done", #"{"say": "Sent", "then": "go-back"}"#, #"done "Sent" back"#),
+        ("done", #"{"say": "Sent", "unchecked": "", "then": "stay"}"#, #"done "Sent""#), ("done", #"{"say": "Sent", "unchecked": "", "then": "go-back"}"#, #"done "Sent" back"#),
+        ("done", #"{"say": "61 euros", "unchecked": "the bag", "then": "stay"}"#, #"done "61 euros" unchecked "the bag""#),
         ("look", "{}", "look"),
         ("look", "", "look"),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-04T18:30", "search": "Amy"}"#, #"history 2026-03-02 2026-03-04T18:30 "Amy""#),
@@ -146,7 +147,7 @@ import Testing
     }
 
     @Test(arguments: [
-        ("done", #"{"say":"Sent"}"#, "then, one of go-back, stay"), ("done", #"{"say":"Sent","then":"leave"}"#, "then, one of go-back, stay"), ("write", #"{"app":"Notes","text":"Hi"}"#, "send"), ("press", #"{"control":"three"}"#, "control"),
+        ("done", #"{"say":"Sent","unchecked":""}"#, "then, one of go-back, stay"), ("done", #"{"say":"Sent","unchecked":"","then":"leave"}"#, "then, one of go-back, stay"), ("done", #"{"say":"Sent","then":"stay"}"#, "unchecked: "), ("write", #"{"app":"Notes","text":"Hi"}"#, "send"), ("press", #"{"control":"three"}"#, "control"),
         ("scroll", #"{"direction":"sideways","pixels":600}"#, "direction, one of up, down, left, right"), ("schedule_add", #"{"kind":"remind","text":"Call Amy","when":"at five","date":"2026-12-29","time":"17:00"}"#, "repeat, one of once, daily"),
         ("scroll", #"{"direction":"down","pixels":600,"pace":"quick"}"#, "pace, one of"),
     ])

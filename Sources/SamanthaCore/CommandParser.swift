@@ -116,8 +116,11 @@ public enum CommandParser {
         case "say": return give(one(rest, filled).map(Action.say), "use: say \"spoken reply\"")
         case "ask": return give(one(rest, filled).map(Action.ask), "use: ask \"question\"")
         case "done":
-            let isBack = rest.count == 2 && rest[1] == .word("back")
-            return give(one(isBack ? Array(rest.dropLast()) : rest, text).map { .done($0, isBack: isBack) }, "use: done \"summary\", then back if the user's own app comes back")
+            let isBack = rest.count > 1 && rest.last == .word("back"), said = isBack ? Array(rest.dropLast()) : rest
+            let unchecked = said.count == 3 && said[1] == .word("unchecked") ? text(said[2]) : nil
+            return give(
+                one(unchecked == nil ? said : Array(said.prefix(1)), text).map { .done($0, unchecked: unchecked ?? "", isBack: isBack) },
+                "use: done \"summary\", then unchecked \"what you didn't check\" if there is something, then back if the user's own app comes back")
         case "run": return give(one(rest, filled).map(Action.run), "use: run \"command\"")
         case "history":
             let usage = "use: history 2026-03-02 2026-03-02T18:00, then \"words\" if needed"

@@ -45,6 +45,7 @@ import Testing
         (#"say "Done.""#, .say("Done.")),
         (#"ask "Which one?""#, .ask("Which one?")),
         (#"done "Opened it""#, .done("Opened it")), (#"done "Sent it" back"#, .done("Sent it", isBack: true)),
+        (#"done "61 euros" unchecked "the bag""#, .done("61 euros", unchecked: "the bag")), (#"done "61 euros" unchecked "the bag" back"#, .done("61 euros", unchecked: "the bag", isBack: true)),
         (#"point #12 "Press this""#, .point(control: 12, label: "Press this")),
         ("circle 5 6 70", .circle(x: 5, y: 6, radius: 70)),
         ("arrow 1 2 3 4", .arrow(fromX: 1, fromY: 2, toX: 3, toY: 4)),

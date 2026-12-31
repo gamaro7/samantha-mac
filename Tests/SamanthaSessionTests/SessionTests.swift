@@ -3193,6 +3193,38 @@ struct Stage {
         #expect(asked.count == 1 + then.count && asked.count { $0.contains(Session.stillLeft("Compare the fares")) } == (then.count > 1 ? 1 : 0))
     }
 
+    @Test(arguments: [
+        ([#"done "It costs 61 euros." unchecked "the bag""#, "press #2", #"done "It costs 97 euros with the bag.""#], "It costs 97 euros with the bag.", 1),
+        ([#"done "It costs 61 euros." unchecked "the bag""#, #"done "It may cost more." unchecked "the bag""#, #"done "The site doesn't say what the bag costs." unchecked "the bag""#], "The site doesn't say what the bag costs.", 2),
+        ((2...5).flatMap { [#"done "It costs 61 euros." unchecked "the bag""#, "press #\($0)"] } + [#"done "It costs 97 euros with the bag.""#], "It costs 97 euros with the bag.", 4),
+        ((2...8).flatMap { [#"done "It costs 61 euros." unchecked "the bag""#, "press #\($0)"] }, "It costs 61 euros.", 6),
+        ([#"done "It costs 61 euros.""#], "It costs 61 euros.", 0),
+    ]) func sheChecksWhatSheSaysIsUnchecked(_ then: [String], _ last: String, _ times: Int) async {
+        let stage = Stage(["press #1"] + then)
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("Find me the cheapest flight to Rome with a bag")
+        await stage.until("the end") { await stage.mouth.sentences == [last] }
+        #expect(await stage.script.asked.count { $0.text.contains(Session.stillUnchecked("the bag")) } == times)
+    }
+
+    @Test func whatTurnsOutNotToBeTheEndIsNeverSpoken() async {
+        let given = #"say "It costs 61 euros. I haven't checked the bag."\#ndone "61 euros" unchecked "the bag""#
+        let stage = Stage(["press #1", "press #2", "press #3", given, #"say "I'll look at the bag."\#npress #4"#, #"say "One. Two. Three. Four. Five. With the bag it costs 97 euros."\#ndone "97 euros""#])
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("Find me the cheapest flight to Rome with a bag")
+        await stage.until("the end") { await stage.mouth.sentences.last == "With the bag it costs 97 euros." }
+        #expect(await stage.mouth.sentences == ["I'll look at the bag.", "One.", "Two.", "Three.", "Four.", "Five.", "With the bag it costs 97 euros."])
+        #expect(await stage.script.asked.count { $0.text.contains(Session.stillUnchecked("the bag") + Session.notSpoken) } == 1)
+    }
+
+    @Test func aLateSentenceWithoutAnEndIsSpoken() async {
+        let stage = Stage(["press #1", "press #2", "press #3", #"say "Almost there.""#, #"done "Open.""#])
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("Open the last one")
+        await stage.until("the end") { await stage.mouth.sentences.count >= 1 }
+        #expect(await stage.mouth.sentences.first == "Almost there.")
+    }
+
     private static func trains(_ field: String = "combo box", value: String = "", list: [String] = []) -> Snapshot {
         var screen = Snapshot(app: "Safari", window: "Trains", focused: 1, controls: [
             .init(1, field, "From", value: value), .init(2, "combo box", "To"), .init(3, "text field", "Name"),

@@ -705,6 +705,17 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | `errands --set undated-unseen`: 6 others | | 30 of 36. In 3 more she asked and waited, but in plain words. In 2 she looked up whether a bus exists at all, in 1 she opened the site first |
 | `errands --set dated-unseen`: 5 that need no question | | No needless question in 27 of 30, before the last change to the order of the sentences. In the other 3 she asked just after midnight which day “tomorrow” was |
 
+### Checking what the user asked for
+
+2027-01-01. She knows quite well what she hasn't checked, but used to end there: “I haven't confirmed the hand luggage”. Now ending an errand takes a word on which of the user's own wishes she hasn't seen to be true. “The cheapest” is such a wish too, and unchecked while the list has more to open. If there is one, she goes on. She may end when she tried nothing new since the last time, or after six times. It takes no extra question to the AI.
+
+A check of her result by the quick model of the AI was tried first, in two rounds. It sent her on in all 36 runs whose answer was right already, so it was dropped.
+
+| Errands, 3 runs each on DeepSeek and on a Claude plan with Sonnet 5.6 | Without | With |
+|---|---|---|
+| The cheapest flight, when the list shows 3 of 6, on the Claude plan, which the wording was settled on | 10 of 18 | 5 of 6 |
+| `errands --set inside-unseen`: 4 others, scored once. A bus and a laptop from a list that shows only its start, a tent whose weight and a restaurant whose word on dogs show only on their own page | 19 of 24 | 24 of 24 |
+
 ### Working on as long as she gets somewhere
 
 2026-12-31. No number of steps ends a job. A round gets her nowhere when the screen shows the same texts as 12 or more rounds ago, give or take 3, she read nothing new, and she did every step before. Rounds that wait don't count. The same single step over and over, beside a text never seen before, counts a fifth, because a “next month” button looks the same. After 4 such rounds she is told to try another way, after 10 she asks whether to go on, and anything new starts the count again.
@@ -1346,7 +1357,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `effects --connection … [--model …] [--runs 3] [--lanes 8]`: 120 controls, and whether using them would show in their window | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
-| `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|plain\|dated\|dated-unseen\|undated\|undated-unseen] [--runs 3] [--only NAME] [--show all]` | Key |
+| `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|inside\|inside-unseen\|plain\|dated\|dated-unseen\|undated\|undated-unseen] [--runs 3] [--only NAME] [--show all]` | Key |
 | `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
 | `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |

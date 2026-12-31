@@ -69,6 +69,7 @@ enum Tools {
     private static let all: [Tool] = [
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
         Tool(name: "done", about: "The task is finished.", fields: [Field(name: "say", kind: .text, about: "What the user hears now, if you said nothing yet. When they asked something, or wanted something read or listed, it is the answer itself with its names, times and numbers. They can’t see what you looked up, so never say just that you read or listed it. Otherwise it is the result in a few words, like Sent"),
+            Field(name: "unchecked", kind: .text, about: "On an errand, which of their own wishes you haven’t seen on the screen to be true for the one you name. That it is the cheapest, the best or the first is such a wish too, and unchecked while the list has more that you didn’t open. Nothing they never asked for. Empty when you saw it all, and for everything that isn’t an errand"),
             Field(name: "then", kind: .choice(Then.allCases.map(\.rawValue)), about: "Which app the user is in now. go-back: the app they were in comes back to the front, when they only wanted it done, like a message sent, a note or reminder added or a setting changed. stay: the app you are in stays in front, when they want to be in it: they asked to open, show, find, read, watch or play something, or you left something there for them to check, finish or send. Also stay when no app was needed"),
         ]),
         Tool(name: "ignore", about: "What the user said is meant for someone else, not you. Do nothing and say nothing."),
@@ -220,7 +221,7 @@ enum Tools {
         case "schedule_change": number("entry").map { .replan($0, text: text("text") ?? "", asked, isOn: given["on"] as? Bool) }
         case "schedule_delete": number("entry").map(Action.unplan)
         case "ask": text("question").map(Action.ask)
-        case "done": text("say").map { .done($0, isBack: text("then") == Then.goBack.rawValue) }
+        case "done": text("say").map { .done($0, unchecked: text("unchecked") ?? "", isBack: text("then") == Then.goBack.rawValue) }
         case "look": .look
         case "ignore": .ignore
         case "resume": .resume
@@ -276,7 +277,7 @@ enum Tools {
         switch action {
         case .say, .unlock: nil
         case .ask(let question): ("ask", ["question": question])
-        case .done(let words, let isBack): ("done", ["say": words, "then": (isBack ? Then.goBack : .stay).rawValue])
+        case .done(let words, let unchecked, let isBack): ("done", ["say": words, "unchecked": unchecked, "then": (isBack ? Then.goBack : .stay).rawValue])
         case .look: ("look", [:])
         case .ignore: ("ignore", [:])
         case .resume: ("resume", [:])
