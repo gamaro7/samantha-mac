@@ -3736,6 +3736,29 @@ struct Stage {
         #expect(history[1].text == Snapshot.did("Pressing New Note") + "\nsay \"Made a note.\"")
     }
 
+    @Test(arguments: [[2...9], [2...9, 11...18]]) func anAIThatStopsAnsweringInTheMiddleOfAJobIsAskedAgain(_ failures: [ClosedRange<Int>]) async {
+        let clock = HandClock(), stage = Stage(["press #1", "press #2", #"done "Done.""#], clock: clock.timekeeper)
+        for turns in failures { await stage.script.fail(turns, .unavailable) }
+        await stage.hear("Hey Samantha, make a new note")
+        await stage.until("she finishes") {
+            clock.advance(Session.beforeAgain)
+            return await stage.mouth.sentences == ["Done."]
+        }
+        #expect(await stage.hands.lines == ["press #1", "press #2"])
+        #expect(await stage.log.status?.notice == nil)
+    }
+
+    @Test func anAIThatStaysAwayEndsTheJobWithTheReason() async {
+        let clock = HandClock(), stage = Stage(["press #1"], clock: clock.timekeeper)
+        await stage.script.fail(2...100, .unavailable)
+        await stage.hear("Hey Samantha, make a new note")
+        await stage.until("a problem") {
+            clock.advance(Session.beforeAgain)
+            return await stage.log.status?.notice == "The AI isn’t answering right now."
+        }
+        #expect(await stage.script.asked.count == 1 + 2 * (Session.mostAgain + 1))
+    }
+
     @Test func whatDidntHappenIsNeverRememberedAsDone() async {
         let asked = { (stage: Stage) in await stage.until("a question") { await stage.log.questions == ["Really?"] } }
         for (outcome, ending, remembered) in [

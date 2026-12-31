@@ -1335,7 +1335,7 @@ public actor Session {
 
         saidBeforeRound = reply?.sentences.count ?? 0
         var reader = CommandStream(), lines: [String] = [], thoughts: [Thought] = [], next: Next?, isLastSpeech = true
-        var letters: Int?, isCounted = false
+        var letters: Int?, isCounted = false, isCutOff = false
         defer { if let letters, !isCounted { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
         do {
             answer: for try await event in brain.turn(input, patience: patience, clock: clock) {
@@ -1365,8 +1365,9 @@ public actor Session {
         } catch {
             guard reply?.id == id else { return .gone }
             if let tried = now.tried, case .notConnected? = error as? BrainError { return .problem(Notice(tried)) }
-            guard now.routine != nil, !now.rounds.isEmpty || !lines.isEmpty, now.again < Self.mostAgain, (error as? BrainError)?.mayPass == true else { return .problem(Self.notice(for: error)) }
+            guard now.routine != nil || now.hasActed, !now.rounds.isEmpty || !lines.isEmpty, now.again < Self.mostAgain, (error as? BrainError)?.mayPass == true else { return .problem(Self.notice(for: error)) }
             work?.again += 1
+            isCutOff = true
             try? await clock.sleep(Self.beforeAgain)
             guard reply?.id == id else { return .gone }
             next = .again(isLookAsked: isLookAsked)
@@ -1382,6 +1383,7 @@ public actor Session {
         if now.closing == .asked { work?.closing = .over }
         work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"), thoughts: thoughts)]
         work?.limits.ended(failure, took: clock.now() - started - waited)
+        if !isCutOff { work?.again = 0 }
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }
         if now.hasActed, now.closing == .open, !now.mustAnswer {
