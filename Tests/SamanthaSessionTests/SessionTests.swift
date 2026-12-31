@@ -3290,6 +3290,19 @@ struct Stage {
         return screen
     }
 
+    @Test(arguments: [#"say "Bus 3 leaves at a quarter to seven.""#, #"done "Bus 3 leaves at a quarter to seven.""#, #"done """#]) func aTaskNeverEndsWithoutAWord(_ answer: String) async {
+        let stage = Stage(["press #1", #"done """#, answer])
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("Which bus leaves first?")
+        let heard = answer == #"done """# ? [] : ["Bus 3 leaves at a quarter to seven."]
+        await stage.until("she is asked for the answer once") {
+            let (asked, said) = (await stage.script.asked.count, await stage.mouth.sentences)
+            return asked == 3 && said == heard
+        }
+        let last = await stage.script.asked[2]
+        #expect(last.text.contains(Session.saidNothing) && last.mustAnswer)
+    }
+
     @Test func sheSeesTheListOfOneFieldBeforeSheFillsInTheNext() async {
         let stage = Stage([##"type #1 "Oslo"\##ntype #2 "Bergen""##, ##"type #3 "Amy"\##ntype #2 "Bergen""##, #"done "Okay.""#])
         await stage.hands.show(Self.trains())

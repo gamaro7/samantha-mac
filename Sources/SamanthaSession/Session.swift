@@ -1447,6 +1447,7 @@ public actor Session {
     static let checkEach = "The screen changed, but you did several steps, so see on it that each one worked before you say so."
     static let saidTooSoon = "not said yet. You wrote it before you could see whether it worked."
     static let elsewhere = "not done again. It doesn't work here, so leave this step. Go on with the task another way: another control, another page or another site. Only when nothing else is left, tell the user what is missing."
+    static let saidNothing = "The user heard nothing from you yet. Tell them the answer, or what you did."
     static let saidNo = "The user said no to your last step, so it isn't done and this task ends here. You already said that you left it. Tell them now, in one or two short sentences, what you found or did before it."
     static let tellNow = "not done again, and this task ends here. Tell the user now, in one or two short sentences, what is done and plainly what isn't."
     static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
@@ -1567,6 +1568,11 @@ public actor Session {
                     return .again(isLookAsked: false)
                 }
                 await sayHeld(id)
+                if words.isEmpty, reply?.sentences.isEmpty == true, work?.closing != .asked, work?.hasToldTheTime == false, work?.isToldToAnswer == false {
+                    work?.isToldToAnswer = true
+                    note(action.line, Self.saidNothing)
+                    return .again(isLookAsked: false)
+                }
                 if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words) { await say(ending, id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
