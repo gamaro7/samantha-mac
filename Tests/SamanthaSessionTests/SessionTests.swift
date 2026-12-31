@@ -159,9 +159,9 @@ struct Stage {
         private var changesAt = Int.max, outlines: [[UInt8]] = []
         func changeTheScreen(atLook look: Int) { changesAt = look }
         func willLook(_ outlines: [[UInt8]]) { self.outlines = outlines }
-        private var isChanging = false, isRewording = false, isGoingBackAndForth = false, isFocusing = false, windows: [String] = []
+        private var lastToChange = 0, isRewording = false, isGoingBackAndForth = false, isFocusing = false, windows: [String] = []
         func willShow(_ windows: [String]) { self.windows = windows }
-        func changeScreenEachStep() { isChanging = true }
+        func changeScreenEachStep(until step: Int = .max) { lastToChange = step }
         func changeOnlyTheTextEachStep() { isRewording = true }
         func goBackAndForthEachStep() { isGoingBackAndForth = true }
         func moveTheFocusEachStep() { isFocusing = true }
@@ -185,7 +185,7 @@ struct Stage {
         }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
             lines.append(action.line)
-            if isChanging {
+            if lines.count <= lastToChange {
                 screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)"))
                 screen.texts.append(lines.count)
             }
@@ -1282,6 +1282,16 @@ struct Stage {
         #expect(asked.map(\.mustAnswer) == [false, false, false, true])
         #expect(asked[3].text.contains("press #1: \(Session.tellNow)") && asked[3].text.hasSuffix(Session.inWords))
         #expect(await !stage.log.moments.contains { $0.contains("failed") })
+    }
+
+    @Test(arguments: [("press #8", "press #8", false), ("press #7", "press #7", true)]) func inALongJobSheTriesElsewhereBeforeSheHasToAnswer(_ next: String, _ last: String, _ mustAnswer: Bool) async {
+        let stage = Stage((1...6).map { "press #\($0)" } + ["press #7", "press #7", "press #7", next] + [#"say "It is done.""#, #"done "It is done.""#])
+        await stage.hands.changeScreenEachStep(until: 6)
+        await stage.session.typed("Find me the cheapest flight to Rome")
+        await stage.until("the answer") { await stage.mouth.sentences.contains("It is done.") }
+        let asked = await stage.script.asked
+        #expect(asked.count { $0.text.contains("press #7: \(Session.elsewhere)") } == 1)
+        #expect(await stage.hands.lines.last == last && asked.contains(where: \.mustAnswer) == mustAnswer)
     }
 
     @Test func whatTheUserAddsLiftsTheWordToAnswerNow() async {

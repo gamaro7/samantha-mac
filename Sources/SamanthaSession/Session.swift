@@ -150,7 +150,7 @@ public actor Session {
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = [], lastDone: ContinuousClock.Instant?
         var asked: [Action] = [], looks = Looks(), lastNew = 0
-        var unproven: Action?, told: [Action] = [], silent: [Action] = [], missed: [Action] = [], isAgreed = false, isToldToAnswer = false
+        var unproven: Action?, told: [Action] = [], insisted: [Action] = [], silent: [Action] = [], missed: [Action] = [], isAgreed = false, isToldToAnswer = false
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
         var avoided: [Action] = []
         var toldOnce: Set<Question> = []
@@ -1433,6 +1433,7 @@ public actor Session {
     }
     static let checkEach = "The screen changed, but you did several steps, so see on it that each one worked before you say so."
     static let saidTooSoon = "not said yet. You wrote it before you could see whether it worked."
+    static let elsewhere = "not done again. It doesn't work here, so leave this step. Go on with the task another way: another control, another page or another site. Only when nothing else is left, tell the user what is missing."
     static let tellNow = "not done again, and this task ends here. Tell the user now, in one or two short sentences, what is done and plainly what isn't."
     static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done once then. "
@@ -1724,9 +1725,12 @@ public actor Session {
 
     private func isTold(_ action: Action) -> Bool { work?.told.contains { action.repeats($0, on: shown) } == true }
 
+    private static let roundsOfALongJob = 6
+
     private func answerNow(insteadOf action: Action) -> Next {
-        work?.isToldToAnswer = true
-        work?.results.append(Snapshot.result(of: action.line, Self.tellNow))
+        let mayTryElsewhere = work.map { now in now.rounds.count >= 2 * Self.roundsOfALongJob && !now.insisted.contains { action.repeats($0, on: shown) } } == true
+        if mayTryElsewhere { work?.insisted.append(action) } else { work?.isToldToAnswer = true }
+        work?.results.append(Snapshot.result(of: action.line, mayTryElsewhere ? Self.elsewhere : Self.tellNow))
         return .again(isLookAsked: false)
     }
 
