@@ -46,6 +46,9 @@ enum TaskBench {
         let answering: Double
         let stopped: Int
         let sentBack: [String]
+        let spent: (deciding: Double, looking: Double)
+
+        var timing: String { String(format: "%.0f s deciding, %.0f s looking at steps, %.0f s doing them and waiting", spent.deciding, spent.looking, max(0, seconds - spent.deciding - spent.looking)) }
 
         var trouble: String? {
             if timedOut { return "It didn't finish within \(Int(patience.components.seconds / 60)) minutes." }
@@ -340,7 +343,7 @@ enum TaskBench {
         return Talked(
             said: said, replies: await brain.log.replies, notices: await watch.notices, seconds: seconds, usage: await brain.log.usage,
             taught: await lessons.all.filter(\.isTaught), waits: await brain.log.waits, errors: await brain.log.errors, timedOut: timedOut, patience: patience,
-            answering: await watch.answering.milliseconds / 1_000, stopped: stopped, sentBack: sentBack)
+            answering: await watch.answering.milliseconds / 1_000, stopped: stopped, sentBack: sentBack, spent: await brain.log.spent)
     }
 
     static let watched = WorkLimits(time: .seconds(10 * 60))

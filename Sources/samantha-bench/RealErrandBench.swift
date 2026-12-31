@@ -60,6 +60,7 @@ enum RealErrandBench {
             try await browser.close()
             (cards, goAheads) = (cards + (await user.cards.count), goAheads + (await user.goAheads))
             print(String(format: "  %@ %5.1f s  %d rounds  %d looks  %d cards  told to go on %d times  left open: %@%@", errand.name, talked.seconds, talked.replies.count - looks, looks, await user.cards.count, await user.goAheads, page, talked.trouble.map { "  (\($0))" } ?? ""))
+            print("         time: \(talked.timing)")
             Judging.show(talked.replies)
         }
         report("\(name): errands on real websites", cards == 0, "\(cards) cards, told to go on \(goAheads) times. Read each answer above against its pages")

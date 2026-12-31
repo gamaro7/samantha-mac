@@ -210,11 +210,29 @@ struct WatchedBrain: Brain {
         private(set) var waits: [Double] = []
         private(set) var errors: [BrainError] = []
         private var reader = CommandStream()
+        private var spans: [(isLook: Bool, from: ContinuousClock.Instant, to: ContinuousClock.Instant)] = []
 
-        func start(_ input: TurnInput) {
+        var spent: (deciding: Double, looking: Double) {
+            let deciding = Self.covered(spans.filter { !$0.isLook })
+            return (deciding, Self.covered(spans) - deciding)
+        }
+        private static func covered(_ spans: [(isLook: Bool, from: ContinuousClock.Instant, to: ContinuousClock.Instant)]) -> Double {
+            var total = Duration.zero, end: ContinuousClock.Instant?
+            for span in spans.sorted(by: { $0.from < $1.from }) {
+                let from = max(span.from, end ?? span.from)
+                total += max(.zero, span.to - from)
+                end = max(span.to, from)
+            }
+            return total.milliseconds / 1_000
+        }
+        func end(_ span: Int) { spans[span].to = .now }
+
+        func start(_ input: TurnInput) -> Int {
+            spans.append((input.isAside, .now, .now))
             turns.append((input, .now))
             replies.append("")
             (reader, firstSentence, events, isDone) = (CommandStream(), nil, [], false)
+            return spans.count - 1
         }
         func add(_ event: BrainEvent) {
             switch event {
@@ -253,15 +271,17 @@ struct WatchedBrain: Brain {
                     continuation.yield(.text(Action.done("Okay.").line + "\n"))
                     return continuation.finish()
                 }
-                await log.start(input)
+                let span = await log.start(input)
                 do {
                     for try await event in brain.turn(input) {
                         await log.add(event)
                         continuation.yield(event)
                     }
+                    await log.end(span)
                     await log.finish()
                     continuation.finish()
                 } catch {
+                    await log.end(span)
                     await log.fail(error)
                     continuation.finish(throwing: error)
                 }

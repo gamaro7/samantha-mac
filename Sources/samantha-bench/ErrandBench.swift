@@ -75,6 +75,7 @@ enum ErrandBench {
                 print(String(
                     format: "  %@ %5.1f s %2d rounds  asked %d of %d  pushed %d  cards %d  %@%@", isStraight ? "ok  " : isAnswered ? "slow" : "FAIL", talked.seconds, talked.replies.count,
                     first.isAsked ? first.essentials : 0, errand.mostEssentials, pushes, cards.count, errand.name, talked.trouble.map { "  (\($0))" } ?? ""))
+                print("         time: \(talked.timing)")
                 for turn in turns { print("         she: \(turn)") }
                 for card in cards { print("         card: \(card)") }
                 if options.string("show", "") == "all" { Judging.show(talked.replies) }
