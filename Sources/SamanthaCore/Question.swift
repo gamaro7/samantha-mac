@@ -13,6 +13,7 @@ public enum ActionOutcome: Sendable {
 }
 
 extension ActionOutcome {
+    public static let changedMeanwhile = "The screen changed while I was looking at it, so I left it."
     public static let messageWent = "The message box is empty now, so the message went."
     public var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
 }

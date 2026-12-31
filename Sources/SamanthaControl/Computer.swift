@@ -440,7 +440,7 @@ public actor Computer: Hands {
                         aim.context.weighed = weighed
                         decision = decide(&aim, request)
                     } else {
-                        guard times < Self.mostLooks, aim.isAtTheSame(as: seen) else { return .problem("The screen changed while I was looking at it, so I left it.") }
+                        guard times < Self.mostLooks, aim.isAtTheSame(as: seen) else { return .problem(ActionOutcome.changedMeanwhile) }
                         looks = times
                     }
                 }

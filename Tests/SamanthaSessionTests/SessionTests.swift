@@ -3803,6 +3803,15 @@ struct Stage {
         #expect(await stage.hands.lines.count == 4)
     }
 
+    @Test func aPageThatKeepsChangingIsNoFailure() async {
+        let stage = Stage(Array(repeating: "press #1", count: 6) + [#"done "It's 40 euros.""#])
+        await stage.hands.will(Array(repeating: .problem(ActionOutcome.changedMeanwhile), count: 5))
+        await stage.hear("Hey Samantha, find me the cheapest flight")
+        await stage.until("she goes on") { await stage.mouth.sentences == ["It's 40 euros."] }
+        let asked = await stage.script.asked
+        #expect(asked.count == 7 && asked[1].text.contains(ActionOutcome.changedMeanwhile) && asked.allSatisfy { !$0.needsThinking })
+    }
+
     @Test(arguments: [false, true]) func goingRoundInCirclesSheIsToldAndThenAsks(_ goesOn: Bool) async throws {
         let stage = Stage((0..<60).map { "press #\(1 + $0 % 2)" })
         await stage.hands.goBackAndForthEachStep()

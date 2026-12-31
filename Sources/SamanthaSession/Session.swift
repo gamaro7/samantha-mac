@@ -1694,7 +1694,7 @@ public actor Session {
                 return .again(isLookAsked: false)
             case .problem(let problem, let hint):
                 note(action.line, "failed. \(problem)" + (hint.isEmpty ? "" : " " + hint))
-                if !action.mayShowMore { failure = problem }
+                if !action.mayShowMore, problem != ActionOutcome.changedMeanwhile { failure = problem }
                 return .again(isLookAsked: false)
             case .allowedBefore(let question):
                 if work?.toldOnce.contains(question) == true {
