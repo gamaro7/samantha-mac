@@ -758,9 +758,23 @@ public actor Session {
 
     private func weighed(_ step: String) async -> Weighed {
         guard await refusal() == nil else { return .unanswered }
-        let (answer, used) = await brain.askAside(step, instructions: Consequence.instructions, within: patience, clock: clock)
-        send.yield(.used(used))
-        return Consequence(answer: answer).map(Weighed.brings) ?? .unanswered
+        let limit = patience, pause = limit / 4
+        return await withTaskGroup(of: (answer: String?, used: Usage).self) { [brain, clock, send] looks in
+            for wait in [.zero, pause] {
+                looks.addTask {
+                    guard (try? await clock.sleep(wait)) != nil else { return (nil, Usage()) }
+                    return await brain.askAside(step, instructions: Consequence.instructions, within: limit - wait, clock: clock)
+                }
+            }
+            var weighed = Weighed.unanswered
+            for await (answer, used) in looks {
+                send.yield(.used(used))
+                guard weighed == .unanswered, let brings = Consequence(answer: answer) else { continue }
+                weighed = .brings(brings)
+                looks.cancelAll()
+            }
+            return weighed
+        }
     }
 
     private func verdict(on question: Question) async -> Verdict? {

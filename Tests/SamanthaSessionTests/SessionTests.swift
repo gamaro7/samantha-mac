@@ -31,12 +31,13 @@ actor Script {
     var asked: [TurnInput] = []
     var error: BrainError?, errors: [Int: BrainError] = [:]
     private(set) var time: Duration, halves: [TurnInput] = [], share = 95
-    private(set) var weighed: [TurnInput] = [], pausesBefore = 0
+    private(set) var weighed: [TurnInput] = [], pausesBefore = 0, looks = 0, lostLooks = 0
     private var isMorning = false, effect = "opens: yes\nline: none"
     init(_ replies: [String], error: BrainError? = nil, time: Duration = .zero) { (self.replies, self.error, self.time) = (replies, error, time) }
     func take(_ time: Duration) { self.time = time }
     func will(_ replies: [String]) { self.replies = replies }
     func pause(before turn: Int) { pausesBefore = turn }
+    func lose(looks: Int) { lostLooks = looks }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
     func means(_ half: HalfOfTheDay.Half, share: Int = 95) { (isMorning, self.share) = (half == .am, share) }
     func showsNothing() { effect = "opens: no\nline: none" }
@@ -45,13 +46,17 @@ actor Script {
         let clocks = input.text.matches(of: #/(?m)^- (\d{2}):(\d{2}),/#).map { (hour: Int($0.1)!, clock: "\($0.1):\($0.2)") }
         return clocks.map { "\($0.clock): \(($0.hour < 12) == isMorning ? share : 100 - share)" }.joined(separator: "\n")
     }
-    func next(_ input: TurnInput) throws -> String {
+    func next(_ input: TurnInput) async throws -> String {
         if input.isAside, input.thinksHard { return half(input) }
         if input.instructions == StepEffect.instructions {
             weighed.append(input)
             return effect
         }
-        if input.instructions == Consequence.instructions { return StandInLook.answer(to: input.text) }
+        if input.instructions == Consequence.instructions {
+            looks += 1
+            if looks <= lostLooks { try await Task.sleep(for: unhurried) }
+            return StandInLook.answer(to: input.text)
+        }
         asked.append(input)
         if let error = error ?? errors[asked.count] { throw error }
         return replies.isEmpty ? "" : replies.removeFirst()
@@ -3150,6 +3155,21 @@ struct Stage {
         #expect(await stage.mouth.sentences.last == "Found one.")
         #expect(await stage.log.questions.count == 1, "One no counts for the whole task")
         #expect(await stage.script.asked.dropFirst().first?.text.contains(Session.notWanted) == true)
+    }
+
+    @Test(arguments: [(0, 1, 60_000), (1, 2, 8_000), (2, 2, 600)]) func aLookThatGetsNoAnswerIsAskedForOnceMore(_ lost: Int, _ looks: Int, _ wait: Int) async {
+        var waits = Session.Waits()
+        waits.firstWord = .milliseconds(wait)
+        let stage = Stage(["press #1", #"done "Opened.""#], waits: waits), step = "They asked: \"Show the dates\"\nStep: press the button \"Departure\"\n>>> button \"Departure\""
+        await stage.script.lose(looks: lost)
+        await stage.hands.will([.weigh(step) { [hands = stage.hands] in
+            await hands.add($0 == .brings(.none) ? "pressed" : "\($0)")
+            return .done
+        }])
+        await stage.session.typed("Show the dates")
+        await stage.until("the end") { await stage.mouth.sentences == ["Opened."] }
+        #expect(await stage.hands.done == [lost < 2 ? "pressed" : "unanswered"])
+        #expect(await stage.script.looks == looks)
     }
 
     private static let offer = Question(about: .cover, .cover, ActionContext(.ai, said: "I'm leaving", app: "Finder"))
