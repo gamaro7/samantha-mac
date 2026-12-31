@@ -1550,6 +1550,11 @@ public actor Session {
                 failure = problem
                 return .again(isLookAsked: action.isByPosition)
             }
+            let isAnOffer = action == .cover || action == .lock
+            if isAnOffer, work?.told.contains(action) == true {
+                note(action.line, Self.notWanted)
+                return .again(isLookAsked: false)
+            }
             let isSilent = work?.silent.contains { action.repeats($0, on: shown) || action.isAnotherWay(than: $0, on: shown) } == true
             if work?.doneNow.contains(where: \.mayChangeScreen) == false, isSilent || work?.doneOnScreen.contains(where: { action.repeats($0, on: shown) }) == true {
                 if action.acts, isTold(action) { return answerNow(insteadOf: action) }
@@ -1624,6 +1629,9 @@ public actor Session {
                 failure = Snapshot.result(of: action.line, why)
                 return .again(isLookAsked: false)
             case .lost(let lost): return .problem(Notice(lost))
+            case .declined where isAnOffer:
+                work?.told.append(action)
+                note(action.line, Self.notWanted)
             case .declined(let words): return .declined(words)
             }
             return nil
@@ -1714,6 +1722,7 @@ public actor Session {
         }
     }
 
+    static let notWanted = "not done. The user was asked and didn't say yes, so leave the screen as it is and don't offer it again. Go on with whatever else they asked for."
     static let notKept = "Nothing can be planned here."
     static let lookFirst = "not done yet. Nothing has changed. Find the one they mean in this list, then call it with that number. "
 

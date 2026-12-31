@@ -3122,7 +3122,7 @@ struct Stage {
     }
 
     @Test(arguments: [(Action.cover, Risk.cover, "Cover the screen?"), (.lock, .lock, "Lock this Mac?")], [("Yes.", ""), ("No.", ""), ("Off you go then, mate.", "agrees"), ("I'd sooner do it myself.", "refuses")])
-    func aHintOfLeavingAsksOnceAndANoIsTheEndOfIt(_ step: (action: Action, risk: Risk, asks: String), _ answer: (said: String, meaning: String)) async {
+    func aHintOfLeavingAsksOnce(_ step: (action: Action, risk: Risk, asks: String), _ answer: (said: String, meaning: String)) async {
         let readings = answer.meaning.isEmpty ? [] : [Self.reads(answer.meaning)], isYes = answer.said == "Yes." || answer.meaning == "agrees"
         let stage = Stage(["\(step.action.line)\ndone \"See you.\""] + readings), question = Question(about: step.action, step.risk, ActionContext(.ai, said: "Time for lunch", app: "Finder"))
         await stage.hands.will([Self.asking(question, stage.hands)])
@@ -3132,9 +3132,24 @@ struct Stage {
         await stage.speakAll(2)
         await stage.state(.listening)
         #expect(await stage.hands.done == (isYes ? [question.yes.lowercased()] : []))
-        #expect(await stage.mouth.sentences.last == (isYes ? "See you." : "Okay, I left it."))
+        #expect(await stage.mouth.sentences.last == "See you.")
         #expect(await stage.log.questions.count == 1)
         #expect(await stage.script.asked.dropFirst().map(\.text) == readings.map { _ in "Shall I \(step.action == .cover ? "cover the screen" : "lock this Mac")?\nAnswer: “\(answer.said)”" })
+    }
+
+    @Test(arguments: [(Action.cover, Risk.cover), (.lock, .lock)]) func anErrandGoesOnAfterANoToAnOfferForWhenYouLeave(_ step: (action: Action, risk: Risk)) async {
+        let stage = Stage([step.action.line, "\(step.action.line)\nopen \"Notes\"", "open \"Notes\"", #"done "Found one.""#])
+        await stage.hands.will([Self.asking(Question(about: step.action, step.risk, ActionContext(.ai, said: "Back in five", app: "Finder")), stage.hands)])
+        await stage.hear("Hey Samantha, find me a hotel, I'll be back in five minutes.")
+        await stage.until("the question") { await stage.log.questions.count == 1 }
+        await stage.hear("No.")
+        await stage.speakAll(2)
+        await stage.state(.listening)
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.hands.lines.last == #"open "Notes""#)
+        #expect(await stage.mouth.sentences.last == "Found one.")
+        #expect(await stage.log.questions.count == 1, "One no counts for the whole task")
+        #expect(await stage.script.asked.dropFirst().first?.text.contains(Session.notWanted) == true)
     }
 
     private static let offer = Question(about: .cover, .cover, ActionContext(.ai, said: "I'm leaving", app: "Finder"))
