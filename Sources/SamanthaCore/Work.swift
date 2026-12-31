@@ -1,28 +1,25 @@
 import Foundation
 
 public struct WorkLimits: Sendable {
-    public static let rounds = 25, time = Duration.seconds(5 * 60), sameFailure = 3, failuresBeforeThinking = 2
+    public static let time = Duration.seconds(2 * 60 * 60), sameFailure = 3, failuresBeforeThinking = 2
+    private static let failuresCountFor = 10
 
-    public let allowedRounds: Int, allowedTime: Duration
-    private var rounds = 0, failedRounds = 0, time = Duration.zero
-    private var failures: [String: Int] = [:]
+    public let allowedTime: Duration
+    public var headway = Headway()
+    private var time = Duration.zero, failures: [String?] = []
 
-    public init(rounds: Int = Self.rounds, time: Duration = Self.time) { (allowedRounds, allowedTime) = (rounds, time) }
+    public init(time: Duration = Self.time) { allowedTime = time }
 
     public mutating func ended(_ failure: String?, took: Duration) {
-        rounds += 1
         time += took
-        if let failure {
-            failedRounds += 1
-            failures[failure, default: 0] += 1
-        }
+        failures = failures.suffix(Self.failuresCountFor - 1) + [failure]
     }
 
-    public var isReached: Bool { rounds >= allowedRounds || time >= allowedTime || keepsFailing }
+    public var isReached: Bool { time >= allowedTime || headway.isStuck || keepsFailing }
 
-    public var keepsFailing: Bool { failures.values.contains { $0 >= Self.sameFailure } }
+    public var keepsFailing: Bool { Dictionary(grouping: failures.compactMap(\.self)) { $0 }.values.contains { $0.count >= Self.sameFailure } }
 
-    public var needsThinking: Bool { failedRounds >= Self.failuresBeforeThinking }
+    public var needsThinking: Bool { failures.count { $0 != nil } >= Self.failuresBeforeThinking || headway.isInCircles }
 }
 
 public enum RequestKind {

@@ -14,8 +14,8 @@ enum FittingBench {
         let cases = [
             ("talk in memory", memory(of: talk), Snapshot.turn(request, on: place)),
             ("numbers in memory", memory(of: numbers), Snapshot.turn(request, on: place)),
-            ("long turn", [], Snapshot.turn(request, on: place, results: (1...WorkLimits.rounds).map { table(from: $0 * 40) })),
-            ("numbers in memory, long turn", memory(of: numbers), Snapshot.turn(request, on: place, results: (1...WorkLimits.rounds).map { table(from: $0 * 40) })),
+            ("long turn", [], Snapshot.turn(request, on: place, results: (1...longTurn).map { table(from: $0 * 40) })),
+            ("numbers in memory, long turn", memory(of: numbers), Snapshot.turn(request, on: place, results: (1...longTurn).map { table(from: $0 * 40) })),
         ]
         print("\(model.name), context \(context)")
         for (name, history, text) in cases {
@@ -35,7 +35,7 @@ enum FittingBench {
         }
     }
 
-    private static let place = "Numbers, window “Budget 2026”"
+    private static let place = "Numbers, window “Budget 2026”", longTurn = 60
 
     private static func memory(of exchange: (Int) -> (String, String)) -> [TurnInput.Message] {
         var memory = Memory(), turn = 0

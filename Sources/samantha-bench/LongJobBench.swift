@@ -72,13 +72,12 @@ enum LongJobBench {
             throw BenchError("Use --cases with letters from \(LongJob.all.map(\.id).joined(separator: ","))")
         }
         let jobs = LongJob.all.filter { wanted.isEmpty || wanted.contains($0.id) }
-        let minutes = options.int("minutes", Int(WorkLimits.time.components.seconds / 60))
-        let limits = WorkLimits(rounds: options.int("rounds", WorkLimits.rounds), time: .seconds(60 * minutes))
+        let minutes = options.int("minutes", 10), limits = WorkLimits(time: .seconds(60 * minutes))
         let isPlanned = options.string("plan-first", "") == "true"
         let stops = options.string("stop-after", "").split(separator: ",").compactMap { Int($0) }
         let runs = max(1, options.int("runs", 1))
         let name = connected?.name ?? "A stand-in that replays each job's right steps"
-        print("\n\(name), up to \(limits.allowedRounds) rounds and \(minutes) minutes a job\(isPlanned ? ", told to plan first and say its progress" : "")\(stops.isEmpty ? "" : ", stopped after \(stops.map(String.init).joined(separator: " and ")) steps and told to go on")")
+        print("\n\(name), up to \(minutes) minutes a job\(isPlanned ? ", told to plan first and say its progress" : "")\(stops.isEmpty ? "" : ", stopped after \(stops.map(String.init).joined(separator: " and ")) steps and told to go on")")
         var totals = Totals()
         for job in jobs {
             print("\n\(job.id)  \(job.name): “\(job.request)”")

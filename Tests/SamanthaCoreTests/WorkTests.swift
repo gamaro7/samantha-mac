@@ -123,10 +123,8 @@ import Testing
 
     @Test func limits() {
         var work = WorkLimits()
-        for _ in 1..<WorkLimits.rounds { work.ended(nil, took: .seconds(1)) }
-        #expect(!work.isReached && !work.needsThinking)
-        work.ended(nil, took: .seconds(1))
-        #expect(work.isReached)
+        for _ in 0..<500 { work.ended(nil, took: .seconds(1)) }
+        #expect(!work.isReached && !work.needsThinking, "No number of steps ends a job")
 
         work = WorkLimits()
         work.ended(nil, took: WorkLimits.time)
@@ -139,15 +137,31 @@ import Testing
         #expect(work.isReached)
     }
 
-    @Test func aBenchMayLiftTheLimitsWithoutChangingTheDefaults() {
-        #expect(WorkLimits().allowedRounds == 25 && WorkLimits().allowedTime == .seconds(300))
-        var lifted = WorkLimits(rounds: 60, time: .seconds(1_200))
-        for _ in 1..<60 { lifted.ended(nil, took: .seconds(10)) }
-        #expect(!lifted.isReached)
-        lifted.ended(nil, took: .seconds(10))
-        #expect(lifted.isReached)
-        var failing = WorkLimits(rounds: 60)
-        for _ in 0..<WorkLimits.sameFailure { failing.ended("a", took: .zero) }
-        #expect(failing.isReached, "The same failure still ends it")
+    @Test func onlyFailuresCloseTogetherCount() {
+        func ended(_ apart: Int) -> WorkLimits {
+            var work = WorkLimits()
+            for round in 0...(WorkLimits.sameFailure - 1) * apart { work.ended(round % apart == 0 ? "a" : nil, took: .seconds(1)) }
+            return work
+        }
+        #expect(ended(2).isReached && ended(2).needsThinking)
+        #expect(!ended(12).isReached && !ended(12).needsThinking, "Three of the same in a long job are no reason to stop")
+    }
+
+    @Test func goingRoundInCirclesNeedsThoughtAndThenEndsIt() {
+        var work = WorkLimits(), rounds = 0
+        while !work.isReached, rounds < 100 {
+            rounds += 1
+            work.headway.came(to: Set((0..<40).map { rounds % 2 * 1_000 + $0 }), after: [.press(control: rounds % 2)])
+            if !work.headway.isInCircles { #expect(!work.needsThinking) }
+        }
+        #expect(rounds < 30 && work.needsThinking && !work.keepsFailing)
+    }
+
+    @Test func aBenchMaySetItsOwnTime() {
+        var work = WorkLimits(time: .seconds(60))
+        work.ended(nil, took: .seconds(59))
+        #expect(!work.isReached && WorkLimits().allowedTime == WorkLimits.time)
+        work.ended(nil, took: .seconds(1))
+        #expect(work.isReached)
     }
 }

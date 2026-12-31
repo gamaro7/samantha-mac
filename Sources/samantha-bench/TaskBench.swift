@@ -51,7 +51,7 @@ enum TaskBench {
             if timedOut { return "It didn't finish within \(Int(patience.components.seconds / 60)) minutes." }
             if let notice = notices.last { return notice }
             let spoken = said.joined(separator: " ")
-            if spoken.contains(Session.tooLong) { return Session.tooLong }
+            if let asked = [Session.tooLong, Session.stuck].first(where: spoken.contains) { return asked }
             return spoken.firstMatch(of: /That keeps failing\..*?Shall I go on\?/).map { String($0.output) }
         }
     }
@@ -247,7 +247,7 @@ enum TaskBench {
 
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false, stops: Stops? = nil,
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = watched, restarts: Set<Int> = [], keepsPast: Bool = false, stops: Stops? = nil,
         answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }, goingOn: @Sendable (_ said: [String]) async -> String? = { _ in nil }
     ) async -> Talked {
         let watch = Watch()
@@ -343,5 +343,6 @@ enum TaskBench {
             answering: await watch.answering.milliseconds / 1_000, stopped: stopped, sentBack: sentBack)
     }
 
+    static let watched = WorkLimits(time: .seconds(10 * 60))
     static func patience(_ limits: WorkLimits) -> Duration { limits.allowedTime + .seconds(2 * 60) }
 }

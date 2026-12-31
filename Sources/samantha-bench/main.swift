@@ -64,7 +64,7 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
             [--context short|long] [--spoken on] [--speaking "an extra speaking rule"] [--after "step / step"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
-  longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]
+  longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8]
                                                                 long jobs across Mail, TextEdit, Finder and Notes on a simulated Mac, milestone by
                                                                 milestone. With --connection fake a stand-in replays each job's right steps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
@@ -80,7 +80,7 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
-  media     --connection … [--scenes music,youtube] [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
+  media     --connection … [--scenes music,youtube] [--temperature 0] [--only 1,4] [--times 3] [--minutes N] [--show all]
                                                                 the AI plays, likes, drags and seeks in a music player and on real YouTube.
                                                                 --scenes spotify plays songs in your own Spotify app instead
   finding   --connection … [--only 1,4] [--times 3] [--show all]

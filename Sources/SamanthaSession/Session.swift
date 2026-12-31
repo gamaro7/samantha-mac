@@ -1222,13 +1222,13 @@ public actor Session {
 
     private func giveBack(_ id: Int) async {
         guard let work else { return }
-        let isFailing = work.limits.keepsFailing
+        let isFailing = work.limits.keepsFailing, isStuck = work.limits.headway.isStuck
         if work.routine != nil {
-            self.work?.trouble = isFailing ? work.problem ?? Self.keptFailing : Self.tookTooLong
+            self.work?.trouble = isFailing ? work.problem ?? Self.keptFailing : isStuck ? Self.gotStuck : Self.tookTooLong
             return await finish(id)
         }
         await setAside(work, because: Self.gaveBack)
-        await announce(isFailing ? Self.keepsFailing(work.problem) : Self.tooLong)
+        await announce(isFailing ? Self.keepsFailing(work.problem) : isStuck ? Self.stuck : Self.tooLong)
     }
 
     private func round(_ id: Int, isLookAsked: Bool) async -> Next {
@@ -1306,7 +1306,12 @@ public actor Session {
             if now.unproven != nil, now.doneNow.count(where: \.mayChangeScreen) > 1 { now.results.append(Self.checkEach) }
             (now.unproven, now.silent, now.missed) = (nil, [], [])
         }
-        if shown != nil || picture != nil { now.looks.came(to: Set(shown?.texts ?? []), seeing: picture?.outline ?? [], after: now.asked) }
+        if shown != nil || picture != nil {
+            let (texts, outline) = (Set(shown?.texts ?? []), picture?.outline ?? [])
+            now.looks.came(to: texts, seeing: outline, after: now.asked)
+            now.limits.headway.came(to: texts, seeing: outline, after: now.asked)
+            if now.limits.headway.isTimeToTell() { now.results.append(Self.inCircles) }
+        }
         now.forgetLooksInVain()
         if now.looks.isTimeToTell { now.results.append((now.looks.isOver ? Self.answerNow : Self.nothingNew) + " You tried: \(now.looks.tried).") }
         (now.screen, now.doneNow, now.asked) = (read, [], [])
@@ -1393,6 +1398,7 @@ public actor Session {
     }
 
     static let unchanged = "not done again. You did this already and the screen hasn't changed since. If it shows that this worked, go on with the next step, or call done if there is none. If not, tell the user plainly."
+    static let inCircles = "You are going round in circles: the screen is as it was before, and your last steps only repeated earlier ones. Do it another way now: another button or menu, an address, another site or app. If only the user can help, call ask and say what you need from them."
     static let nothingNew = "Your last steps only looked, and brought nothing you hadn't seen or read before, so what you look for likely isn't here. "
         + "Don't do them again. Go another way, or tell the user what you found and what isn't there."
     static let inWords = "Answer now, in words, without calling a tool."
@@ -1433,7 +1439,7 @@ public actor Session {
     static let saidWhileStopped = "You had stopped. The last line under User said is what the user told you then. Go on with the task as they want it now."
     private static let tookOver = "The user took the mouse or keyboard, so you paused, and you wait for them to tell you to go on"
     private static let leaving = "The user said that they are leaving, so you paused to ask whether to cover the screen"
-    private static let gaveBack = "It was taking too long or kept failing, so you stopped and asked the user whether to go on"
+    private static let gaveBack = "It was taking very long, kept failing or went round in circles, so you stopped and asked the user whether to go on"
     static let whatToChange = "What should I change?"
     private static func left(_ question: Question, _ verdict: Verdict) -> String {
         let left = question.isMessage ? "I didn’t send it" : "I left it"
@@ -1636,6 +1642,7 @@ public actor Session {
             case .landed(let place): note(action.line, "done, \(place)")
             case .text(let text):
                 work?.looks.got(text)
+                work?.limits.headway.got(text)
                 note(action.line, Snapshot.quote(text, Snapshot.longestResult))
                 return .again(isLookAsked: false)
             case .problem(let problem, let hint):
@@ -1942,7 +1949,7 @@ public actor Session {
     private static let gap = 120.0, mostTries = 10, tryAgainAfter = 60.0
     private static let passing = Set([BrainError.offline, .interrupted, .unavailable].map { notice(for: $0).text })
     static let beforeAgain = Duration.seconds(20), mostAgain = 5
-    static let stoppedRoutine = "It was stopped before it was finished.", keptFailing = "It kept failing.", tookTooLong = "It took too long, so I stopped."
+    static let stoppedRoutine = "It was stopped before it was finished.", keptFailing = "It kept failing.", gotStuck = "I kept ending up in the same place, so I stopped.", tookTooLong = "It took too long, so I stopped."
     static let whileClosed = "while I wasn’t open", whileAsleep = "while this Mac was asleep", whileLocked = "while this Mac was locked"
     public static let whileUsed = "as you were using the Mac", whileNotAllowed = "while I was missing a permission"
 
@@ -2160,6 +2167,7 @@ public actor Session {
     }
 
     public static let tooLong = "This is taking a while. Shall I go on?"
+    public static let stuck = "I keep ending up in the same place. Shall I go on?"
     static let pausedForYou = "Paused, you're using the Mac."
     static func keepsFailing(_ problem: String?) -> String { "That keeps failing. " + (problem.map { $0 + " " } ?? "") + "Shall I go on?" }
     static let doneAlready = "Done."

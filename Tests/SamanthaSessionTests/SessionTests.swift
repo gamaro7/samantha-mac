@@ -159,10 +159,11 @@ struct Stage {
         private var changesAt = Int.max, outlines: [[UInt8]] = []
         func changeTheScreen(atLook look: Int) { changesAt = look }
         func willLook(_ outlines: [[UInt8]]) { self.outlines = outlines }
-        private var isChanging = false, isRewording = false, isFocusing = false, windows: [String] = []
+        private var isChanging = false, isRewording = false, isGoingBackAndForth = false, isFocusing = false, windows: [String] = []
         func willShow(_ windows: [String]) { self.windows = windows }
         func changeScreenEachStep() { isChanging = true }
         func changeOnlyTheTextEachStep() { isRewording = true }
+        func goBackAndForthEachStep() { isGoingBackAndForth = true }
         func moveTheFocusEachStep() { isFocusing = true }
         func focus(on number: Int) { screen.focused = number }
         func show(_ screen: Snapshot) { self.screen = screen }
@@ -184,8 +185,12 @@ struct Stage {
         }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
             lines.append(action.line)
-            if isChanging { screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)")) }
+            if isChanging {
+                screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)"))
+                screen.texts.append(lines.count)
+            }
             if isRewording { screen.texts = [lines.count] }
+            if isGoingBackAndForth { screen.texts = (0..<40).map { lines.count % 2 * 1_000 + $0 } }
             if !windows.isEmpty { screen.window = windows.removeFirst() }
             if isFocusing { screen.focused = action.control ?? (screen.focused ?? 0) + 1 }
             requests.append(request)
@@ -3685,26 +3690,38 @@ struct Stage {
         #expect(await stage.hands.lines.count == 4)
     }
 
-    @Test func sheGivesBackWhatSheCannotFinish() async {
-        let stage = Stage(Array(repeating: "press #1", count: 40))
-        await stage.hands.changeScreenEachStep()
+    @Test(arguments: [false, true]) func goingRoundInCirclesSheIsToldAndThenAsks(_ goesOn: Bool) async throws {
+        let stage = Stage((0..<60).map { "press #\(1 + $0 % 2)" })
+        await stage.hands.goBackAndForthEachStep()
         await stage.hear("Hey Samantha, make a new note")
-        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
-        #expect(await stage.script.asked.count == WorkLimits.rounds)
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.stuck] }
+        let asked = await stage.script.asked, told = asked.indices.filter { asked[$0].text.contains(Session.inCircles) }, first = try #require(told.first)
+        #expect(told.count == 1 && (12..<asked.count - 4).contains(first) && asked.count < 30)
+        #expect(asked.last?.needsThinking == true && asked[10].needsThinking == false)
         await stage.speakAll(1)
         await stage.state(.paused)
-        await stage.hear("No.")
-        await stage.state(.listening)
-        #expect(await stage.script.asked.count == WorkLimits.rounds)
+        await stage.hear(goesOn ? "Yes." : "No.")
+        guard goesOn else {
+            await stage.state(.listening)
+            return #expect(await stage.script.asked.count == asked.count)
+        }
+        await stage.until("she goes on with a new count") { await stage.script.asked.count > asked.count + 12 }
     }
 
-    @Test func aLiftedLimitLetsHerWorkPastTheUsualRounds() async {
-        let stage = Stage(Array(repeating: "press #1", count: 30) + [#"done "Done.""#], limits: WorkLimits(rounds: 40, time: unhurried))
+    @Test func sheWorksOnAsLongAsSheGetsSomewhere() async {
+        let stage = Stage(Array(repeating: "press #1", count: 120) + [#"done "Done.""#])
         await stage.hands.changeScreenEachStep()
         await stage.hear("Hey Samantha, make a new note")
         await stage.until("she finishes") { await stage.mouth.sentences == ["Done."] }
-        #expect(await stage.script.asked.count == 31)
-        #expect(await stage.hands.lines.count == 30)
+        #expect(await stage.hands.lines.count == 120)
+        #expect(await !stage.script.asked.contains { $0.text.contains(Session.inCircles) })
+    }
+
+    @Test func aVeryLongJobIsGivenBack() async {
+        let stage = Stage(["press #1", "press #2"], limits: WorkLimits(time: .zero))
+        await stage.hear("Hey Samantha, make a new note")
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        #expect(await stage.script.asked.count == 1)
     }
 
     @Test func whatSheDidIsRemembered() async {

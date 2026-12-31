@@ -150,7 +150,7 @@ enum OverheardBench {
             voice.cancel()
             updates.cancel()
         }
-        let patience = TaskBench.patience(WorkLimits())
+        let patience = TaskBench.patience(TaskBench.watched)
         var timedOut = false
         func hear(_ text: String, after gap: Duration = .seconds(3)) async -> ContinuousClock.Instant {
             ahead.withLock { $0 += gap }

@@ -100,7 +100,7 @@ enum MediaBench {
                         try await player.prepare(job.setup)
                         let talked = await TaskBench.talk(
                             [job.request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), hands: hands, isLearning: false, past: [],
-                            limits: WorkLimits(rounds: options.int("turns", WorkLimits.rounds)), answering: { _, _ in answer })
+                            limits: WorkLimits(time: .seconds(60 * options.int("minutes", 10))), answering: { _, _ in answer })
                         try await Task.sleep(for: .milliseconds(500))
                         return (talked, await player.heard())
                     }, talked: { $0.0 })

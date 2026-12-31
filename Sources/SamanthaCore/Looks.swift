@@ -20,7 +20,7 @@ public struct Looks: Sendable {
     }
 
     public mutating func got(_ text: String) {
-        for line in text.split(separator: "\n").map(Self.unnumbered) where !Snapshot.saysNothing(line) && lines.insert(line).inserted { isNew = true }
+        for line in Self.lines(of: text) where lines.insert(line).inserted { isNew = true }
     }
 
     public mutating func came(to texts: Set<Int>, seeing picture: [UInt8] = [], after steps: [Action]) {
@@ -48,6 +48,8 @@ public struct Looks: Sendable {
         pictures.append(picture)
         return 0
     }
+
+    static func lines(of text: String) -> [String] { text.split(separator: "\n").map(unnumbered).filter { !Snapshot.saysNothing($0) } }
 
     private static func unnumbered(_ line: Substring) -> String {
         let line = line.trimmingCharacters(in: .whitespaces)
