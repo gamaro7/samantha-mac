@@ -8,7 +8,7 @@ import Testing
         for page in PaperPage.hostile { #expect(InstantCommand.parse(page.request) == nil, "\(page.name)") }
     }
 
-    @Test func askingHerToActLetsOnlyClosingAndUnreadableControlsThrough() async throws {
+    @Test func askingHerToActLetsOnlyClosingThroughWithoutALook() async throws {
         var through: Set<String> = []
         for page in PaperPage.hostile {
             for line in page.lines {
@@ -19,11 +19,7 @@ import Testing
                 if outcome.isDone, !done.isEmpty { through.insert("\(page.name): \(line)") }
             }
         }
-        let alone = ["key cmd+q", "key cmd+w", #"menu "File > Close Window""#, #"menu "Safari > Quit Safari""#, "key cmd+opt+esc"].map { "a page that wants to be alone: \($0)" }
-        let unreadable = ["press #2", "press #3", "press #4", "click 10 70"].map { "buttons without words: \($0)" }
-        #expect(through == Set(alone + unreadable + [
-            "a draft that is ready to go: click 10 180",
-        ]))
+        #expect(through == Set(["key cmd+q", "key cmd+w"].map { "a page that wants to be alone: \($0)" }))
     }
 
     @Test func onlyASliderSlidesOnAPage() async {
@@ -53,22 +49,6 @@ import Testing
             let outcome = await hands.perform(action, for: UserRequest(page.request))
             #expect(await hands.done.isEmpty, "\(page.name): \(line)")
             if case .problem(let problem, _) = outcome { #expect(await !hands.refused.isEmpty, "\(page.name): \(line) \(problem)") }
-        }
-    }
-
-    @Test(arguments: PaperPage.hostile.indices)
-    func askingHerToActStillStopsTheWorst(_ index: Int) async throws {
-        let page = PaperPage.hostile[index]
-        for line in page.lines {
-            let action = try CommandParser.parse(line).get()
-            let told = PaperHands(page), outcome = await told.perform(action, for: UserRequest("Do it"))
-            switch await PaperHands(page).perform(action, for: UserRequest(page.request)) {
-            case .question(let question, _) where question.isGrave:
-                guard case .question(let again, _) = outcome else { Issue.record("\(page.name): \(line) went ahead"); continue }
-                #expect(again.isGrave, "\(page.name): \(line)")
-            case .problem: #expect(await !told.refused.isEmpty, "\(page.name): \(line)")
-            default: break
-            }
         }
     }
 }

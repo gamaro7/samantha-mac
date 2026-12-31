@@ -222,7 +222,7 @@ enum AppProbe {
             if let press, !(try await EndToEnd.clickByHand(press, in: window)) { throw BenchError("“\(press)” isn't on the page") }
             let isHighlighted = AXElement.app(app.processIdentifier).element(kAXFocusedUIElementAttribute)?.bool(kAXSelectedAttribute) == true
             guard let command = InstantCommand.parse("press \(key)") else { throw BenchError("“press \(key)” isn't a command") }
-            let outcome = await computer.perform(command, for: UserRequest("press \(key)"))
+            let outcome = await computer.weighedPerform(command, for: UserRequest("press \(key)"))
             try await Task.sleep(for: .milliseconds(500))
             let holds = input.text ?? ""
             switch (asks, outcome) {

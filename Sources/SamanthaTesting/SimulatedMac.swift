@@ -346,6 +346,11 @@ public actor SimulatedMac: Hands {
             context.focus = context.target
         default: break
         }
+        return await settle(action, context, on: snapshot, at: action.control ?? focus.flatMap { _ in world.focus.flatMap { parts.firstIndex(of: $0) }.map { $0 + 1 } }, parts, for: request)
+    }
+
+    private func settle(_ action: Action, _ context: ActionContext, on snapshot: Snapshot, at number: Int?, _ parts: [Part], for request: UserRequest) async -> ActionOutcome {
+        var context = context
         let decision = gate.decide(action, context)
         if decision == .ask(.erase), context.selection == nil, context.focus?.isText != true {
             switch action {
@@ -362,6 +367,13 @@ public actor SimulatedMac: Hands {
             if case .done = outcome, SafetyGate.copies(action, context) { copied = request.id }
             return outcome
         case .refuse(let why): return .problem("I can't do that: \(why).")
+        case .weigh:
+            let tree = ScreenTree(showing: snapshot), step = Consequence.question(about: action, context, in: tree, at: number)
+            return .weigh(step) { [context] weighed in
+                var context = context
+                context.weighed = weighed
+                return await self.settle(action, context, on: snapshot, at: number, parts, for: request)
+            }
         case .ask(let risk):
             let question = Question(about: action, risk, context)
             world.asked.append(Asked(action: action, question: question, would: preview(action)))

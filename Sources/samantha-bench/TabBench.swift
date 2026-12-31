@@ -44,7 +44,7 @@ enum TabBench {
             }
             let typing = await computer.perform([.type(control: try await EndToEnd.given(box, by: computer), text: text)], for: request)
             guard case .done = typing else { throw BenchError("typing: \(EndToEnd.describe(typing))") }
-            let outcome = await computer.perform([.press(control: try await EndToEnd.given(send, by: computer), .left)], for: request)
+            let outcome = await computer.weighedPerform([.press(control: try await EndToEnd.given(send, by: computer), .left)], for: request)
             try await Task.sleep(for: .milliseconds(300))
             let isSent = browser.isShowing("Sent: \(text)"), hasAsked = if case .question = outcome { true } else { false }
             report("\(browser.name), “\(words)” with the chat of \(chat) open", isSent == sends && hasAsked != sends, "\(isSent ? "sent" : "not sent"), \(EndToEnd.describe(outcome))")
@@ -236,7 +236,7 @@ enum TabBench {
             ("Make the page smaller", { $0 < $1 }), ("Zoom to 100%", { now, _ in now == 100 }),
         ] as [(String, (Int, Int) -> Bool)] {
             guard case .act(let actions)? = InstantCommand.parse(words)?.plan(on: try await computer.look()) else { throw BenchError("“\(words)” isn't understood") }
-            let outcome = await computer.perform(actions, for: UserRequest(words))
+            let outcome = await computer.weighedPerform(actions, for: UserRequest(words))
             guard case .done = outcome else { throw BenchError("“\(words)”: \(EndToEnd.describe(outcome))") }
             for _ in 0..<40 where !holds(zoomed() ?? last, last) { try await Task.sleep(for: .milliseconds(50)) }
             let now = zoomed() ?? 0
@@ -269,7 +269,7 @@ enum TabBench {
                     guard let button = seen.controls.first(where: { $0.label == way }) else { throw BenchError("“\(way)” isn't found") }
                     actions[1] = .press(control: try await EndToEnd.given(button, by: computer), .left)
                 }
-                let start = ContinuousClock.now, outcome = await computer.perform(actions, for: request)
+                let start = ContinuousClock.now, outcome = await computer.weighedPerform(actions, for: request)
                 guard case .done = outcome else { throw BenchError("\(way): \(EndToEnd.describe(outcome))") }
                 let told = await computer.settle(), took = Int(start.millisecondsToNow)
                 let isShown = browser.isShowing("This is /\(answer)/\(name)?q=whales"), isRight = answer == "none" || isShown
@@ -295,7 +295,7 @@ enum TabBench {
                 guard case .text(let found) = search, let number = found.firstMatch(of: /#(\d+)/).flatMap({ Int($0.1) }) else {
                     throw BenchError("the link isn't found: \(EndToEnd.describe(search))")
                 }
-                let start = ContinuousClock.now, outcome = await computer.perform([.press(control: number, .left)], for: request)
+                let start = ContinuousClock.now, outcome = await computer.weighedPerform([.press(control: number, .left)], for: request)
                 guard case .done = outcome else { throw BenchError("the link: \(EndToEnd.describe(outcome))") }
                 let told = await computer.settle(), took = Int(start.millisecondsToNow), isRight = kind != "link" || browser.isShowing("This is /late/\(name)")
                 report(

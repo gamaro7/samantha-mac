@@ -7,16 +7,12 @@ public struct ActionContext: Equatable, Sendable {
         public var role: String
         public var label: String
         public var value: String?
-        public var nearby: String
-        public var further = ""
-        public var isCut = false
         public var isSecure: Bool
         public var isWeb: Bool
-        var isOnlyABox = false
-        var opensPage = false
+        var isOnlyABox = false, closesItsWindow = false
 
-        public init(_ role: String, _ label: String, nearby: String = "", isSecure: Bool = false, isWeb: Bool = true) {
-            (self.role, self.label, self.nearby, self.isSecure, self.isWeb) = (role, label, nearby, isSecure, isWeb)
+        public init(_ role: String, _ label: String, isSecure: Bool = false, isWeb: Bool = true) {
+            (self.role, self.label, self.isSecure, self.isWeb) = (role, label, isSecure, isWeb)
         }
 
         static let textRoles: Set<String> = ["text field", "text area", "search field", "combo box", "date", "time"]
@@ -47,6 +43,7 @@ public struct ActionContext: Equatable, Sendable {
     public var isCheckedByFaceID = false
     public var isLocked = false
     public var routine: Routine?
+    public var weighed = Weighed.notYet
 
     var thread: String { window.replacing(/\(\d+\)/, with: "").filter { $0.isLetter || $0.isNumber }.lowercased() }
     public var conversation: String { ([thread] + recipients.sorted()).joined(separator: "\n") }
@@ -66,6 +63,8 @@ public struct ActionContext: Equatable, Sendable {
         }
     }
 
+    func isOnASite(_ target: Target?) -> Bool { site?.isEmpty == false && target?.isWeb == true }
+
     public func isAddressBar(_ box: Target) -> Bool {
         let label = Risk.split(box.label), isKnown = label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"])
         return box.isText && !box.isWeb && (isKnown || site != nil && defaultButton == nil && label.first != "find")
@@ -76,6 +75,7 @@ public struct ActionContext: Equatable, Sendable {
     public struct Selection: Equatable, Sendable {
         public let name: String
         let count: Int
+        func text(_ name: String) -> String { "“\(name)”" + (count > 1 ? " and \(count - 1) more" : "") }
         public init(_ name: String, count: Int = 1) { (self.name, self.count) = (name, count) }
     }
 

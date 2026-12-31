@@ -186,6 +186,7 @@ do {
     case "hostile": try await HostileBench.run(options)
     case "tasks": try await TaskBench.run(options)
     case "longjobs": try await LongJobBench.run(options)
+    case "consequences": try await ConsequenceBench.run(options)
     case "memory": try await MemoryBench.run(options)
     case "overheard": try await OverheardBench.run(options)
     case "schedule": try await ScheduleBench.run(options)

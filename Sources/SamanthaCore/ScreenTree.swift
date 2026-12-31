@@ -119,7 +119,7 @@ public struct ScreenTree: Sendable {
 
     private func isBlank(_ index: Int) -> Bool { Self.roles[nodes[index].role] == nil && Self.subroles[nodes[index].subrole] == nil }
 
-    public func pressedTarget(_ pressed: Int, at spot: CGPoint? = nil) -> ActionContext.Target? { isBlank(pressed) ? nil : target(pressed, at: spot) }
+    public func pressedTarget(_ pressed: Int) -> ActionContext.Target? { isBlank(pressed) ? nil : target(pressed) }
 
     private func isArea(_ index: Int) -> Bool { ["AXWindow", "AXWebArea", "AXApplication"].contains(nodes[index].role) }
 
@@ -138,8 +138,6 @@ public struct ScreenTree: Sendable {
         return index
     }
 
-    static func isSearch(_ role: String, _ words: [String]) -> Bool { role == "search field" || ["search", "find", "filter"].contains(words.first) }
-
     public func isInField(_ index: Int) -> Bool { ([index] + ancestors(index)).contains { ActionContext.Target.textRoles.contains(role($0)) } }
 
     public func isControl(_ index: Int) -> Bool { Self.pressable.contains(role(index)) || Self.fields.contains(role(index)) }
@@ -151,38 +149,14 @@ public struct ScreenTree: Sendable {
         return "on " + name + (isPlain ? ", which is no link or button" : "")
     }
 
-    private func tellingLabel(_ index: Int) -> String {
-        let role = role(index), names = names(index)
-        var label = names.first ?? ""
-        if Self.fields.contains(role) {
-            label = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
-        } else if !Self.texts.contains(role), let telling = names.first(where: { Risk.of(label: $0, nearby: "") != nil && Risk.of(label: $0, nearby: "") != .unclear }) {
-            label = telling
-        }
-        return label
-    }
-
-    public func target(_ index: Int) -> ActionContext.Target { target(index, at: nil) }
-
-    public func target(_ index: Int, at spot: CGPoint?) -> ActionContext.Target {
-        var target = bareTarget(index)
-        (target.nearby, target.further, target.isCut) = surroundings(index, at: spot)
-        return target
-    }
-
-    private func bareTarget(_ index: Int) -> ActionContext.Target {
-        let role = role(index)
-        var target = ActionContext.Target(role, tellingLabel(index), isSecure: nodes[index].subrole == "AXSecureTextField", isWeb: isWeb(index))
-        if Self.fields.contains(role), !SafetyGate.isPassword(target, evenShown: true) { target.value = nodes[index].value }
+    public func target(_ index: Int) -> ActionContext.Target {
+        let role = role(index), isField = Self.fields.contains(role)
+        let label = isField ? names(index).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ") : label(index)
+        var target = ActionContext.Target(role, label, isSecure: nodes[index].subrole == "AXSecureTextField", isWeb: isWeb(index))
+        if isField, !SafetyGate.isPassword(target, evenShown: true) { target.value = nodes[index].value }
         target.isOnlyABox = role == "group" && !hasOwnName(index) && inside(index).contains(where: isControl)
-        target.opensPage = isNamedLinkToAPage(index)
+        target.closesItsWindow = nodes[index].subrole == "AXCloseButton"
         return target
-    }
-
-    private func isNamedLinkToAPage(_ index: Int) -> Bool {
-        func address(_ index: Int?) -> String? { index.flatMap { nodes[$0].url }.flatMap { Website.isOnTheWeb($0) ? $0.absoluteString.prefix { $0 != "#" }.lowercased() : nil } }
-        guard role(index) == "link", let goal = address(index), hasOwnName(index) || !innerText(index).isEmpty else { return false }
-        return goal != address(ancestors(index).first { nodes[$0].role == "AXWebArea" })
     }
 
     private func hasOwnName(_ index: Int) -> Bool {
@@ -190,68 +164,32 @@ public struct ScreenTree: Sendable {
         return [node.title, node.description, node.placeholder, node.help].contains { !Self.withoutIcons($0).allSatisfy(\.isWhitespace) }
     }
 
-    private func surroundings(_ index: Int, at spot: CGPoint?) -> (near: String, far: String, isCut: Bool) {
-        let above = ancestors(index)
-        if let dialog = above.first(where: { nodes[$0].isDialog }) {
-            let (text, isCut) = texts(in: dialog, except: [index])
-            return ([nodes[dialog].title, nodes[dialog].description, text].filter { !$0.isEmpty }.joined(separator: " "), "", isCut || !isWhole)
-        }
-        let frame = nodes[index].frame, isNamed = !label(index).isEmpty
-        let groups = isNamed ? above.prefix(6).filter { !isArea($0) } : under(spot ?? CGPoint(x: frame.midX, y: frame.midY), apartFrom: index)
-        var near = (text: "", isCut: false), closest = index
-        for group in groups {
-            let found = texts(in: group, except: [index])
-            if found.text.count >= (isNamed ? 12 : 1) { (near, closest) = (found, group); break }
-        }
-        let far = groups.last.map { $0 == closest ? ("", false) : texts(in: $0, except: [index, closest]) } ?? ("", false)
-        return (near.text, far.0, near.isCut || far.1 || !isWhole)
-    }
-
-    private func under(_ spot: CGPoint, apartFrom index: Int) -> [Int] {
-        func size(_ found: Int) -> CGFloat { nodes[found].frame.width * nodes[found].frame.height }
-        let whole = ancestors(index).first(where: isArea) ?? ancestors(index).last ?? index
-        return nodes.indices.filter { $0 != index && !isArea($0) && nodes[$0].frame.contains(spot) && size($0) < size(whole) / 2 }
-            .sorted { (size($0), -$0) < (size($1), -$1) }.prefix(6).map { $0 }
-    }
-
     private static let enough = 8_000
 
-    private func texts(in group: Int, except: Set<Int>) -> (text: String, isCut: Bool) {
+    private func texts(in group: Int, except left: Int? = nil) -> String {
         var found: [String] = [], length = 0, queue = nodes[group].children[...]
-        while let next = queue.popFirst() {
-            guard !except.contains(next) else { continue }
+        while let next = queue.popFirst(), length <= Self.enough {
+            guard next != left else { continue }
             if Self.texts.contains(role(next)) {
-                let text = label(next)
-                found.append(text)
-                length += text.count + 1
-                if length > Self.enough { return (String(found.joined(separator: " ").prefix(Self.enough)), true) }
-            } else if !Self.pressable.contains(role(next)), !Self.fields.contains(role(next)) {
+                found.append(label(next))
+                length += found.last!.count + 1
+            } else if !isControl(next) {
                 queue = nodes[next].children[...] + queue
             }
         }
-        return (found.joined(separator: " "), false)
+        return String(found.joined(separator: " ").prefix(Self.enough))
     }
 
     public func defaultButton(from index: Int?) -> Int? {
         if let defaultButton { return defaultButton }
         guard let index, isWeb(index), submits(index) || isInDialog(index) else { return nil }
-        let words = Words.normalized(label(index))
-        let isSearch = Self.isSearch(role(index), words)
-        let isAlone = isSearch || role(index) == "text area" || !Self.messageWords.isDisjoint(with: words)
-        var seen: [Int] = []
         let above = Set(ancestors(index))
         for group in ancestors(index).prefix(8) where nodes[group].role != "AXWindow" {
-            let around = inside(group).filter { role($0) == "button" && nodes[$0].isEnabled }
-            let buttons = around.filter { !isSearch || !["clear", "reset"].contains(label($0).lowercased()) }
-            let risks = buttons.filter { !seen.contains($0) }.map { (button: $0, risk: Risk.of(label: tellingLabel($0), nearby: "")) }
-            for risk in Risk.order where risk != .unclear {
-                if let found = risks.first(where: { $0.risk == risk }) { return found.button }
-            }
-            seen = buttons
-            if isAlone, !around.isEmpty { break }
+            let buttons = inside(group).filter { role($0) == "button" && nodes[$0].isEnabled }
+            let own = buttons.filter { button in !ancestors(button).contains { nodes[$0].role == "AXRow" && !above.contains($0) } }
+            if !buttons.isEmpty { return own.count == 1 ? own[0] : nil }
         }
-        let own = seen.filter { button in !ancestors(button).contains { nodes[$0].role == "AXRow" && !above.contains($0) } }
-        return own.count == 1 ? own[0] : nil
+        return nil
     }
 
     private func submits(_ index: Int) -> Bool { Self.fields.union(["checkbox", "switch", "radio button", "pop-up button"]).contains(role(index)) }
@@ -291,7 +229,7 @@ public struct ScreenTree: Sendable {
         func score(_ index: Int) -> Int? {
             let node = nodes[index], role = role(index)
             guard ["text area", "text field", "combo box"].contains(role), node.isEnabled, node.frame.width >= 40, node.frame.height >= 10 else { return nil }
-            let target = bareTarget(index), first = Words.normalized(target.label), words = Set(first)
+            let target = target(index), first = Words.normalized(target.label), words = Set(first)
             guard !SafetyGate.isPassword(target, evenShown: true), first.first != "terminal" else { return nil }
             if !words.isDisjoint(with: Self.messageWords) { return role == "text area" ? 5 : 4 }
             return words.isDisjoint(with: Self.otherWords) && (first.isEmpty || index == focused) ? 0 : nil
@@ -322,10 +260,10 @@ public struct ScreenTree: Sendable {
             let holders = paths.joined().reduce(into: [Int: Int]()) { $0[$1, default: 0] += 1 }
             for (index, path) in zip(same, paths) {
                 guard let branch = path.prefix(while: { holders[$0] == 1 }).last else { continue }
-                var text = branch == index ? "" : texts(in: branch, except: [index]).text
+                var text = branch == index ? "" : texts(in: branch, except: index)
                 if text.isEmpty, let siblings = nodes[branch].parent.map({ nodes[$0].children }), let place = siblings.firstIndex(of: branch) {
                     let before = siblings[..<place].reversed().prefix { holders[$0] == nil && !isControl($0) }.reversed()
-                    text = before.map { Self.texts.contains(role($0)) ? label($0) : texts(in: $0, except: []).text }.filter { !$0.isEmpty }.joined(separator: " ")
+                    text = before.map { Self.texts.contains(role($0)) ? label($0) : texts(in: $0) }.filter { !$0.isEmpty }.joined(separator: " ")
                 }
                 found[index] = text
             }
@@ -396,6 +334,14 @@ public struct ScreenTree: Sendable {
         }.min { nodes[$0].frame.width * nodes[$0].frame.height < nodes[$1].frame.width * nodes[$1].frame.height }
     }
 
+    public func shown(at spot: CGPoint?, on index: Int) -> Int {
+        func size(_ found: Int) -> CGFloat { nodes[found].frame.width * nodes[found].frame.height }
+        let page = ancestors(index).filter { isArea($0) || nodes[$0].role == "AXScrollArea" }.map(size).min()
+        guard let spot, label(index).isEmpty, page.map({ size(index) < $0 / 2 }) != false else { return index }
+        let holders = Set(ancestors(index))
+        return nodes.indices.filter { !holders.contains($0) && role($0) != "group" && !isArea($0) && nodes[$0].frame.contains(spot) && !label($0).isEmpty }.min { size($0) < size($1) } ?? index
+    }
+
     func isField(_ index: Int) -> Bool { Self.fields.contains(role(index)) }
 
     func holdsBlocks(_ index: Int) -> Bool { inside(index).contains { ["AXHeading", "AXList", "AXTable"].contains(nodes[$0].role) } }
@@ -404,7 +350,7 @@ public struct ScreenTree: Sendable {
         switch role(index) {
         case "checkbox", "switch", "radio button", "tab": nodes[index].value.flatMap { ["1": "on", "0": "off", "2": "mixed"][$0] }
         case "pop-up button", "slider", "stepper": nodes[index].value
-        default: bareTarget(index).value
+        default: target(index).value
         }
     }
 }

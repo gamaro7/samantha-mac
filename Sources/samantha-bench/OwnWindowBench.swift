@@ -91,8 +91,8 @@ enum OwnWindowBench {
             let (pane, control) = try setting(label), last = control.options.last ?? "", request = UserRequest("Set \(label) to \(last)")
             _ = await computer.perform(Action.settings(pane), for: request)
             try await Task.sleep(for: .milliseconds(400))
-            let number = try await shown(label, request).number, opened = await computer.perform(.press(control: number), for: request)
-            let chosen = await computer.perform(.select(control: number, option: last), for: request)
+            let number = try await shown(label, request).number, opened = await computer.weighedPerform(.press(control: number), for: request)
+            let chosen = await computer.weighedPerform(.select(control: number, option: last), for: request)
             try await Task.sleep(for: .milliseconds(400))
             let after = try await shown(label, request).line
             var isTold = false

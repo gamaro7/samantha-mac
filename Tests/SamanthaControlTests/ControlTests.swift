@@ -653,16 +653,16 @@ extension Slider.Landing {
 
     @Test func aYesStandsWhileOnlyLiveTextAroundItChanges() {
         let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, engine: .chromium)
-        func aim(page: String, nearby: String, label: String = "WhatsApp") -> Computer.Aim {
+        func aim(page: String, label: String = "WhatsApp") -> Computer.Aim {
             var context = ActionContext(.ai, said: "open the first tab", app: app.name, site: "www.tradingview.com")
             context.window = page
-            context.target = .init("tab", label, nearby: nearby, isWeb: false)
-            context.focus = .init(Snapshot.page, page, nearby: nearby)
+            context.target = .init("tab", label, isWeb: false)
+            context.focus = .init(Snapshot.page, page)
             return Computer.Aim(action: .click(x: 20, y: 30, .left), app: app, context: context)
         }
-        let asked = aim(page: "BTCUSD 44,426.73 ▼ −0.8%", nearby: "44,426.73")
-        #expect(aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02").isSame(as: asked))
-        #expect(!aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02", label: "Gmail").isSame(as: asked))
+        let asked = aim(page: "BTCUSD 44,426.73 ▼ −0.8%")
+        #expect(aim(page: "BTCUSD 44,431.02 ▲ +0.1%").isSame(as: asked))
+        #expect(!aim(page: "BTCUSD 44,431.02 ▲ +0.1%", label: "Gmail").isSame(as: asked))
     }
 
     private static let writer = App(pid: 1, name: "TextEdit", bundle: "com.apple.TextEdit", isBrowser: false, engine: nil)

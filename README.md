@@ -213,7 +213,7 @@ Your Mac in the browser of your phone, tablet or another computer, with nothing 
 
 - **The screen, live.** A new picture whenever something changes, up to once a second.
 - **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
-- **Your yes, from there.** Each question comes with a picture of the screen. Deleting, paying and updating her need Face ID or the screen lock.
+- **Your yes, from there.** Each question comes with a picture of the screen. Deleting, paying, giving access and updating her need Face ID or the screen lock.
 - **Unlock your Mac** from there. The password never leaves the Mac, and the Mac alone can't open it.
 - **Cover.** Every screen of the Mac is hidden, also after your visit, and a touch there locks it.
 - **Straight to your Mac.** The link is direct and encrypted, and only browsers with your passkey get in. [Privacy](#privacy) names the public services that introduce them.
@@ -468,9 +468,11 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 ## Safety
 
 - **What you ask for, she does:** opening an app or a page, pressing a button, changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes.
+- **Getting around needs no yes,** in any app or browser: opening pages, searching, filters, dates, sorting, baskets, and closing pop-ups or cookie notices.
+- **She looks twice.** Before a step that could do more than that, your AI gets a separate short question: what does this one step bring about? It is told your request, the app or site, and the lines around the control. It goes by what the screen says, in any language, not by the button's name. She asks you when the step pays, deletes, sends, gives access or runs something, and when no answer comes.
 - **Messages** ask first, unless your words asked for that step: “Send it”, “Reply to Amy” or “Click Send” is the yes. “Tell Amy I'm late” alone still asks. When you name someone, it has to go to them and nobody else. Otherwise she reads you the message and who gets it.
-- **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** always ask, even when you asked for them. Say yes, type it, or click.
-- **Giving access asks first,** unless you asked for it: buttons and menu items like **Allow**, **Install** or **Make Default**, and the switches that let an app control the Mac or record the screen.
+- **Deleting, paying, buying, logging out and shutting down** always ask, even when you asked for them. Say yes, type it, or click.
+- **Giving access asks first,** unless you asked for it: letting an app, a site or a person into your account, files, camera, location or screen, installing something, making an app the default, and changing a password or what protects your Mac.
 - **Running something asks first:** a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or an unknown shortcut in a code editor.
 - **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Any other change in them asks first.
 - **macOS's own questions** are yours alone. She never answers a permission or password window, and tells you it's there.
@@ -489,14 +491,15 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 <summary><strong>Safety in detail</strong></summary>
 
 - **One yes, one message.** Another to the same people in the same task asks “Send it again?”
-- **Sharing, publishing and inviting** ask like messages. Your words count only for the button they name: “Share it with Amy” isn't a yes for **Publish**.
+- **Sharing, publishing, inviting and calling** ask like messages. Your words count only for the button they name: “Share it with Amy” isn't a yes for **Publish**.
 - **Who gets it.** She asks if it would go to anyone else, also when more people are in the chat. An address counts only when you said it. If who gets it changed meanwhile, she doesn't send it.
 - **A yes while she reads the question** doesn't count, as it could be her own voice. Nor does one you began before the question was up, or one in your own words with an “if” or a “but” in it or with only the start of the button's name, like “Yes, reply” for **Reply all**. She asks “Shall I?” once instead.
 - **She still asks** after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
 - **Quotes** are only the message, never an order, an app or a place.
 - **Money.** When your request mentions it, sending always asks, as paying does.
-- **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. For any other page inside a site, she looks for another way first, then asks, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
-- **Through Remote,** deleting, paying, passwords, any command, and connecting an AI or saving the Mac's password in her settings need Face ID or the screen lock.
+- **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. For any other page inside a site, she goes another way, as its address could carry what's on your screen. Searches on well-known sites, like Google, Booking or Amazon, open at once. For a well-known app you don't have, she offers its website.
+- **Your own command,** like “Press Send”, gets the same look. It asks only for paying, deleting and running something, and goes ahead when no answer comes.
+- **Through Remote,** deleting, paying, giving access, passwords, any command, and connecting an AI or saving the Mac's password in her settings need Face ID or the screen lock.
 
 </details>
 

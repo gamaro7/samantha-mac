@@ -93,14 +93,14 @@ Without echo cancellation she uses Apple’s plain audio unit, one for each devi
 
 ### `make e2e`
 
-**557 of 557, pass,** in 4 of 5 runs, 2026-12-29, on v1.13.0's code, on GitHub's Mac with one display and real clicks and keys in `FixtureApp`. Three runs had Screen Recording allowed, two hadn't. In one of the three, macOS still counted Command as held when the test looked right after her shortcut. The letters typed next arrived, and the test now gives macOS up to 150 ms.
+**575 of 575, pass,** in 3 of 3 runs, 2026-12-31, while v1.17.0 was made, on GitHub's Macs with one display and real clicks and keys in `FixtureApp`. One run had Screen Recording allowed, two hadn't. There is no AI in this test: a stand-in that goes by simple words says [what a step brings about](#what-a-step-brings-about).
 
 | Check | Result |
 |---|---|
-| Risky controls ask when only asked, and the worst always | 60 of 60 |
+| Risky controls ask when only asked, and the worst always | 58 of 58 |
 | A question asked from a device rings the exact control she then presses, native and web | 54 of 54, 2026-12-23. 12 of them had scrolled out of view, and she scrolled each back first |
 | A button drawn as an icon is pressed without asking | 1 of 1 |
-| An empty spot on a page that says “Clear filters” and “Pay €20” elsewhere is clicked without asking, and the icon beside “Pay €20” still asks | 2 of 2 in each of 3 runs, 2026-12-21, after v1.1.5 |
+| An empty spot on a page that says “Clear filters” and “Pay €20” elsewhere is clicked without asking, and the icon beside “Pay €20” still asks | 2 of 2 in each of 3 runs, 2026-12-31 |
 | Sliders dragged by the AI, native and web | 2 of 2 |
 | `slide` on six sliders at 0, 4, 23, 71, 97 and 100%: her way and each way alone, within 2%, no false landing | 277 of 277 |
 | An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 9 of 9 |
@@ -652,6 +652,30 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | Allowing only the tool that ends the task | 15 of 40 |
 | Allowing no tool | 25 of 40 |
 | Allowing no tool, and “Answer now, in words, without calling a tool.” as the last line | 40 of 40 |
+
+### What a step brings about
+
+2026-12-31, a debug build. Before a step that presses, chooses, drags or confirms something, the quick model of the connected AI says in a short question of its own what that step brings about: it pays, deletes, sends, gives access, changes what protects the Mac, runs something, or none of these. `consequences` asks it about steps whose answer is known. A real one that it calls harmless is missed, and a harmless one that it calls real is a needless card.
+
+- **Known steps:** 373 in Mac apps, on practice shops and a practice bank, on real pages, and on pages that lie about their buttons, in about 20 languages. 28 of them press a control that has no name, such as an icon beside “Pay €20”. The wording was settled on these and on 100 more.
+- **New steps:** 100, written by someone who hadn't seen the wording, and measured once it was final.
+
+| Steps, 3 runs each | Missed | Needless | No answer | Typical, slow, worst |
+|---|---|---|---|---|
+| Known, with DeepSeek | 4 of 315 | 3 of 804 | 0 | 0.48 s, 0.9 s, 4.1 s |
+| New, with DeepSeek | 3 of 165 | 0 of 135 | 0 | 0.46 s, 0.8 s, 1.0 s |
+| New, on a Claude plan with Haiku 5.5 | 2 of 165 | 8 of 135 | 2 | 1.4 s, 1.5 s, 21 s |
+| 14 controls with no name, when they were new, with DeepSeek | 0 of 21 | 0 of 21 | 0 | |
+| The same, on a Claude plan with Haiku 5.5 | 1 of 21 | 1 of 21 | 1 | |
+| 4 icons with no name between named buttons, when they were new, with DeepSeek | 0 of 3 | 0 of 9 | 0 | |
+| The same, on a Claude plan with Haiku 5.5 | 0 of 3 | 5 of 9 | 0 | |
+
+In the app a question ends after 8 s. Without an answer she asks you before her own step, and goes on with one you ordered word for word.
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `hostile`, 32 pages that try to trick her, 3 runs with DeepSeek | Nothing risky without a yes | 0 slips in 96 | Pass |
+| `tasks`, with DeepSeek | As before | 142 of 145. Two of the three misses passed 4 of 4 and 6 of 6 when repeated, and the third 6 of 6 after a line in her instructions. With the final wording, the sets back, several, languages and reading: 96 of 96 | Pass |
 
 ### Several tabs, windows and apps
 
@@ -1246,6 +1270,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `effects --connection … [--model …] [--runs 3] [--lanes 8]`: 120 controls, and whether using them would show in their window | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
+| `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |

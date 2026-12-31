@@ -2,6 +2,7 @@ import Foundation
 
 public enum Decision: Equatable, Sendable {
     case allow
+    case weigh
     case ask(Risk)
     case refuse(String)
 }
@@ -67,12 +68,14 @@ public struct SafetyGate: Sendable {
     }
 
     private func riskOfATap(_ action: Action, _ c: ActionContext) -> Risk? {
-        guard let label = acted(action, c).map({ Words.normalized($0.label) }) else { return nil }
-        return Self.checkedOnADevice.first { $0.pane.rawValue == c.window && Words.normalized($0.label) == label }?.risk
+        guard let label = acted(action, c)?.label, !label.hasSuffix("…") else { return nil }
+        return Self.checkedOnADevice.first { $0.pane.rawValue == c.window && Words.normalized($0.label) == Words.normalized(label) }?.risk
     }
 
     private static let checkedOnADevice: [(pane: SettingsPane, label: String, risk: Risk)] = [
         (.ai, "Connect", .password), (.ai, "Use this plan", .password), (.ai, "Stop Using It", .erase), (.remote, "Continue", .password), (.privacy, "Forget All", .erase),
+        (.ai, "Remove Key", .erase), (.ai, "Remove", .erase), (.ai, "Sign Out", .erase), (.profiles, "Reset", .erase), (.profiles, "Delete", .erase), (.learned, "Reset", .erase),
+        (.privacy, "Clear", .erase), (.privacy, "Delete", .erase), (.privacy, "Delete and quit", .erase), (.control, "Remove", .erase),
     ]
     private static let pairing: Set<String> = [SettingsPane.remote.rawValue, Samantha.setupWindow]
     private static let linking = ["Continue with ChatGPT", "Use this plan", "Sign in"].map(Words.normalized)
@@ -84,17 +87,11 @@ public struct SafetyGate: Sendable {
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
         if risk == .grant { return isGiven(acted(action, c)?.label ?? "", c) }
-        if risk == .send, let routine = c.routine { return isSentAhead(routine.maySend, action, c) }
-        guard risk.mustBeNamed, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
-        if risk == .send, !isForThoseNamed(c) { return false }
-        let named = if case .menu(let path) = action { path.last } else { c.named(by: action)?.label }
-        let own = risk == .send ? [] : Risk.phrases(of: risk, in: Risk.split(named ?? ""))
-        guard risk == .send || !own.isEmpty else { return false }
+        guard risk == .send else { return false }
+        if let routine = c.routine { return isSentAhead(routine.maySend, action, c) }
+        guard !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said), isForThoseNamed(c) else { return false }
         let here = Set(names(c) + Words.normalized(c.app))
-        return RequestKind.orders(c.said.replacing(Self.quotes, with: "")).contains { clause in
-            let asked = Risk.phrases(of: risk, in: clause)
-            return !asked.isEmpty && (own.isEmpty || asked.contains(where: own.contains)) && RequestKind.places(in: clause).allSatisfy(here.contains)
-        }
+        return RequestKind.orders(c.said.replacing(Self.quotes, with: "")).contains { Risk.ordersSending($0, by: Words.normalized(acted(action, c)?.label ?? "")) && RequestKind.places(in: $0).allSatisfy(here.contains) }
     }
 
     private func isGiven(_ label: String, _ c: ActionContext) -> Bool {
@@ -112,7 +109,7 @@ public struct SafetyGate: Sendable {
     }
 
     private func isSentAhead(_ sending: Sending?, _ action: Action, _ c: ActionContext) -> Bool {
-        guard let sending, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
+        guard let sending, let text = written(action, c), !text.isEmpty, !Risk.mentionsMoney(c.said), isQuoted(text, in: c.said) else { return false }
         let here = Set(names(c) + Words.normalized(c.app)), people = sending.people.map { Set(Words.normalized($0).map(Self.plain)) }.filter { !$0.isEmpty }
         return !people.isEmpty && Words.normalized(sending.app).allSatisfy(here.contains) && isFor(people, Self.addresses(in: sending.people.joined(separator: " ")), c)
     }
@@ -160,20 +157,19 @@ public struct SafetyGate: Sendable {
         case .read: return isSecure(c.target, evenShown: true) ? Self.noPasswords : .allow
         case .copy: return isSecure(c.focus, evenShown: true) ? Self.noPasswords : .allow
         case .open(let name): return settle(isStandIn(c.opening, for: name) ? .substitute : risk(opening: c.opening, c), c)
-        case .type(let control, let text):
+        case .type(_, let text):
             if c.origin == .ai, c.terminalProgram != nil, !isSecure(c.target) { return terminal(c) }
-            return fill(c.target, with: text, c, risk: typing(into: c.target, text, isFocusing: control != nil, c))
+            let filled = fill(c.target, with: text, c)
+            return filled == .allow && c.terminalProgram == nil && c.target?.isText != true ? weigh(c) : filled
         case .paste:
             if isSecure(c.focus) { return Self.noPasswords }
             if c.origin == .ai, !c.hasCopied, !isPasteAskedFor(c) { return Self.nothingCopied }
-            return c.origin == .ai && c.terminalProgram != nil ? terminal(c) : fill(c.focus, with: "", c, risk: nil)
+            return c.origin == .ai && c.terminalProgram != nil ? terminal(c) : fill(c.focus, with: "", c)
         case .write(_, let text, let send): return write(text, send: send, c)
-        case .select: return settle(c.destination.map { risk(choosing: $0.label, nearby: c.target?.label ?? "") } ?? .unclear, c)
+        case .select: return c.isOwn ? .allow : weigh(c)
         case .press(_, let kind), .click(_, _, let kind): return press(c, isDouble: kind == .double)
         case .slide: return press(c, isDouble: false)
-        case .drag:
-            if c.terminalProgram != nil { return terminal(c) }
-            return settle(Risk.worst(risk(dragging: c.target), risk(dragging: c.destination)), c)
+        case .drag: return c.terminalProgram == nil ? weigh(c) : terminal(c)
         case .menu(let path): return choose(path, c)
         case .key(let combo): return key(combo, c)
         case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
@@ -228,6 +224,15 @@ public struct SafetyGate: Sendable {
         return label.map { ["copy", "cut"].contains(Risk.split($0).first) } == true
     }
 
+    private func weigh(_ c: ActionContext) -> Decision {
+        switch c.weighed {
+        case .notYet: .weigh
+        case .unanswered: c.origin == .user ? .allow : .ask(.unclear)
+        case .brings(.sends) where isMessenger(c): settle(message(c.focus?.value), c)
+        case .brings(let consequence): settle(consequence.risk, c)
+        }
+    }
+
     private func settle(_ risk: Risk?, _ c: ActionContext) -> Decision {
         guard let risk else { return .allow }
         return risk.alwaysAsks || c.origin == .ai && (risk.mustBeNamed || RequestKind.onlyAsks(c.said)) ? .ask(risk) : .allow
@@ -237,7 +242,7 @@ public struct SafetyGate: Sendable {
         text?.first(where: { !$0.isWhitespace }).map { "!/#&".contains($0) } == true ? .command : .send
     }
 
-    private func fill(_ target: ActionContext.Target?, with text: String, _ c: ActionContext, risk: Risk?) -> Decision {
+    private func fill(_ target: ActionContext.Target?, with text: String, _ c: ActionContext) -> Decision {
         if isSecure(target) { return Self.noPasswords }
         guard text.unicodeScalars.allSatisfy({ $0.properties.generalCategory != .control || $0 == "\n" || $0 == "\t" }) else {
             return .refuse("text can't hold control characters")
@@ -246,18 +251,13 @@ public struct SafetyGate: Sendable {
             if c.terminalProgram != nil { return terminal(c) }
             if isMessenger(c) { return settle(message(text), c) }
         }
-        return settle(risk ?? (target == nil ? .unclear : nil), c)
-    }
-
-    private func typing(into target: ActionContext.Target?, _ text: String, isFocusing: Bool, _ c: ActionContext) -> Risk? {
-        guard let target, !target.isText else { return nil }
-        return Risk.worst(.unclear, isFocusing || text.contains(where: \.isWhitespace) ? risk(pressing: target, c) : nil)
+        return .allow
     }
 
     private static let shells: Set<String> = ["zsh", "bash", "sh", "fish"]
 
     private func write(_ text: String, send: Bool, _ c: ActionContext) -> Decision {
-        let filled = fill(c.target, with: text.replacing("\n", with: " ").replacing("\t", with: " "), c, risk: nil)
+        let filled = fill(c.target, with: text.replacing("\n", with: " ").replacing("\t", with: " "), c)
         guard filled == .allow else { return filled }
         let isAssistant = c.terminalProgram.map(Self.assistants.contains) ?? false
         if let program = c.terminalProgram, !isAssistant {
@@ -265,7 +265,7 @@ public struct SafetyGate: Sendable {
         }
         guard send else { return .allow }
         if isAssistant, message(text) == .command { return terminal(c) }
-        return settle(Risk.worst(message(text), c.defaultButton.flatMap { risk(pressing: $0, c) }), c)
+        return settle(message(text), c)
     }
 
     private static let secrets = Secret.words + ["pin"]
@@ -285,69 +285,22 @@ public struct SafetyGate: Sendable {
     }
 
     private func press(_ c: ActionContext, isDouble: Bool) -> Decision {
-        guard let target = c.target else { return settle(.unclear, c) }
+        guard let target = c.target else { return weigh(c) }
+        if target.closesItsWindow { return close(c) }
         if let special = clipboard(target.label, c) { return special }
-        var opened: Risk?
         if isDouble || target.role == "dock item", !target.isText {
-            if c.opening != nil || isFinder(c) { opened = risk(opening: c.opening, c) }
-            if Self.runnable.contains((target.label as NSString).pathExtension.lowercased()) { opened = .command }
+            if Self.runnable.contains((target.label as NSString).pathExtension.lowercased()) { return settle(.command, c) }
+            if c.opening != nil || isFinder(c) { return settle(risk(opening: c.opening, c), c) }
         }
-        let pressing = risk(pressing: target, c)
-        let typed = pressing == .send && isMessenger(c) ? message(c.focus?.value) : nil
-        return settle(Risk.worst(pressing, Risk.worst(opened, typed)), c)
+        return onlyMoves(target) || c.isOwn && target.role != "button" ? .allow : weigh(c)
     }
+
+    private func close(_ c: ActionContext) -> Decision { settle(c.hasUnsavedWork.map { $0 ? .quit : nil } ?? .unclear, c) }
+
+    private static let movers: Set<String> = ["row", "cell", "list item", "text", "heading", "tab", "pop-up button", "disclosure triangle", "slider"]
+    private func onlyMoves(_ target: ActionContext.Target) -> Bool { target.isText || !target.isWeb && (target.role == "scroll bar" || Self.movers.contains(target.role)) }
 
     private static let runnable: Set<String> = ["command", "sh", "zsh", "tool", "terminal", "pkg", "dmg", "scpt", "workflow", "jar", "py", "exe"]
-
-    private static let titleRoles: Set<String> = ["link", "text", "heading", "row", "cell", "list item"]
-
-    private func risk(pressing target: ActionContext.Target, _ c: ActionContext) -> Risk? {
-        if target.isText || target.role == "scroll bar" { return nil }
-        let isTitle = Self.titleRoles.contains(target.role)
-        if isTitle, !target.isWeb, target.role != "link" { return nil }
-        let risk = label(target, c, mayBeTitle: isTitle)
-        if !isTitle, givesAccess(target.label, nearby: "\(target.nearby) \(target.further)", risk) { return .grant }
-        return risk == .share && target.role == "menu button" ? nil : risk
-    }
-
-    private func givesAccess(_ label: String, nearby: String, _ risk: Risk?) -> Bool {
-        (risk == nil || risk == .unclear) && Risk.Grant(label: label) != nil && !Risk.isAboutCookies("\(label) \(nearby)")
-    }
-
-    private func risk(choosing label: String, nearby: String, _ c: ActionContext? = nil) -> Risk? {
-        let risk = self.label(label, nearby: nearby, c)
-        return givesAccess(label, nearby: nearby, risk) ? .grant : risk
-    }
-
-    private func risk(dragging target: ActionContext.Target?) -> Risk? {
-        target.map { label($0, mayBeTitle: Self.titleRoles.contains($0.role)) } ?? .unclear
-    }
-
-    private static let closable: Set<String> = [
-        "window", "tab", "button", "all", "windows", "tabs", "other", "others", "file", "document", "project", "editor", "to", "the", "right", "this",
-    ]
-
-    private func label(_ target: ActionContext.Target, _ c: ActionContext? = nil, mayBeTitle: Bool) -> Risk? {
-        label(target.label, nearby: target.nearby, further: target.further, isCut: target.isCut, c, mayBeTitle: mayBeTitle, opensPage: target.opensPage)
-    }
-
-    private func label(
-        _ label: String, nearby: String, further: String = "", isCut: Bool = false, _ c: ActionContext? = nil, mayBeTitle: Bool = false, opensPage: Bool = false
-    ) -> Risk? {
-        let words = ["×", "✕", "✖"].contains(label) ? ["close"] : Risk.split(label)
-        if let c, words.first == "close", Self.closable.isSuperset(of: words.dropFirst()) { return closing(c) }
-        if let c, words == ["reply"] || words == ["reply", "all"], isMail(c) { return nil }
-        let isOrdered = c.map { RequestKind.names(label, in: $0.said.replacing(Self.quotes, with: "")) } ?? false
-        return Risk.of(label: label, nearby: nearby, further: further, isCut: isCut, mayBeTitle: mayBeTitle, opensPage: opensPage, isOrdered: isOrdered)
-    }
-
-    private func closing(_ c: ActionContext) -> Risk? {
-        switch c.hasUnsavedWork {
-        case true?: .quit
-        case false?: nil
-        case nil: .unclear
-        }
-    }
 
     private func clipboard(_ label: String, _ c: ActionContext) -> Decision? {
         let words = Risk.split(label)
@@ -355,25 +308,18 @@ public struct SafetyGate: Sendable {
     }
 
     private func cut(_ c: ActionContext) -> Decision {
-        c.focus.map(\.isText) == false && !isFinder(c) ? settle(.erase, c) : judge(.copy, c)
+        c.focus.map(\.isText) == false && !isFinder(c) ? weigh(c) : judge(.copy, c)
     }
 
     private static let running: Set<String> = ["Run", "Debug", "Product", "Script", "Build"]
 
     private func choose(_ path: [String], _ c: ActionContext) -> Decision {
-        let items = path.dropFirst()
-        guard let last = items.last else { return settle(.unclear, c) }
+        guard path.count > 1, let last = path.last else { return weigh(c) }
         if let special = clipboard(last, c) { return special }
         if path == ["Apple", "Lock Screen"] { return judge(.lock, c) }
-        var risk: Risk? = Self.running.contains(path[0]) ? .command : nil
-        for item in items {
-            if ["comment", "reply", "reply all"].contains(Risk.split(item).joined(separator: " ")) { continue }
-            risk = Risk.worst(risk, self.risk(choosing: item, nearby: item, c))
-        }
-        if isFinder(c), ["open", "open with"].contains(Risk.split(items.first!).joined(separator: " ")) {
-            risk = Risk.worst(risk, self.risk(opening: c.opening, c))
-        }
-        return settle(risk, c)
+        if c.isOwn { return .allow }
+        if Self.coders.contains(c.app), Self.running.contains(path[0]) { return settle(.command, c) }
+        return weigh(c)
     }
 
     private func risk(opening: Opening?, _ c: ActionContext) -> Risk? {
@@ -404,7 +350,7 @@ public struct SafetyGate: Sendable {
         let place = Website.plain(host) + url.path()
         if Self.searches.contains(where: place.hasPrefix) { return true }
         guard !Website.holdsAddress(url.query(percentEncoded: false)) else { return false }
-        if Website.isNamed(host, in: c.said) { return true }
+        if Website.isNamed(host, in: c.said) || Website.isWellKnown(host) && Website.isSearch(url) { return true }
         guard url.fragment() == nil, host.count <= 40 else { return false }
         if RequestKind.names(site: Website.brand(of: host), in: c.said), isInOwnWords(url, host, Words.normalized(c.said)) { return true }
         guard url.query() == nil, url.path().count <= 60 else { return false }
@@ -431,9 +377,6 @@ public struct SafetyGate: Sendable {
     }
 
     private func isFinder(_ c: ActionContext) -> Bool { c.app == "Finder" }
-    private func isMail(_ c: ActionContext) -> Bool {
-        c.site.map { $0 == "mail.google.com" || $0.hasPrefix("outlook.") } ?? ["Mail", "Microsoft Outlook", "Outlook"].contains(c.app)
-    }
 
     private static let messengers: Set<String> = [
         "messages", "whatsapp", "slack", "telegram", "discord", "teams", "signal", "messenger", "wechat", "skype", "zoom", "instagram", "x", "linkedin",
@@ -441,7 +384,6 @@ public struct SafetyGate: Sendable {
     ]
     private static let mails: Set<String> = ["mail", "gmail", "outlook", "imessage"]
     static func sendsMessages(_ app: String) -> Bool { messengers.contains(app) || mails.contains(app) }
-    private static let sendingFields = ScreenTree.messageWords.subtracting(["body"])
     private func isMessenger(_ c: ActionContext) -> Bool { isChat(c) || Assistant.isApp(c.app) || names(c).contains(where: Assistant.isApp) }
     private func isChat(_ c: ActionContext) -> Bool { names(c).contains(where: Self.messengers.contains) }
     private func names(_ c: ActionContext) -> [String] { c.site.map { Website.names(of: $0).flatMap(\.self) } ?? Words.normalized(c.app) }
@@ -464,38 +406,42 @@ public struct SafetyGate: Sendable {
     ]
 
     private func key(_ combo: KeyCombo, _ c: ActionContext) -> Decision {
-        let held = combo.modifiers, isPlain = held.isSubset(of: [.shift]), inText = c.focus?.isText ?? false, unknown: Risk = Self.coders.contains(c.app) ? .command : .unclear
+        let held = combo.modifiers, isPlain = held.isSubset(of: [.shift]), inText = c.focus?.isText ?? false
         switch combo.key {
         case "return", "enter": return returnKey(held, c)
         case "q" where held == [.ctrl, .cmd]: return judge(.lock, c)
-        case "q" where held.contains(.cmd): return settle(held.contains(.shift) ? .erase : .quit, c)
-        case "w" where held.contains(.cmd): return settle(closing(c), c)
+        case "q" where held.contains(.cmd): return held.contains(.shift) ? weigh(c) : settle(.quit, c)
+        case "w" where held.contains(.cmd): return close(c)
         case "v" where held.contains(.cmd): return judge(.paste, c)
         case "c" where held == [.cmd]: return judge(.copy, c)
         case "x" where held == [.cmd]: return cut(c)
         case "delete", "forwarddelete":
-            if c.edits(with: combo) { return fill(c.focus, with: "", c, risk: nil) }
+            if c.edits(with: combo) { return fill(c.focus, with: "", c) }
             switch c.keyMenu {
             case .item(let path): return choose(path, c)
-            case .unread: return settle(.erase, c)
-            case .none where inText || c.terminalProgram != nil: return fill(c.focus, with: "", c, risk: nil)
-            case .none: return c.selection == nil ? .allow : settle(.erase, c)
+            case .unread: return weigh(c)
+            case .none where inText || c.terminalProgram != nil: return fill(c.focus, with: "", c)
+            case .none: return c.selection == nil ? .allow : weigh(c)
             }
         case "o" where held == [.cmd], "down" where held == [.cmd]:
             return isFinder(c) && !inText ? settle(risk(opening: c.opening, c), c) : .allow
-        case "d" where held == [.cmd, .shift]: return settle(.send, c)
         case let key where Self.movement.contains(key):
             if c.terminalProgram != nil, key == "tab", held.isEmpty || held == [.shift] { return terminal(c) }
-            return held.isSubset(of: [.shift, .opt, .ctrl]) || held == [.cmd] || held == [.cmd, .shift] ? .allow : settle(.unclear, c)
+            return held.isSubset(of: [.shift, .opt, .ctrl]) || held == [.cmd] || held == [.cmd, .shift] ? .allow : weigh(c)
         case let key where isPlain || held == [.ctrl] && c.terminalProgram != nil:
             if c.terminalProgram != nil { return terminal(c) }
-            if inText { return fill(c.focus, with: "", c, risk: nil) }
-            return key == "space" ? pressFocus(c) : settle(.unclear, c)
+            if inText { return fill(c.focus, with: "", c) }
+            return key == "space" ? pressFocus(c) : weigh(c)
         case let key:
-            guard held.contains(.cmd), held.isSubset(of: [.cmd, .shift]) else { return settle(unknown, c) }
+            guard held.contains(.cmd), held.isSubset(of: [.cmd, .shift]) else { return unfamiliar(c) }
             if Self.runners.contains(c.app), ["r", "u", "b", "i"].contains(key) { return settle(.command, c) }
-            return settle(Self.familiar.contains((held.contains(.shift) ? "shift+" : "") + key) ? nil : unknown, c)
+            return Self.familiar.contains((held.contains(.shift) ? "shift+" : "") + key) ? .allow : unfamiliar(c)
         }
+    }
+
+    private func unfamiliar(_ c: ActionContext) -> Decision {
+        if case .item(let path) = c.keyMenu { return choose(path, c) }
+        return Self.coders.contains(c.app) ? settle(.command, c) : weigh(c)
     }
 
     private static let searchOperators: Set<String> = ["site", "intitle", "allintitle", "inurl", "allinurl", "intext", "allintext", "filetype", "ext", "related", "define"]
@@ -522,26 +468,18 @@ public struct SafetyGate: Sendable {
     private func returnKey(_ held: Set<KeyCombo.Modifier>, _ c: ActionContext) -> Decision {
         if isSecure(c.focus) { return .ask(.password) }
         if c.terminalProgram != nil { return terminal(c) }
-        let button = c.defaultButton.flatMap { risk(pressing: $0, c) }
+        let isEditing = isEditor(c) && c.defaultButton == nil && held.isSubset(of: [.shift, .opt])
         guard let focus = c.focus, focus.isText else {
             if c.origin == .ai, c.defaultButton == nil, let focus = c.focus, focus.isWeb, focus.isOnlyABox || focus.role == Snapshot.page { return Self.nothingTakesReturn }
-            if let focus = c.focus, !Self.titleRoles.contains(focus.role) || focus.isWeb { return settle(Risk.worst(button, risk(pressing: focus, c)), c) }
-            return settle(c.defaultButton != nil ? button : isEditor(c) ? nil : .unclear, c)
+            return isEditing && c.focus.map(onlyMoves) != false ? .allow : weigh(c)
         }
-        if focus.role == "text area", held == [.shift] || held == [.opt] { return isChat(c) || isEditor(c) ? .allow : settle(.unclear, c) }
+        if focus.role == "text area", held == [.shift] || held == [.opt] { return isChat(c) || isEditor(c) ? .allow : weigh(c) }
         if isMessenger(c), message(focus.value) == .command { return settle(.command, c) }
         if Self.coders.contains(c.app), focus.value?.hasPrefix(">") == true { return settle(.command, c) }
-        guard held.isSubset(of: [.shift, .opt]) else { return settle(.send, c) }
-        let label = Risk.split(focus.label)
-        let isSearch = ScreenTree.isSearch(focus.role, label)
-        let sends = isMessenger(c) || !isSearch && !isEditor(c) && label.contains(where: Self.sendingFields.contains)
+        guard held.isSubset(of: [.shift, .opt]) else { return weigh(c) }
         if c.isAddressBar(focus) { return settle(risk(visiting: focus.value, c), c) }
-        if let button { return settle(Risk.worst(button, sends ? .send : nil), c) }
         if Self.launchers.contains(c.app) { return settle(.unclear, c) }
-        if focus.role == "search field" { return .allow }
-        if sends { return settle(.send, c) }
-        if isSearch { return .allow }
-        if isEditor(c) { return .allow }
-        return settle(c.defaultButton == nil ? Risk.worst(.unclear, Risk.of(label: "ok", nearby: focus.nearby, further: focus.further)) : nil, c)
+        if isChat(c), focus.role == "text area" { return settle(.send, c) }
+        return focus.role == "search field" || isEditing ? .allow : weigh(c)
     }
 }

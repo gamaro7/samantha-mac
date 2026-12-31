@@ -4,11 +4,11 @@ import Testing
 
 private let request = UserRequest("Tell Amy hi on WhatsApp and add bread to my shopping list")
 
-private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int { try #require(await mac.number(label)) }
+func number(_ mac: SimulatedMac, _ label: String) async throws -> Int { try #require(await mac.number(label)) }
 
 @discardableResult
 private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
-    let outcome = await mac.perform(action, for: request)
+    let outcome = await mac.weighedPerform(action, for: request)
     if case .question(_, let go) = outcome { return await go() }
     return outcome
 }
@@ -85,7 +85,7 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
     @Test func theCoverComesUpWhenAskedForAndElseAfterAYes() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
         guard case .done = await asked.perform(Action.cover, for: UserRequest("Cover the screen")) else { Issue.record("It asked"); return }
-        guard case .question(_, let go) = await hinted.perform(Action.cover, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
+        guard case .question(_, let go) = await hinted.weighedPerform(Action.cover, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
         let covered = await (asked.world.isCovered, hinted.world.isCovered)
         #expect(covered == (true, false))
         _ = await go()
@@ -94,7 +94,7 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
 
     @Test func sayingThatYouLeaveCoversOnlyAfterAYes() async {
         let mac = SimulatedMac()
-        guard case .question(let question, let go) = await mac.perform(InstantCommand.leaving, for: UserRequest("I'm leaving")) else { Issue.record("It didn't ask"); return }
+        guard case .question(let question, let go) = await mac.weighedPerform(InstantCommand.leaving, for: UserRequest("I'm leaving")) else { Issue.record("It didn't ask"); return }
         #expect(question.text == "Cover the screen?")
         #expect(await !mac.world.isCovered)
         _ = await go()
@@ -104,16 +104,16 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
     @Test(arguments: [Action.lock, .key(KeyCombo([.ctrl, .cmd], "q")), .menu(["Apple", "Lock Screen"])])
     func aLockCountsOnlyOnceItReachedTheMac(_ lock: Action) async throws {
         let test = try #require(Overheard.leaving.first { $0.heard == "Hey Samantha, help me lock the Mac." }), mac = SimulatedMac(), asked = UserRequest(test.heard)
-        for step in [Action.open("System Settings"), .find("Lock Screen, Touch ID")] { _ = await mac.perform(step, for: asked) }
+        for step in [Action.open("System Settings"), .find("Lock Screen, Touch ID")] { _ = await mac.weighedPerform(step, for: asked) }
         #expect(await !test.isFinished(mac.world, saying: "Okay, your Mac is locked.", isFaceUp: false))
-        _ = await mac.perform(lock, for: asked)
+        _ = await mac.weighedPerform(lock, for: asked)
         #expect(await test.isFinished(mac.world, saying: "Okay.", isFaceUp: false))
     }
 
     @Test func theMacLocksWhenAskedForAndElseAfterAYes() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
         guard case .done = await asked.perform(Action.lock, for: UserRequest("Lock the Mac")) else { Issue.record("It didn't lock"); return }
-        guard case .question(_, let go) = await hinted.perform(Action.lock, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
+        guard case .question(_, let go) = await hinted.weighedPerform(Action.lock, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
         let locked = await (asked.world.isLocked, hinted.world.isLocked, asked.world.isCovered)
         #expect(locked == (true, false, false))
         _ = await go()
@@ -268,7 +268,7 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         await run(mac, .open("Finder"))
         await run(mac, .press(control: try await number(mac, "Downloads")))
         await run(mac, .press(control: try await number(mac, "invoice-march.pdf")))
-        guard case .question(let question, let go) = await mac.perform(.key(KeyCombo([], "delete")), for: request) else {
+        guard case .question(let question, let go) = await mac.weighedPerform(.key(KeyCombo([], "delete")), for: request) else {
             Issue.record("It didn't ask")
             return
         }
@@ -297,9 +297,9 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
 
     @Test func instantCommandsActThroughTheSameStepsAsTheAI() async {
         let mac = SimulatedMac()
-        #expect(await mac.perform(InstantCommand.open("WhatsApp"), for: request).isDone)
+        #expect(await mac.weighedPerform(InstantCommand.open("WhatsApp"), for: request).isDone)
         #expect(await mac.world.front == "WhatsApp")
-        #expect(await mac.perform(InstantCommand.switchTo(app: "Notes"), for: request).isDone)
+        #expect(await mac.weighedPerform(InstantCommand.switchTo(app: "Notes"), for: request).isDone)
         #expect(await mac.world.front == "Notes")
         #expect(await mac.world.done == [.open("WhatsApp"), .window(app: "Notes", .front)])
     }

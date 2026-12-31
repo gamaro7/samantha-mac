@@ -150,7 +150,7 @@ public actor Session {
         var asked: [Action] = [], looks = Looks(), lastNew = 0
         var unproven: Action?, told: [Action] = [], silent: [Action] = [], missed: [Action] = [], isAgreed = false, isToldToAnswer = false
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
-        var avoided: [(action: Action, question: Question)] = []
+        var avoided: [Action] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
         var isTyped = false
@@ -751,8 +751,16 @@ public actor Session {
                 allowed.append(question)
                 await enter(.acting)
                 outcome = await go()
+            case .weigh(let step, let go): outcome = await go(await weighed(step))
             }
         }
+    }
+
+    private func weighed(_ step: String) async -> Weighed {
+        guard await refusal() == nil else { return .unanswered }
+        let (answer, used) = await brain.askAside(step, instructions: Consequence.instructions, within: patience, clock: clock)
+        send.yield(.used(used))
+        return Consequence(answer: answer).map(Weighed.brings) ?? .unanswered
     }
 
     private func verdict(on question: Question) async -> Verdict? {
@@ -1398,8 +1406,8 @@ public actor Session {
     static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
     static let nameless = "not done. It needs the user's yes, and nothing at that spot says its name, so they couldn't tell what they allow. "
         + "Get the link or control it belongs to with find, by the words beside it in the screenshot, and press its number. Only if find has none, click the same spot again, and the user is asked."
-    static let carriesText = "not done. The address holds more than the user's own words, so it needs their yes. "
-        + "Open the site's front page, or its search with only words the user said, and go on from there. Only if that can't do it, open the same address again, and the user is asked."
+    static let carriesText = "not done. The address holds more than the user's own words, and it could carry their screen to a stranger, so it is never opened. "
+        + "Press the link itself on the page, open the site's front page, or search the web with only words the user said, and go on from there."
     static func doneBefore(_ why: String) -> String { "not done again. \(why), so it already worked. Go on with the next step, or call done if there is none." }
     static let noAnswer: Notice = "I didn't get an answer. Please ask again."
     static let spokeToOthers = "You paused while the user spoke to someone else. Go on with the task."
@@ -1625,9 +1633,8 @@ public actor Session {
     private func avoid(_ question: Question, _ action: Action, on screen: Snapshot?) async -> Ending? {
         if let ending = await avoidTheSameMessage(question) { return ending }
         guard let why = question.isNameless ? Self.nameless : question.carriesText ? Self.carriesText : nil else { return nil }
-        let isInsisting = work?.avoided.contains { action.repeats($0.action, on: screen) || question.carriesText && question == $0.question } == true
-        guard !isInsisting else { return nil }
-        work?.avoided.append((action, question))
+        guard question.carriesText || work?.avoided.contains(where: { action.repeats($0, on: screen) }) != true else { return nil }
+        if question.isNameless { work?.avoided.append(action) }
         return .avoidable(why)
     }
 
@@ -1807,6 +1814,7 @@ public actor Session {
         switch SafetyGate(rules).decide(judged, context) {
         case .allow: return await plan(action, chosen, work, schedule)
         case .ask(let risk): return .question(Question(about: action, risk, context)) { await self.plan(action, chosen, work, schedule) }
+        case .weigh: return .problem("I can't tell what that does")
         case .refuse(let why): return .problem(why)
         }
     }

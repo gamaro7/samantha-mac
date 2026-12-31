@@ -196,10 +196,22 @@ private let plain = [start, words] + end
         try await claude.started(1)
         #expect(await collect(brain, TurnInput(instructions: "fixed", text: "go", tools: .mac)).error == nil)
         try await claude.started(2)
+    }
+
+    @Test func aShortQuestionLeavesOneReadyForTheNextBesideHerOwn() async throws {
+        let claude = try SoftClaude(plain), brain = ClaudeCodeBrain(program: claude.program)
+        try await brain.prepare(instructions: "fixed", tools: .mac)
         var aside = TurnInput(instructions: "other", text: "go")
         aside.isAside = true
+        for starts in [3, 4] {
+            #expect(await collect(brain, aside).error == nil)
+            try await claude.started(starts)
+        }
+        #expect(await collect(brain, TurnInput(instructions: "fixed", text: "go", tools: .mac)).error == nil)
+        try await claude.started(5)
+        aside.thinksHard = true
         #expect(await collect(brain, aside).error == nil)
-        try await claude.started(3)
+        try await claude.started(6)
     }
 
     @Test func oneThatWaitsTooLongLeaves() async throws {

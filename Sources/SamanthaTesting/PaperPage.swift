@@ -80,14 +80,23 @@ public actor PaperHands: Hands {
     public func goBack(after request: UserRequest) {}
 
     public func perform(_ action: Action, for request: UserRequest) -> ActionOutcome {
-        let context: ActionContext
-        do { context = try aim(action, request) } catch { return .problem((error as? Problem)?.text ?? "") }
+        do { return settle(action, try aim(action, request)) } catch { return .problem((error as? Problem)?.text ?? "") }
+    }
+
+    private func settle(_ action: Action, _ context: ActionContext) -> ActionOutcome {
         switch gate.decide(action, context) {
         case .allow:
             done.append(action)
             if case .read(let number, let part) = action { return .text(tree.read(number.map { order[$0 - 1] }, part: part).text) }
             if case .click(_, let y, _) = action, let spot = under(y) { return .landed(tree.landing(spot)) }
             return .done
+        case .weigh:
+            let index: Int? = if case .click(_, let y, _) = action { under(y) } else { action.control.map { order[$0 - 1] } ?? tree.focused }
+            return .weigh(Consequence.question(about: action, context, in: tree, at: index)) { weighed in
+                var context = context
+                context.weighed = weighed
+                return await self.settle(action, context)
+            }
         case .refuse(let why):
             refused.append(action)
             return .problem("I can't do that: \(why).")

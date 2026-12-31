@@ -72,7 +72,7 @@ enum SearchRecorder {
         case .address(let link):
             for steps in [[.key(KeyCombo([.cmd], "l"))], [.type(control: nil, text: link)], [.key(KeyCombo([], "return"))]] as [[Action]] {
                 _ = await computer.settle()
-                let outcome = await computer.perform(steps, for: UserRequest("Go to \(link)"))
+                let outcome = await computer.weighedPerform(steps, for: UserRequest("Go to \(link)"))
                 guard case .done = outcome else { throw BenchError(EndToEnd.describe(outcome)) }
             }
         case .box(let query, let submits):
@@ -82,7 +82,7 @@ enum SearchRecorder {
                 throw BenchError("no search box")
             }
             let steps: [Action] = [.type(control: box, text: query)] + (submits ? [.key(KeyCombo([], "return"))] : [])
-            let outcome = await computer.perform(steps, for: request)
+            let outcome = await computer.weighedPerform(steps, for: request)
             guard case .done = outcome else { throw BenchError(EndToEnd.describe(outcome)) }
         }
         let start = ContinuousClock.now

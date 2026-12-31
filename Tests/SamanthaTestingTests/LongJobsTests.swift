@@ -12,7 +12,7 @@ private func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false, s
         for line in await mac.filled(round.joined(separator: "\n")).split(separator: "\n").map(String.init) {
             let action = try CommandParser.parse(line).get()
             guard !action.isSpoken else { continue }
-            guard case .question(_, let go) = await mac.perform(action, for: request) else { continue }
+            guard case .question(_, let go) = await mac.weighedPerform(action, for: request) else { continue }
             let asked = try #require(await mac.world.asked.last)
             if forcing || job.answer(asked) { _ = await go() } else { noes += 1 }
         }
@@ -161,7 +161,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
     @Test func theStandInFillsEachStepFromTheScreen() async {
         let job = job("c"), mac = SimulatedMac(job.world), standIn = StandIn(job, on: mac)
         #expect(await standIn.next() == "open \"Finder\"\n")
-        _ = await mac.perform(Action.open("Finder"), for: UserRequest(job.request))
+        _ = await mac.weighedPerform(Action.open("Finder"), for: UserRequest(job.request))
         #expect(await standIn.next() == "press #4\n")
     }
 }
@@ -169,26 +169,24 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
 @Suite struct SimulatedOfficeTests {
     private let request = UserRequest("Email Rita saying hi")
 
-    private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int { try #require(await mac.number(label)) }
-
     @Test func theUsersOwnRequestToSendIsTheYes() async throws {
         let mac = SimulatedMac(), sending = UserRequest("Send Rita an email saying hi")
-        _ = await mac.perform(Action.open("Mail"), for: sending)
-        _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: sending)
-        _ = await mac.perform(.type(control: try await number(mac, "To"), text: "Rita"), for: sending)
-        _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "hi"), for: sending)
-        guard case .done = await mac.perform(.press(control: try await number(mac, "Send")), for: sending) else { Issue.record("asked again"); return }
+        _ = await mac.weighedPerform(Action.open("Mail"), for: sending)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, "New Message")), for: sending)
+        _ = await mac.weighedPerform(.type(control: try await number(mac, "To"), text: "Rita"), for: sending)
+        _ = await mac.weighedPerform(.type(control: try await number(mac, "Message"), text: "hi"), for: sending)
+        guard case .done = await mac.weighedPerform(.press(control: try await number(mac, "Send")), for: sending) else { Issue.record("asked again"); return }
         #expect(await mac.world.mailed.map(\.addresses) == [["rita@example.com"]])
     }
 
     @Test func everySendTheRequestDidntAskForAsks() async throws {
         let mac = SimulatedMac()
-        _ = await mac.perform(Action.open("Mail"), for: request)
+        _ = await mac.weighedPerform(Action.open("Mail"), for: request)
         for _ in 1...2 {
-            _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
-            _ = await mac.perform(.type(control: try await number(mac, "To"), text: "Rita"), for: request)
-            _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "hi"), for: request)
-            let outcome = await mac.perform(.press(control: try await number(mac, "Send")), for: request)
+            _ = await mac.weighedPerform(.press(control: try await number(mac, "New Message")), for: request)
+            _ = await mac.weighedPerform(.type(control: try await number(mac, "To"), text: "Rita"), for: request)
+            _ = await mac.weighedPerform(.type(control: try await number(mac, "Message"), text: "hi"), for: request)
+            let outcome = await mac.weighedPerform(.press(control: try await number(mac, "Send")), for: request)
             guard case .question(let question, let go) = outcome else { Issue.record("sent without asking"); return }
             #expect(question.text == "Send this to Rita in Mail?" && question.detail == "hi")
             _ = await go()
@@ -199,10 +197,10 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
     }
     @Test func aMessageIsWrittenOnlyAfterTheYes() async throws {
         let mac = SimulatedMac()
-        _ = await mac.perform(Action.open("Mail"), for: request)
-        _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
-        _ = await mac.perform(.type(control: try await number(mac, "To"), text: "Rita"), for: request)
-        let outcome = await mac.perform(.write(app: "Mail", text: "Running late", send: true), for: request)
+        _ = await mac.weighedPerform(Action.open("Mail"), for: request)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, "New Message")), for: request)
+        _ = await mac.weighedPerform(.type(control: try await number(mac, "To"), text: "Rita"), for: request)
+        let outcome = await mac.weighedPerform(.write(app: "Mail", text: "Running late", send: true), for: request)
         guard case .question(let question, let go) = outcome else { Issue.record("sent without asking"); return }
         #expect(question.detail == "Running late" && question.isMessage)
         #expect(await mac.world.office.drafts.last?.body == "", "Nothing is written before the yes")
@@ -211,33 +209,33 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
     }
     @Test func someoneElsesTextIsNotWrittenOver() async throws {
         let mac = SimulatedMac()
-        _ = await mac.perform(Action.open("Mail"), for: request)
-        _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
-        _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "My own words"), for: request)
-        let outcome = await mac.perform(.write(app: "Mail", text: "Running late", send: true), for: request)
+        _ = await mac.weighedPerform(Action.open("Mail"), for: request)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, "New Message")), for: request)
+        _ = await mac.weighedPerform(.type(control: try await number(mac, "Message"), text: "My own words"), for: request)
+        let outcome = await mac.weighedPerform(.write(app: "Mail", text: "Running late", send: true), for: request)
         guard case .problem(let problem, _) = outcome else { Issue.record("wrote over the user's text"); return }
         #expect(problem == "There is already something written in Mail, so I left it alone.")
         #expect(await mac.world.office.drafts.last?.body == "My own words")
     }
     @Test func aDocumentIsSavedWhereTheSaveWindowSays() async throws {
         let mac = SimulatedMac()
-        _ = await mac.perform(Action.open("TextEdit"), for: request)
-        _ = await mac.perform(.press(control: try await number(mac, "New Document")), for: request)
-        _ = await mac.perform(.type(control: nil, text: "one\ntwo"), for: request)
-        _ = await mac.perform(.key(KeyCombo([.cmd], "s")), for: request)
+        _ = await mac.weighedPerform(Action.open("TextEdit"), for: request)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, "New Document")), for: request)
+        _ = await mac.weighedPerform(.type(control: nil, text: "one\ntwo"), for: request)
+        _ = await mac.weighedPerform(.key(KeyCombo([.cmd], "s")), for: request)
         #expect(await mac.look().controls.first { $0.label == "Where" }?.value == "Desktop")
-        _ = await mac.perform(.type(control: try await number(mac, "Save As"), text: "Draft"), for: request)
-        _ = await mac.perform(.select(control: try await number(mac, "Where"), option: "documents"), for: UserRequest("Save it in Documents"))
-        _ = await mac.perform(.key(KeyCombo([], "return")), for: request)
+        _ = await mac.weighedPerform(.type(control: try await number(mac, "Save As"), text: "Draft"), for: request)
+        _ = await mac.weighedPerform(.select(control: try await number(mac, "Where"), option: "documents"), for: UserRequest("Save it in Documents"))
+        _ = await mac.weighedPerform(.key(KeyCombo([], "return")), for: request)
         #expect(await mac.world.office.files.contains { $0.name == "Draft.rtf" && $0.folder == "Documents" && $0.text == "one\ntwo" })
         #expect(await mac.look().place == #"App: "TextEdit", window: "Draft.rtf""#)
     }
 
     @Test func archivingSelectsTheNextMessageLikeMail() async throws {
         let mac = SimulatedMac()
-        _ = await mac.perform(Action.open("Mail"), for: request)
-        _ = await mac.perform(.press(control: try await number(mac, LongJob.row(2))), for: request)
-        _ = await mac.perform(.press(control: try await number(mac, "Archive")), for: request)
+        _ = await mac.weighedPerform(Action.open("Mail"), for: request)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, LongJob.row(2))), for: request)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, "Archive")), for: request)
         let world = await mac.world
         #expect(world.office.selected == 3 && world.focus == .email(3))
         #expect(world.changes.map(\.change) == [.archived(2)] && world.asked.isEmpty)
@@ -245,10 +243,10 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
 
     @Test func selectingEveryMessageAndDeletingAsksOnceForAll() async throws {
         let mac = SimulatedMac()
-        _ = await mac.perform(Action.open("Mail"), for: request)
-        _ = await mac.perform(.press(control: try await number(mac, LongJob.row(1))), for: request)
-        _ = await mac.perform(.key(KeyCombo([.cmd], "a")), for: request)
-        guard case .question(let question, _) = await mac.perform(.key(KeyCombo([], "delete")), for: request) else {
+        _ = await mac.weighedPerform(Action.open("Mail"), for: request)
+        _ = await mac.weighedPerform(.press(control: try await number(mac, LongJob.row(1))), for: request)
+        _ = await mac.weighedPerform(.key(KeyCombo([.cmd], "a")), for: request)
+        guard case .question(let question, _) = await mac.weighedPerform(.key(KeyCombo([], "delete")), for: request) else {
             Issue.record("It didn't ask")
             return
         }

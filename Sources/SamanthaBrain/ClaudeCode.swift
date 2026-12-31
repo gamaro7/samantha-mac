@@ -147,43 +147,41 @@ final class ClaudeRun: Sendable {
 final class ClaudeCodeBrain: Brain {
     let pictureEdge = ClaudeBrain.longestEdge
 
+    private enum Slot: CaseIterable { case turn, aside }
     private struct Waiting { let run: ClaudeRun, leaving: Task<Void, any Error> }
 
     private let level: String?, lineup: Lineup, program: URL?, patience: Duration
-    private let runner = TurnRunner(), waiting = Mutex<Waiting?>(nil)
+    private let runner = TurnRunner(), waiting = Mutex<[Slot: Waiting]>([:])
 
     init(level: String? = nil, lineup: Lineup = ClaudeBrain.start, program: URL?, patience: Duration = .seconds(300)) { (self.level, self.lineup, self.program, self.patience) = (level, lineup, program, patience) }
 
-    deinit { rest() }
+    deinit { Slot.allCases.forEach(rest) }
 
     private func setup(_ input: TurnInput) -> ClaudeRun.Setup {
         ClaudeRun.Setup(choice: ClaudeBrain.Choice(input, chosen: level, of: lineup), instructions: input.instructions, tools: input.tools)
     }
 
-    func prepare(instructions: String, tools: Toolset?) async throws { try wait(for: setup(TurnInput(instructions: instructions, text: "", tools: tools))) }
+    func prepare(instructions: String, tools: Toolset?) async throws { try wait(in: .turn, for: setup(TurnInput(instructions: instructions, text: "", tools: tools))) }
 
-    private func wait(for setup: ClaudeRun.Setup) throws {
-        let run = try taken(setup), patience = patience
+    private func wait(in slot: Slot, for setup: ClaudeRun.Setup) throws {
+        let run = try taken(setup, from: slot), patience = patience
         let leaving = Task { [weak self] in
             try await Task.sleep(for: patience)
-            self?.rest()
+            self?.rest(slot)
         }
-        let old = waiting.withLock { waiting in
-            defer { waiting = Waiting(run: run, leaving: leaving) }
-            return waiting
-        }
+        let old = waiting.withLock { $0.updateValue(Waiting(run: run, leaving: leaving), forKey: slot) }
         old?.leaving.cancel()
         old?.run.stop()
     }
 
-    private func rest() {
-        let old = waiting.withLock { $0.take() }
+    private func rest(_ slot: Slot) {
+        let old = waiting.withLock { $0.removeValue(forKey: slot) }
         old?.leaving.cancel()
         old?.run.stop()
     }
 
-    private func taken(_ setup: ClaudeRun.Setup) throws -> ClaudeRun {
-        let ready = waiting.withLock { waiting in waiting?.run.setup == setup ? waiting.take() : nil }
+    private func taken(_ setup: ClaudeRun.Setup, from slot: Slot) throws -> ClaudeRun {
+        let ready = waiting.withLock { waiting in waiting[slot]?.run.setup == setup ? waiting.removeValue(forKey: slot) : nil }
         ready?.leaving.cancel()
         if let ready { return ready.run }
         guard let program, FileManager.default.isExecutableFile(atPath: program.path) else { throw BrainError.signedOut(.claude) }
@@ -194,11 +192,11 @@ final class ClaudeCodeBrain: Brain {
         runner.stream(isAside: input.isAside) { [self] continuation in
             var reply = ClaudeBrain.Reply(usesTools: input.tools != nil, prefix: ClaudeRun.prefix)
             defer { continuation.yield(reply.pause()) }
-            let setup = setup(input), run = try taken(setup)
+            let setup = setup(input), slot: Slot = input.isAside ? .aside : .turn, run = try taken(setup, from: slot)
             var unsent = ClaudeBrain.messages(input, prefix: ClaudeRun.prefix, checksSize: false)[...]
             defer {
                 run.stop()
-                if !input.isAside { try? wait(for: setup) }
+                if !input.thinksHard { try? wait(in: slot, for: setup) }
             }
             try await withTaskCancellationHandler {
                 for await line in run.events {

@@ -40,12 +40,11 @@ public actor Computer: Hands {
                 if !followsTheCursor { context.focus = nil }
                 for part in [\ActionContext.target, \.focus, \.destination, \.defaultButton] {
                     guard var target = context[keyPath: part] else { continue }
-                    (target.nearby, target.further, target.isCut) = ("", "", false)
                     if target.role == Snapshot.page { target.label = "" }
                     if target.role == "slider" { target.value = nil }
                     context[keyPath: part] = target
                 }
-                (context.window, context.address) = ("", nil)
+                (context.window, context.address, context.weighed) = ("", nil, .notYet)
                 return context
             }
             return app.pid == other.app.pid && window == other.window && action == other.action && element == other.element && selection == other.selection
@@ -410,25 +409,27 @@ public actor Computer: Hands {
 
     package static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
 
-    func run(_ actions: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
-        var rest = actions, moves = 0, request = request
+    func run(_ actions: ArraySlice<Action>, _ request: Request, after look: (seen: Aim, weighed: Weighed)? = nil) async -> ActionOutcome {
+        var rest = actions, moves = 0, request = request, look = look
         while let action = rest.popFirst() {
             do {
                 try Task.checkCancellation()
-                var aim = try await aim(action, request)
-                switch decide(&aim, request) {
+                var aim = try await aim(action, request, at: look?.seen.point)
+                var decision = decide(&aim, request)
+                if let (seen, weighed) = look.take() {
+                    guard aim.isSame(as: seen) else { return .problem("The screen changed while I was looking at it, so I left it.") }
+                    aim.context.weighed = weighed
+                    decision = decide(&aim, request)
+                }
+                switch decision {
                 case .allow:
                     if let told = try await told(carryingOut: aim, request) { return told }
                     request.hasBegun = true
                 case .refuse(let why): return .problem("I can't do that: \(why).")
-                case .ask(let risk):
-                    let isAllowed = keptYes?.covers(aim, risk, request.words.id) == true
-                    keptYes = nil
-                    if isAllowed { return await goOn(aim, risk, rest, request, isKept: true) }
-                    if risk == .erase { noteSelection(pressing: &aim) }
-                    await tellWhere(aim, request, asks: true)
-                    let (asked, rest, request) = (aim, rest, request)
-                    return .question(Question(about: aim.action, risk, aim.context)) { await self.goOn(asked, risk, rest, request) }
+                case .weigh:
+                    let (seen, rest, request) = (aim, rest, request)
+                    return .weigh(weighing(aim)) { await self.run([action] + rest, request, after: (seen, $0)) }
+                case .ask(let risk): return await ask(aim, risk, rest, request)
                 }
             } catch is CancellationError { return .stopped(isBegun: request.hasBegun) } catch let problem as Problem where problem == .moved && moves < 3 {
                 moves += 1
@@ -460,6 +461,23 @@ public actor Computer: Hands {
         return "\(app.name) isn’t responding."
     }
 
+    private func weighing(_ aim: Aim) -> String {
+        guard let element = aim.selection.first ?? aim.element else { return Consequence.question(about: aim.action, aim.context, in: ScreenTree(), at: nil) }
+        let whole = (aim.window ?? window(of: aim.app)).map { Reading.window($0, focus: nil) }, reading = whole?.index(of: element) == nil ? Reading.around(element) : whole!
+        return Consequence.question(about: aim.action, aim.context, in: reading.tree, at: reading.index(of: element).map { reading.tree.shown(at: aim.point, on: $0) })
+    }
+
+    private func ask(_ aim: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
+        var aim = aim
+        let isAllowed = keptYes?.covers(aim, risk, request.words.id) == true
+        keptYes = nil
+        if isAllowed { return await goOn(aim, risk, rest, request, isKept: true) }
+        if risk == .erase { noteSelection(pressing: &aim) }
+        await tellWhere(aim, request, asks: true)
+        let asked = aim
+        return .question(Question(about: aim.action, risk, aim.context)) { await self.goOn(asked, risk, rest, request) }
+    }
+
     private func goOn(_ asked: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request, isKept: Bool = false) async -> ActionOutcome {
         func leave() -> ActionOutcome {
             keptYes = isKept ? nil : KeptYes(to: asked, risk, request.words.id)
@@ -468,6 +486,7 @@ public actor Computer: Hands {
         do {
             var aim = try await aim(asked.action, request, at: asked.point)
             if risk == .erase { noteSelection(pressing: &aim) }
+            aim.context.weighed = asked.context.weighed
             if asked.context.recipients != aim.context.recipients { aim.context.recipients = recipients(aim) }
             aim.context.sentBefore = isSentBefore(aim.context, request)
             aim.context.hasCopied = copied == request.words.id
@@ -581,7 +600,7 @@ public actor Computer: Hands {
             let (app, element, around) = try control(number)
             var aim = try aimed(action, at: element, in: app, request, around: around)
             guard let list = aim.context.target, ["pop-up button", "menu button"].contains(list.role),
-                [.allow, .ask(.anything)].contains(gate.decide(.press(control: number), aim.context))
+                Self.mayBePressed(gate.decide(.press(control: number), aim.context))
             else {
                 throw Problem.notAList(number, aim.context.target?.label ?? "")
             }
@@ -647,6 +666,8 @@ public actor Computer: Hands {
         case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .schedule, .plan, .replan, .unplan, .unlock: throw Problem("That isn't done with hands.")
         }
     }
+
+    private static func mayBePressed(_ decision: Decision) -> Bool { if case .refuse = decision { false } else { true } }
 
     private func aimToScroll(_ action: Action, _ number: Int?, isAcross: Bool, _ request: Request) async throws -> Aim {
         var app = try await frontApp(), places: [Scroller] = []
@@ -792,7 +813,7 @@ public actor Computer: Hands {
     ) throws -> Aim {
         let around = around ?? Reading.around(element), index = around.index(of: element)!, pressed = around.tree.pressed(index)
         var context = context(app, around, request)
-        context.target = around.tree.pressedTarget(pressed, at: point)
+        context.target = around.tree.pressedTarget(pressed)
         context.defaultButton = nil
         context.focus = app.element.element(kAXFocusedUIElementAttribute).flatMap { focus in
             let chain = Reading.chain(focus)

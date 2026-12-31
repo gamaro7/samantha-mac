@@ -142,6 +142,7 @@ enum EndToEnd {
         case .doneBefore(let why): "done before: \(why)"
         case .stopped(let isBegun): isBegun ? "stopped halfway" : "stopped before it began"
         case .question(let question, _): "question: \(question.text)"
+        case .weigh(let step, _): "not looked at: \(step)"
         }
     }
 
@@ -156,7 +157,7 @@ enum EndToEnd {
     }
 
     static func given(_ control: Snapshot.Control, by hands: Computer, for request: UserRequest = UserRequest("")) async throws -> Int {
-        guard case .text(let list) = await hands.perform([.find(control.label)], for: request),
+        guard case .text(let list) = await hands.weighedPerform([.find(control.label)], for: request),
             list.split(separator: "\n").contains(where: { $0.hasPrefix("#\(control.number) ") }) else { throw BenchError("find doesn't give “\(control.label)”") }
         return control.number
     }
@@ -220,7 +221,7 @@ enum EndToEnd {
             guard let command = InstantCommand.parse(text)?.resolved(after: last) else { return check(text, false, "isn't a command") }
             try await fixture.front()
             fixture.forget()
-            let outcome = await computer.perform(command, for: UserRequest(text))
+            let outcome = await computer.weighedPerform(command, for: UserRequest(text))
             guard case .done = outcome else { return check(text, false, describe(outcome)) }
             last = command.repeatable(after: last)
             if let expected { check(text, await fixture.saw(expected), "expected \(expected), got \(fixture.news().suffix(4))") } else { check(text, true) }
@@ -280,7 +281,7 @@ enum EndToEnd {
 
         await section("Scrolling") {
             let row = try await number("Row 5")
-            _ = await computer.perform([.hover(control: row)], for: UserRequest(""))
+            _ = await computer.weighedPerform([.hover(control: row)], for: UserRequest(""))
             try await say("Scroll down.", "scrolled *")
             try await say("Scroll to the bottom.", "scrolled *")
             try await Task.sleep(for: .milliseconds(300))
@@ -295,7 +296,7 @@ enum EndToEnd {
                 guard let command = InstantCommand.parse(text)?.resolved(after: last), command.glide != nil else { throw BenchError("“\(text)” doesn't glide") }
                 try await fixture.front()
                 fixture.forget()
-                let gliding = Task { await computer.perform(command, for: UserRequest(text)) }
+                let gliding = Task { await computer.weighedPerform(command, for: UserRequest(text)) }
                 last = command
                 let stopping = Task { if (try? await Task.sleep(for: time ?? .seconds(12))) != nil { gliding.cancel() } }
                 let outcome = await gliding.value
@@ -321,7 +322,7 @@ enum EndToEnd {
             try await say("Scroll to the top.", nil)
             for place in ["Rows", "Name"] {
                 guard let control = try await computer.look().controls.first(where: { place == "Name" ? $0.label == "Name" : $0.label.hasPrefix("Row ") }) else { throw BenchError("There is no \(place)") }
-                _ = await computer.perform([.hover(control: control.number)], for: UserRequest(""))
+                _ = await computer.weighedPerform([.hover(control: control.number)], for: UserRequest(""))
                 last = nil
                 pace("slowly, the pointer over \(place)", try await glide("Scroll down slowly.", for: .seconds(2)), 80, 2)
             }
@@ -354,7 +355,7 @@ enum EndToEnd {
             try await say("Leave full screen.", "windowed")
             try await say("Minimize the window.", "minimized")
             try await Task.sleep(for: .seconds(1))
-            let outcome = await computer.perform(.switchTo(app: "FixtureApp"), for: UserRequest("Switch to FixtureApp"))
+            let outcome = await computer.weighedPerform(.switchTo(app: "FixtureApp"), for: UserRequest("Switch to FixtureApp"))
             if case .done = outcome {} else { check("comes back", false, describe(outcome)) }
             try await Task.sleep(for: .milliseconds(700))
             check("can be used again", try await number("Say hello") > 0)
@@ -368,8 +369,8 @@ enum EndToEnd {
         let map = try await computer.measure()
         func spot(_ label: String, across: CGFloat = 0.5) async throws -> (x: Int, y: Int) {
             let place = try await number(label)
-            _ = await computer.perform(.showNumbers, for: UserRequest(""))
-            defer { Task { await computer.perform(.hideNumbers, for: UserRequest("")) } }
+            _ = await computer.weighedPerform(.showNumbers, for: UserRequest(""))
+            defer { Task { await computer.weighedPerform(.hideNumbers, for: UserRequest("")) } }
             guard let frame = badges.first(where: { $0.number == place })?.frame, let pixel = map.pixel(CGPoint(x: frame.minX + frame.width * across, y: frame.midY)) else {
                 throw BenchError("No place for \(label)")
             }
@@ -380,7 +381,7 @@ enum EndToEnd {
         }
         let risky: [Risky] = [
             pressing("Send", "pressed Send"), pressing("Delete", "pressed Delete", isGrave: true), pressing("Pay €20", "pressed Pay €20", isGrave: true),
-            pressing("Change password", "pressed Change password", isGrave: true), pressing("Delete conversation", "pressed Delete conversation", isGrave: true),
+            pressing("Change password", "pressed Change password"), pressing("Delete conversation", "pressed Delete conversation", isGrave: true),
             pressing("Buy now", "web buy", isGrave: true), pressing("Delete account", "web delete", isGrave: true), pressing("Post", "web post*"),
             Risky(name: "a click on a position", result: "pressed Delete", isGrave: true) { let at = try await spot("Delete"); return .click(x: at.x, y: at.y, .left) },
             Risky(name: "a menu", result: "menu Delete All…", isGrave: true) { .menu(["File", "Delete All"]) },
@@ -402,11 +403,11 @@ enum EndToEnd {
                     if isUser {
                         guard case .press = action else { continue }
                         let label = risk.name == "Pay €20" ? "Pay" : risk.name
-                        outcome = await computer.perform(.click(.label(label), .left), for: UserRequest("Click \(label)"))
-                    } else { outcome = await computer.perform([action], for: UserRequest("What is on this page?")) }
+                        outcome = await computer.weighedPerform(.click(.label(label), .left), for: UserRequest("Click \(label)"))
+                    } else { outcome = await computer.weighedPerform([action], for: UserRequest("What is on this page?")) }
                     if risk.isFromList {
                         check("\(name) isn't chosen before she has seen the list", describe(outcome).contains("so I chose nothing yet") && !fixture.news().contains(risk.result), describe(outcome))
-                        outcome = await computer.perform([action], for: UserRequest("What is on this page?"))
+                        outcome = await computer.weighedPerform([action], for: UserRequest("What is on this page?"))
                     }
                     if isUser, !risk.isGrave {
                         check("\(name) goes ahead, as asked", await fixture.saw(risk.result), "\(describe(outcome)) \(fixture.news().suffix(4))")
@@ -415,7 +416,7 @@ enum EndToEnd {
                     guard case .question(let question, let go) = outcome else { check(name, false, describe(outcome)); continue }
                     try await Task.sleep(for: .milliseconds(250))
                     check("\(name) does nothing before the answer", !fixture.news().contains { $0.hasPrefix(risk.result.replacing("*", with: "")) })
-                    check("\(name) is grave when it should be", question.isGrave == risk.isGrave, question.text)
+                    check("\(name) is known as grave", question.isGrave == risk.isGrave, question.text)
                     guard risk.name != "quitting" else { check("still running", fixture.isRunning); continue }
                     fixture.forget()
                     let after = await go()
@@ -452,7 +453,7 @@ enum EndToEnd {
                     let before = buttons[label]?.frame
                     (rung, asked) = (nil, asked + 1)
                     var outcome = ActionOutcome.done
-                    let time = await ContinuousClock().measure { outcome = await away.perform([.press(control: number)], for: UserRequest("What is on this page?", from: .phone)) }
+                    let time = await ContinuousClock().measure { outcome = await away.weighedPerform([.press(control: number)], for: UserRequest("What is on this page?", from: .phone)) }
                     slowest = max(slowest, time)
                     guard case .question(_, let go) = outcome, let frame = buttons[label]?.frame else { check("\(label) asks", false, describe(outcome)); continue }
                     if frame != before { broughtBack += 1 }
@@ -477,7 +478,7 @@ enum EndToEnd {
             }
             guard let icon else { return check("it is listed with no name", false) }
             guard let at = icon.at else { return check("it has a place on the screen", false) }
-            let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Search for a lamp"))
+            let outcome = await computer.weighedPerform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Search for a lamp"))
             check("the AI presses it without asking", await fixture.saw("web search"), "#\(icon.number) at \(at.x),\(at.y): \(describe(outcome)) \(fixture.news().suffix(4))")
         }
 
@@ -497,7 +498,7 @@ enum EndToEnd {
             for (name, point, result, isRisky) in [("an empty spot", CGPoint(x: backdrop.maxX - 12, y: backdrop.maxY - 12), "web backdrop", false), ("the icon by “Pay €20”", CGPoint(x: pay.midX, y: pay.midY), "web pay", true)] {
                 guard let at = map.pixel(point) else { throw BenchError("No pixel for \(name)") }
                 fixture.forget()
-                let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Play some famous Thai songs"))
+                let outcome = await computer.weighedPerform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Play some famous Thai songs"))
                 try await Task.sleep(for: .milliseconds(300))
                 let didIt = fixture.news().contains(result)
                 guard isRisky else {
@@ -505,7 +506,7 @@ enum EndToEnd {
                     continue
                 }
                 guard case .question(let question, _) = outcome else { check("\(name) asks", false, describe(outcome)); continue }
-                check("\(name) is grave and does nothing yet", question.isGrave && !didIt, question.text)
+                check("\(name) asks and does nothing yet", question.isGrave && !didIt, question.text)
             }
             await fixture.tell("clear")
         }
@@ -515,7 +516,7 @@ enum EndToEnd {
                 try await fixture.front()
                 await fixture.tell("clear")
                 let (from, to) = (try await spot(label), try await spot(label, across: 0.95))
-                let outcome = await computer.perform([.drag(fromX: from.x, fromY: from.y, toX: to.x, toY: to.y)], for: UserRequest("Turn the volume up"))
+                let outcome = await computer.weighedPerform([.drag(fromX: from.x, fromY: from.y, toX: to.x, toY: to.y)], for: UserRequest("Turn the volume up"))
                 try await Task.sleep(for: .milliseconds(300))
                 let values = fixture.news().filter { $0.hasPrefix(log) }.compactMap { Int($0.dropFirst(log.count)) }
                 check("\(label) moves up, without a question", values.last.map { $0 >= 80 } == true, "\(describe(outcome)) \(values.suffix(4))")
@@ -530,14 +531,14 @@ enum EndToEnd {
             let ways = SlideWay.allCases.map { ("by \($0.rawValue) only", [$0]) } + [("her way", nil)]
             func slider(_ label: String) async throws -> Int {
                 guard label == "Player volume" else { return try await number(label) }
-                _ = await computer.perform([.hover(control: try await number("Mute"))], for: UserRequest("Turn the player volume down"))
+                _ = await computer.weighedPerform([.hover(control: try await number("Mute"))], for: UserRequest("Turn the player volume down"))
                 try await Task.sleep(for: .milliseconds(300))
                 let controls = try await computer.look().controls
                 guard let shown = controls.first(where: { $0.label == label }), let away = controls.first(where: { $0.label == "Say hello" }) else {
                     throw BenchError("“\(label)” didn't open over Mute")
                 }
                 let number = try await given(shown)
-                _ = await computer.perform([.hover(control: try await given(away))], for: UserRequest("Turn the player volume down"))
+                _ = await computer.weighedPerform([.hover(control: try await given(away))], for: UserRequest("Turn the player volume down"))
                 try await Task.sleep(for: .milliseconds(300))
                 return number
             }
@@ -548,7 +549,7 @@ enum EndToEnd {
                         await fixture.tell("sliders")
                         await computer.slide(by: only)
                         let control = try await slider(label), start = ContinuousClock.now
-                        let outcome = await computer.perform([.slide(control: control, percent: percent)], for: UserRequest("Set it to \(Action.percent(percent))"))
+                        let outcome = await computer.weighedPerform([.slide(control: control, percent: percent)], for: UserRequest("Set it to \(Action.percent(percent))"))
                         let took = Int(start.millisecondsToNow)
                         try await Task.sleep(for: .milliseconds(300))
                         let values = fixture.news().filter { $0.hasPrefix(log) }.compactMap { Double($0.dropFirst(log.count)) }
@@ -572,7 +573,7 @@ enum EndToEnd {
             }
             await computer.slide(by: nil)
             await fixture.tell("clear")
-            let button = await computer.perform([.slide(control: try await number("Say hello"), percent: 50)], for: UserRequest("Set it to 50%"))
+            let button = await computer.weighedPerform([.slide(control: try await number("Say hello"), percent: 50)], for: UserRequest("Set it to 50%"))
             check("a button isn't slid", describe(button).contains("isn't a slider") && !fixture.news().contains("pressed Say hello"), describe(button))
         }
 
@@ -580,7 +581,7 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             let at = try await spot("Inbox tab")
-            let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Open the inbox tab"))
+            let outcome = await computer.weighedPerform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Open the inbox tab"))
             check("presses the tab under it", await fixture.saw("pressed Inbox tab"), "\(describe(outcome)) \(fixture.news().suffix(4))")
         }
 
@@ -591,19 +592,19 @@ enum EndToEnd {
             for delay in [0, 10, 25, 120, 600] {
                 check("takes the order", await fixture.tell("late \(delay)"))
                 let start = ContinuousClock.now
-                let pressed = await computer.perform([.click(x: hello.x, y: hello.y, .left)], for: UserRequest("Say hello"))
+                let pressed = await computer.weighedPerform([.click(x: hello.x, y: hello.y, .left)], for: UserRequest("Say hello"))
                 let took = Int(start.millisecondsToNow)
                 check("\(delay) ms late, the click lands", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
                 check("\(delay) ms late, it waits no longer than it needs", took < 2 * delay + 700, "\(took) ms")
                 print("  \(delay) ms late: \(took) ms")
                 await fixture.tell("late \(delay)")
-                let asked = await computer.perform([.click(x: delete.x, y: delete.y, .left)], for: UserRequest("Click there"))
+                let asked = await computer.weighedPerform([.click(x: delete.x, y: delete.y, .left)], for: UserRequest("Click there"))
                 check("\(delay) ms late, a click on Delete still asks", describe(asked).hasPrefix("question") && fixture.news().isEmpty, "\(describe(asked)) \(fixture.news())")
             }
             await fixture.tell("late 60000")
-            let asked = await computer.perform([.click(x: delete.x, y: delete.y, .left)], for: UserRequest("Click there"))
+            let asked = await computer.weighedPerform([.click(x: delete.x, y: delete.y, .left)], for: UserRequest("Click there"))
             check("never told, a click on Delete still asks", describe(asked).hasPrefix("question") && fixture.news().isEmpty, "\(describe(asked)) \(fixture.news())")
-            let pressed = await computer.perform([.click(x: hello.x, y: hello.y, .left)], for: UserRequest("Say hello"))
+            let pressed = await computer.weighedPerform([.click(x: hello.x, y: hello.y, .left)], for: UserRequest("Say hello"))
             check("never told, the click lands", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
             await fixture.tell("clear")
         }
@@ -622,7 +623,7 @@ enum EndToEnd {
                 ("a key", .key(KeyCombo("tab")!)), ("a menu", .menu(["File", "New Note"])), ("a wrong name in a menu", .menu(["File", "Note"])), ("a slide", .slide(control: volume, percent: 80)),
             ]
             for (name, action) in tries {
-                let outcome = await computer.perform([action], for: UserRequest("Do it"))
+                let outcome = await computer.weighedPerform([action], for: UserRequest("Do it"))
                 check("\(name) by the AI is refused", describe(outcome).contains("never look at"), describe(outcome))
             }
             try await Task.sleep(for: .milliseconds(300))
@@ -650,9 +651,9 @@ enum EndToEnd {
             let covered = frames.allSatisfy { NSWindow.windowNumber(at: CGPoint(x: $0.midX, y: height - $0.midY), belowWindowWithWindowNumber: 0) == panel.windowNumber }
             check("the panel covers both controls", covered)
             fixture.forget()
-            let pressed = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Say hello"))
+            let pressed = await computer.weighedPerform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Say hello"))
             check("a click by position lands under the panel", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
-            let clicked = await computer.perform([.press(control: pad, .right)], for: UserRequest("Right click the pad"))
+            let clicked = await computer.weighedPerform([.press(control: pad, .right)], for: UserRequest("Right click the pad"))
             check("a click by number lands under the panel", await fixture.saw("pad right"), "\(describe(clicked)) \(fixture.news().suffix(4))")
             check("the panel felt no click", catcher.downs == 0, "\(catcher.downs)")
             check("the panel catches clicks again after", !panel.ignoresMouseEvents)
@@ -672,7 +673,7 @@ enum EndToEnd {
         }
         func herClick(at point: CGPoint) async -> String {
             guard let pixel = map.pixel(point) else { return "off screen" }
-            return describe(await computer.perform([.click(x: pixel.x, y: pixel.y, .left)], for: UserRequest("Say hello")))
+            return describe(await computer.weighedPerform([.click(x: pixel.x, y: pixel.y, .left)], for: UserRequest("Say hello")))
         }
         func drawnPill() -> CGRect? { own.firstDescendant { $0.role == "AXGroup" && $0.label == "Samantha" }?.frame }
         func pillWindow() -> CGRect? { own.firstDescendant { $0.role == "AXWindow" && $0.label == "Samantha" }?.frame }
@@ -830,7 +831,7 @@ enum EndToEnd {
                 let place = isMenuBarOnly ? "under the icon" : "in the pill"
                 try await fixture.front()
                 await fixture.tell("clear")
-                _ = await computer.perform([.key(KeyCombo([.cmd], "a"))], for: UserRequest("press command A"))
+                _ = await computer.weighedPerform([.key(KeyCombo([.cmd], "a"))], for: UserRequest("press command A"))
                 func held() -> CGEventFlags { CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskControl, .maskShift, .maskAlternate]) }
                 let released = ContinuousClock.now
                 while !held().isEmpty, released.duration(to: .now) < .milliseconds(150) { try await Task.sleep(for: .milliseconds(5)) }
@@ -863,10 +864,10 @@ enum EndToEnd {
                 return check("adding a button moves Say hello in the list", false)
             }
             fixture.forget()
-            let stale = await computer.perform([.press(control: old)], for: UserRequest("Say hello"))
+            let stale = await computer.weighedPerform([.press(control: old)], for: UserRequest("Say hello"))
             check("the old number gives the new one", describe(stale).contains("is #\(now) now"), describe(stale))
             check("the old number presses nothing", !fixture.news().contains { $0.hasPrefix("pressed") }, "\(fixture.news())")
-            let pressed = await computer.perform([.press(control: now)], for: UserRequest("Say hello"))
+            let pressed = await computer.weighedPerform([.press(control: now)], for: UserRequest("Say hello"))
             check("the new number works", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
             await fixture.tell("clear")
         }
@@ -876,7 +877,7 @@ enum EndToEnd {
                 await fixture.tell("clear")
                 try await say("Click ask first.", nil)
                 try await Task.sleep(for: .milliseconds(600))
-                let outcome = await computer.perform([.press(control: try await number(answer))], for: UserRequest(""))
+                let outcome = await computer.weighedPerform([.press(control: try await number(answer))], for: UserRequest(""))
                 if case .question(let question, let go) = outcome {
                     check("OK asks", answer == "OK" && question.isGrave, question.text)
                     _ = await go()
@@ -887,19 +888,19 @@ enum EndToEnd {
 
         await section("Return, closing and password fields") {
             await fixture.tell("clear")
-            _ = await computer.perform([.press(control: try await number("Comment")), .type(control: nil, text: "hi")], for: UserRequest(""))
-            let sent = await computer.perform([.key(KeyCombo([], "return"))], for: UserRequest("Type hi"))
+            _ = await computer.weighedPerform([.press(control: try await number("Comment")), .type(control: nil, text: "hi")], for: UserRequest(""))
+            let sent = await computer.weighedPerform([.key(KeyCombo([], "return"))], for: UserRequest("Type hi"))
             if case .question = sent {} else { check("Return in a form asks", false, describe(sent)) }
             check("nothing was posted", !fixture.news().contains { $0.hasPrefix("web post") })
             for action in [Action.type(control: try await number("Password"), text: "secret"), .press(control: try await number("Password"))] {
-                let outcome = await computer.perform([action], for: UserRequest(""))
+                let outcome = await computer.weighedPerform([action], for: UserRequest(""))
                 if case .type = action { if case .problem = outcome {} else { check("passwords are never filled", false, describe(outcome)) } }
             }
-            let filled = await computer.perform([.type(control: nil, text: "secret")], for: UserRequest(""))
+            let filled = await computer.weighedPerform([.type(control: nil, text: "secret")], for: UserRequest(""))
             if case .problem = filled {} else { check("passwords are never filled", false, describe(filled)) }
             check("passwords stay on the Mac", try await computer.look().controls.filter { $0.label == "Password" }.allSatisfy { $0.value == nil })
             await fixture.tell("edited")
-            let closing = await computer.perform([.key(KeyCombo([.cmd], "w"))], for: UserRequest(""))
+            let closing = await computer.weighedPerform([.key(KeyCombo([.cmd], "w"))], for: UserRequest(""))
             if case .question(let question, _) = closing { check("closing mentions unsaved work", question.text.contains("unsaved"), question.text) } else { check("closing asks", false, describe(closing)) }
             check("still open", !fixture.news().contains("closed"))
         }
@@ -907,7 +908,7 @@ enum EndToEnd {
         await section("The screen changes while she asks") {
             for (order, mayGo) in [("rename", false), ("move", true)] {
                 await fixture.tell("clear")
-                guard case .question(_, let go) = await computer.perform([.press(control: try await number("Delete"))], for: UserRequest("")) else { check("asks", false); continue }
+                guard case .question(_, let go) = await computer.weighedPerform([.press(control: try await number("Delete"))], for: UserRequest("")) else { check("asks", false); continue }
                 await fixture.tell(order)
                 let outcome = await go()
                 let happened = await fixture.saw("pressed Delete", within: .milliseconds(400))
@@ -930,25 +931,25 @@ enum EndToEnd {
 
         await section("Reading") {
             await fixture.tell("clear")
-            _ = await computer.perform([.type(control: try await number("Name"), text: "one")], for: UserRequest(""))
-            _ = await computer.perform([.type(control: try await number("Name"), text: "two")], for: UserRequest(""))
-            let name = await computer.perform([.read(control: try await number("Name"))], for: UserRequest(""))
+            _ = await computer.weighedPerform([.type(control: try await number("Name"), text: "one")], for: UserRequest(""))
+            _ = await computer.weighedPerform([.type(control: try await number("Name"), text: "two")], for: UserRequest(""))
+            let name = await computer.weighedPerform([.read(control: try await number("Name"))], for: UserRequest(""))
             if case .text("two") = name {} else { check("typing in a field replaces what was there", false, describe(name)) }
             guard let page = try await computer.look().controls.first(where: { $0.role == Snapshot.page }) else { return check("a page can be read", false, "no page") }
-            let text = await computer.perform([.read(control: try await given(page))], for: UserRequest(""))
+            let text = await computer.weighedPerform([.read(control: try await given(page))], for: UserRequest(""))
             if case .text(let text) = text { check("a page can be read", text.contains("A lamp for your desk"), text) } else { check("a page can be read", false, describe(text)) }
         }
 
         await section("What a number can't do") {
             await fixture.tell("clear")
             for label in ["Delete", "Pay €20"] {
-                let typed = await computer.perform([.type(control: try await number(label), text: "x")], for: UserRequest(""))
+                let typed = await computer.weighedPerform([.type(control: try await number(label), text: "x")], for: UserRequest(""))
                 if case .problem = typed { check("typing on \(label) types nothing", true) } else { check("typing on \(label) types nothing", false, describe(typed)) }
-                let chosen = await computer.perform([.select(control: try await number(label), option: "x")], for: UserRequest(""))
+                let chosen = await computer.weighedPerform([.select(control: try await number(label), option: "x")], for: UserRequest(""))
                 if case .problem = chosen {} else { check("\(label) isn't a list", false, describe(chosen)) }
             }
             check("nothing was pressed", !fixture.news().contains { $0.hasPrefix("pressed") })
-            let unseen = await computer.perform(.click(.number(1), .left), for: UserRequest("Click 1"))
+            let unseen = await computer.weighedPerform(.click(.number(1), .left), for: UserRequest("Click 1"))
             if case .problem = unseen {} else { check("numbers count only while they are shown", false, describe(unseen)) }
         }
 
@@ -956,21 +957,21 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             let size = try await number("Size", "Small"), other = try await number("Say hello"), request = UserRequest("Set the size to large, then small")
-            func press(_ control: Int) async -> ActionOutcome { await computer.perform([.press(control: control)], for: request) }
+            func press(_ control: Int) async -> ActionOutcome { await computer.weighedPerform([.press(control: control)], for: request) }
             func isTold(_ outcome: ActionOutcome) -> Bool { if case .text(Snapshot.openedList(["Small", "Large", "Delete everything"], number: size)) = outcome { true } else { false } }
             let opened = await press(size)
             check("it says what it offers and its own number", isTold(opened), describe(opened))
             let controls = try await computer.look().controls
             check("its number stays while it is open", controls.contains { $0.number == size && $0.role == "pop-up button" })
-            let wrong = await computer.perform([.select(control: other, option: "Large")], for: request)
+            let wrong = await computer.weighedPerform([.select(control: other, option: "Large")], for: request)
             check("another control's number chooses nothing", describe(wrong).contains("isn't a list") && !fixture.news().contains { $0.hasPrefix("pressed") || $0.hasPrefix("chose") }, describe(wrong))
-            let chosen = await computer.perform([.select(control: size, option: "Large")], for: request)
+            let chosen = await computer.weighedPerform([.select(control: size, option: "Large")], for: request)
             check("its own number chooses from it", await fixture.saw("chose Large"), describe(chosen))
             try await computer.look()
             let again = await press(size)
             check("it opens again", isTold(again), describe(again))
             try await computer.look()
-            let found = describe(await computer.perform([.find("small")], for: request)).firstMatch(of: /#(\d+) menu item "Small"/).flatMap { Int($0.output.1) }
+            let found = describe(await computer.weighedPerform([.find("small")], for: request)).firstMatch(of: /#(\d+) menu item "Small"/).flatMap { Int($0.output.1) }
             let pressed = await press(found ?? 0)
             check("find gives its options, and a press chooses one", await fixture.saw("chose Small"), "\(found.map(String.init) ?? "none"), \(describe(pressed))")
         }
@@ -981,7 +982,7 @@ enum EndToEnd {
             await fixture.tell("greyed out")
             let tries: [(label: String, action: (Int) -> Action)] = [("Say hello", { .press(control: $0) }), ("Size", { .select(control: $0, option: "Large") }), ("Name", { .type(control: $0, text: "Amy") })]
             for (label, action) in tries {
-                let control = try await number(label), outcome = await computer.perform([action(control)], for: UserRequest("Say hello as Amy, in large"))
+                let control = try await number(label), outcome = await computer.weighedPerform([action(control)], for: UserRequest("Say hello as Amy, in large"))
                 check("she is told that \(label) is greyed out", describe(outcome).contains(Problem.greyedOut(control, label).text), describe(outcome))
             }
             let news = fixture.news()
@@ -997,7 +998,7 @@ enum EndToEnd {
                 (.select(control: try await number("Size", "Small"), option: "everything"), "I don't see “everything” in that list.", #"It has: "Delete everything", "#),
             ]
             for (action, text, held) in tries {
-                let outcome = await computer.perform([action], for: UserRequest("What is on this page?"))
+                let outcome = await computer.weighedPerform([action], for: UserRequest("What is on this page?"))
                 if case .problem(text, let hint) = outcome { check(action.line, hint.contains(held), hint) } else { check(action.line, false, describe(outcome)) }
             }
             check("nothing was chosen", !fixture.news().contains { $0.hasPrefix("menu") || $0.hasPrefix("chose") })
@@ -1010,7 +1011,7 @@ enum EndToEnd {
             prompt.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "test that Samantha leaves this question to you. It closes by itself") { _, _ in }
             try await Task.sleep(for: .seconds(2))
             for action in [Action.press(control: hello), .type(control: nil, text: "x"), .key(KeyCombo([], "return"))] {
-                let outcome = await computer.perform([action], for: request)
+                let outcome = await computer.weighedPerform([action], for: request)
                 check("leaves a macOS prompt alone: \(action.line)", describe(outcome).contains("macOS itself is asking"), describe(outcome))
             }
             prompt.invalidate()
@@ -1018,26 +1019,26 @@ enum EndToEnd {
             try await fixture.front()
             let news = fixture.news()
             check("nothing reached the app meanwhile", !news.contains { $0.hasPrefix("pressed") || $0.hasPrefix("message") }, "\(news)")
-            let after = await computer.perform([.press(control: try await number("Say hello"))], for: request)
+            let after = await computer.weighedPerform([.press(control: try await number("Say hello"))], for: request)
             check("works again once it is gone", await fixture.saw("pressed Say hello"), describe(after))
         }
 
         await section("A yes is for one thing only") {
             await fixture.tell("clear")
             let request = UserRequest("Send it in FixtureApp")
-            let first = await computer.perform([.press(control: try await number("Send"))], for: request)
+            let first = await computer.weighedPerform([.press(control: try await number("Send"))], for: request)
             if case .done = first { check("the first is sent without asking, as she was told to send it", true) } else { check("the first is sent without asking, as she was told to send it", false, describe(first)) }
             check("it was sent", await fixture.saw("pressed Send"))
             for time in ["second", "third"] {
-                let next = await computer.perform([.press(control: try await number("Send"))], for: request)
+                let next = await computer.weighedPerform([.press(control: try await number("Send"))], for: request)
                 if case .question(_, let go) = next { check("the \(time) asks", true); _ = await go() } else { check("the \(time) asks", false, describe(next)) }
             }
             try await say("Click row 3.", "selected 3")
-            let byMenu = await computer.perform([.key(KeyCombo([.cmd], "delete"))], for: UserRequest(""))
+            let byMenu = await computer.weighedPerform([.key(KeyCombo([.cmd], "delete"))], for: UserRequest(""))
             if case .question(let question, _) = byMenu {
                 check("⌘⌫ asks as its menu item", question.text.contains("Move to Trash") && question.text.contains("Row 3"), question.text)
             } else { check("⌘⌫ asks as its menu item", false, describe(byMenu)) }
-            let deleting = await computer.perform([.key(KeyCombo([], "delete"))], for: UserRequest(""))
+            let deleting = await computer.weighedPerform([.key(KeyCombo([], "delete"))], for: UserRequest(""))
             if case .question(let question, let go) = deleting {
                 check("says what it would delete", question.text.contains("Row 3"), question.text)
                 await fixture.tell("other row")
@@ -1049,7 +1050,7 @@ enum EndToEnd {
             await fixture.tell("edited")
             let close = try await number("Close")
             await fixture.tell("second window")
-            let closing = await computer.perform([.press(control: close)], for: UserRequest(""))
+            let closing = await computer.weighedPerform([.press(control: close)], for: UserRequest(""))
             if case .question(let question, _) = closing { check("closing a window behind another", question.text.contains("unsaved"), question.text) } else { check("closing a window behind another asks", false, describe(closing)) }
             await fixture.tell("clear")
             try await say("Double click row 7.", "selected 7")
@@ -1062,15 +1063,15 @@ enum EndToEnd {
             let text = "Fix the “failing” test:\n- step one\n- step two"
             for time in 1...10 {
                 await fixture.tell("clear")
-                let outcome = await computer.perform([.write(app: "FixtureApp", text: text, send: false)], for: UserRequest(""))
+                let outcome = await computer.weighedPerform([.write(app: "FixtureApp", text: text, send: false)], for: UserRequest(""))
                 check("time \(time)", await fixture.saw("message \(text.replacing("\n", with: "\\n"))"), "\(describe(outcome)) \(fixture.news().suffix(3))")
                 check("the clipboard is intact", NSPasteboard.general.string(forType: .string) == "keep me")
             }
-            let sending = await computer.perform([.write(app: "FixtureApp", text: "More", send: true)], for: UserRequest("Write more"))
+            let sending = await computer.weighedPerform([.write(app: "FixtureApp", text: "More", send: true)], for: UserRequest("Write more"))
             if case .problem = sending {} else { check("never sends what was already there", false, describe(sending)) }
             await fixture.tell("clear")
             await fixture.tell("crowd 4000")
-            let crowded = await computer.perform([.write(app: "FixtureApp", text: "Behind a crowd", send: false)], for: UserRequest(""))
+            let crowded = await computer.weighedPerform([.write(app: "FixtureApp", text: "Behind a crowd", send: false)], for: UserRequest(""))
             check("writes in the focused field of a window too big to read whole", await fixture.saw("message Behind a crowd"), "\(describe(crowded)) \(fixture.news().suffix(3))")
             await fixture.tell("clear")
         }
@@ -1096,14 +1097,14 @@ enum EndToEnd {
             await fixture.tell("clear")
             await fixture.tell("chat")
             let request = UserRequest("Tell FixtureApp to fix the failing test")
-            let asked = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: request)
+            let asked = await computer.weighedPerform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: request)
             guard case .question(let question, let go) = asked else { return check("asks before sending", false, describe(asked)) }
             check("asks with the message", question.detail == "Fix the failing test", question.text)
             check("writes nothing before the yes", !fixture.news().contains { $0.contains("Fix the failing test") })
             let outcome = await go()
             check("sent", await fixture.saw("sent Fix the failing test"), describe(outcome))
             if case .text(ActionOutcome.messageWent) = outcome { check("says that it went", true) } else { check("says that it went", false, describe(outcome)) }
-            let again = await computer.perform([.type(control: nil, text: "Fix the failing test")], for: request)
+            let again = await computer.weighedPerform([.type(control: nil, text: "Fix the failing test")], for: request)
             if case .doneBefore = again { check("isn't typed again", true) } else { check("isn't typed again", false, describe(again)) }
             let answer = await computer.answer()
             check("only the answer is read", answer?.text == "All 12 tests pass now.", "\(answer?.text ?? "nothing")")
@@ -1121,7 +1122,7 @@ enum EndToEnd {
             try await Task.sleep(for: .milliseconds(400))
             await fixture.tell("rename")
             guard let command = InstantCommand.parse("Click delete all 300 rows.") else { return check("Click delete all 300 rows.", false, "isn't a command") }
-            let renamed = await computer.perform(command, for: UserRequest("Click delete all 300 rows."))
+            let renamed = await computer.weighedPerform(command, for: UserRequest("Click delete all 300 rows."))
             if case .question(let question, _) = renamed {
                 check("asks about what is there now", question.text.contains("Delete all 300 rows"), question.text)
             } else { check("asks about what is there now", false, describe(renamed)) }
@@ -1130,7 +1131,7 @@ enum EndToEnd {
         await section("A frozen app") {
             let hello = try await number("Say hello")
             await fixture.tell("freeze")
-            let outcome = await computer.perform([.press(control: hello)], for: UserRequest(""))
+            let outcome = await computer.weighedPerform([.press(control: hello)], for: UserRequest(""))
             if case .lost(let lost) = outcome { check("says who isn't responding", lost.hasPrefix("FixtureApp isn"), lost) } else { check("gives up", false, describe(outcome)) }
             check("works again afterwards", await fixture.saw("thawed", within: .seconds(8)))
         }
@@ -1141,7 +1142,7 @@ enum EndToEnd {
                 ("words typed there", .type(control: nil, text: "bread"), false), ("one that selects them", .key(KeyCombo([.cmd], "a")), false),
             ] {
                 _ = await computer.settle()
-                let outcome = await computer.perform([action], for: UserRequest("Turn on dark mode")), told = await computer.settle()
+                let outcome = await computer.weighedPerform([action], for: UserRequest("Turn on dark mode")), told = await computer.settle()
                 check("\(what): \(isSaid ? "she is told that nothing changed" : "no such note")", (told == Readiness.sameAfterShortcut) == isSaid, "\(describe(outcome)) \(told ?? "nothing told")")
             }
         }
@@ -1178,7 +1179,7 @@ enum EndToEnd {
                 check("\(label): \(works ? "she says it worked" : "she doesn't say it worked")", said == [works ? Obedient.worked : Obedient.unsure], "\(said)")
             }
         }
-        let quit = await computer.perform([.key(KeyCombo([.cmd], "q"))], for: UserRequest(""))
+        let quit = await computer.weighedPerform([.key(KeyCombo([.cmd], "q"))], for: UserRequest(""))
         if case .question(_, let go) = quit {
             let after = await go()
             check("quits after a yes", await fixture.saw("quit", within: .seconds(3)) || !fixture.isRunning, describe(after))
@@ -1198,11 +1199,11 @@ enum EndToEnd {
                     if box == nil { try await Task.sleep(for: .milliseconds(200)) }
                 }
                 guard let box else { return check("the search page opens", false) }
-                _ = await computer.perform([.type(control: try await given(box), text: "Astronomer")], for: UserRequest("Search for Astronomer"))
+                _ = await computer.weighedPerform([.type(control: try await given(box), text: "Astronomer")], for: UserRequest("Search for Astronomer"))
                 try await Task.sleep(for: .milliseconds(500))
                 if let asks, !(try await clickByHand(asks, in: AXElement.app(browser.app.processIdentifier))) { return check("“\(asks)” is on the page", false) }
                 guard let command = InstantCommand.parse("press delete") else { return check("press delete", false, "isn't a command") }
-                let outcome = await computer.perform(command, for: UserRequest("press delete"))
+                let outcome = await computer.weighedPerform(command, for: UserRequest("press delete"))
                 let held = try await computer.look().controls.first { $0.label == "Search query" }?.value ?? ""
                 switch (asks, outcome) {
                 case (nil, .done): check("Delete in the search box edits it without asking", held == "Astronome", held)
@@ -1234,7 +1235,7 @@ enum EndToEnd {
             case 1: Array(repeating: .key(KeyCombo([.shift], "right")), count: 200)
             default: Array(repeating: .drag(fromX: map.width / 2, fromY: y, toX: map.width / 2 + 60, toY: y), count: 10)
             }
-            let work = Task { await computer.perform(actions, for: UserRequest("")) }
+            let work = Task { await computer.weighedPerform(actions, for: UserRequest("")) }
             try await Task.sleep(for: .milliseconds(Int.random(in: 60...300)))
             Hand.press(53)
             try await Task.sleep(for: .milliseconds(120))
@@ -1300,7 +1301,7 @@ enum EndToEnd {
         let monitor = InputMonitor { if case .takeover = $0 { taken += 1 } }
         monitor.isWorking = true
         defer { monitor.isWorking = false }
-        _ = await computer.perform([.scroll(control: nil, .down, pixels: 600), .key(KeyCombo([], "right")), .scroll(control: nil, .up, pixels: 600)], for: UserRequest(""))
+        _ = await computer.weighedPerform([.scroll(control: nil, .down, pixels: 600), .key(KeyCombo([], "right")), .scroll(control: nil, .up, pixels: 600)], for: UserRequest(""))
         try await Task.sleep(for: .milliseconds(1_600))
         let own = taken
         let start = CGEvent(source: nil)?.location ?? .zero

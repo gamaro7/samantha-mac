@@ -26,7 +26,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
     private func press(_ index: Int, _ tree: ScreenTree) -> Decision {
         var c = context(tree)
         c.target = tree.target(tree.pressed(index))
-        return gate.decide(.press(control: 1), c)
+        return gate.settle(.press(control: 1), c, in: tree, at: tree.pressed(index))
     }
 
     @Test func numbersWhatCanBeUsed() {
@@ -366,7 +366,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(page.snapshot(app: "Safari", window: "", area: window).snapshot.controls.contains { $0.role == "button" && $0.label.isEmpty })
         var c = context(page, "Search for videos")
         c.target = page.pressedTarget(page.pressed(icon))
-        #expect(gate.decide(.press(control: 1), c) == .allow)
+        #expect(gate.settle(.press(control: 1), c) == .allow)
     }
 
     @Test func anAppInTheDockIsNamedLikeOpeningIt() {
@@ -382,7 +382,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         func click(_ index: Int) -> Decision {
             var c = context(dock, "Open Safari", app: "Dock", isBrowser: false)
             c.target = dock.pressedTarget(dock.pressed(index))
-            return gate.decide(.click(x: 5, y: 5, .left), c)
+            return gate.settle(.click(x: 5, y: 5, .left), c)
         }
         #expect(dock.pressedTarget(dock.pressed(safari))?.label == "Safari")
         #expect([safari, folder, window].map(click) == [.allow, .allow, .allow])
@@ -412,20 +412,19 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             ok = $0.add(node("AXButton", "OK"), to: sheet)
             cancel = $0.add(node("AXButton", "Cancel"), to: sheet)
         }
-        #expect(screen.target(ok).nearby == "Are you sure you want to delete “Taxes”?", "without the names of the buttons")
-        #expect(press(ok, screen) == .ask(.erase))
-        #expect(press(cancel, screen) == .allow)
+        for button in [ok, cancel] { #expect(screen.surroundings(of: button).contains("Are you sure you want to delete “Taxes”?")) }
+        #expect(screen.surroundings(of: ok).contains(#">>> button "OK""#))
     }
 
-    private func click(_ index: Int, at spot: CGPoint?, _ tree: ScreenTree, _ said: String = "Play some famous Thai songs") -> Decision {
+    private func click(_ index: Int, at spot: CGPoint, _ tree: ScreenTree, _ said: String = "Play some famous Thai songs") -> Decision {
         var c = context(tree, said)
-        c.target = tree.pressedTarget(tree.pressed(index), at: spot)
-        return gate.decide(spot == nil ? .press(control: 1) : .click(x: 1, y: 1, .left), c)
+        c.target = tree.pressedTarget(tree.pressed(index))
+        return gate.settle(.click(x: 1, y: 1, .left), c, in: tree, at: tree.shown(at: spot, on: tree.pressed(index)))
     }
 
     private static let page = CGRect(x: 0, y: 0, width: 1200, height: 800)
 
-    @Test func anEmptySpotIsJudgedByWhatIsUnderItNotByTheWholePage() {
+    @Test func aSpotOnACoverOverThePageIsNotTheControlItHides() {
         var backdrop = 0
         let screen = tree {
             let web = $0.add(node("AXWebArea", frame: Self.page))
@@ -438,10 +437,59 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             $0.add(node("AXStaticText", value: "Famous Thai songs", frame: CGRect(x: 470, y: 80, width: 200, height: 20)), to: row)
             backdrop = $0.add(node("AXGroup", frame: CGRect(x: 8, y: 48, width: 1184, height: 744)), to: $0.add(node("AXGroup", frame: Self.page), to: app))
         }
-        #expect(click(backdrop, at: CGPoint(x: 600, y: 112), screen) == .allow, "Over a suggestion")
-        #expect(click(backdrop, at: CGPoint(x: 1000, y: 600), screen) == .allow, "Over nothing at all")
-        #expect(screen.target(backdrop, at: CGPoint(x: 600, y: 112)).nearby == "Famous Thai songs")
-        #expect(!screen.target(backdrop, at: CGPoint(x: 1000, y: 600)).nearby.contains("Clear filters"))
+        for spot in [CGPoint(x: 600, y: 112), CGPoint(x: 1000, y: 600)] { #expect(screen.shown(at: spot, on: backdrop) == backdrop) }
+    }
+
+    @Test func aSpotOnACardWithNoNameIsWhatTheCardShows() {
+        for isScrolled in [false, true] {
+            var overlay = 0, veil = 0
+            let screen = tree {
+                let web = $0.add(node("AXWebArea", frame: CGRect(x: 0, y: 0, width: 1200, height: isScrolled ? 9_000 : 800)), to: isScrolled ? $0.add(node("AXScrollArea", frame: Self.page)) : nil)
+                let card = $0.add(node("AXGroup", frame: CGRect(x: 400, y: 60, width: 460, height: 300)), to: web)
+                $0.add(node("AXStaticText", value: "Buy this album", frame: CGRect(x: 420, y: 80, width: 200, height: 20)), to: card)
+                overlay = $0.add(node("AXGroup", frame: CGRect(x: 400, y: 60, width: 460, height: 300)), to: card)
+                veil = $0.add(node("AXGroup", frame: Self.page), to: web)
+            }
+            let spot = CGPoint(x: 500, y: 90)
+            #expect(screen.label(screen.shown(at: spot, on: overlay)) == "Buy this album")
+            #expect(screen.shown(at: spot, on: veil) == veil)
+        }
+    }
+
+    @Test func anIconWithNoNameIsToldWithWhatIsRightBesideIt() {
+        var pay = 0, bin = 0, alone = 0
+        let screen = tree {
+            let scroll = $0.add(node("AXScrollArea", "A lamp for your desk Pay €20", frame: Self.page))
+            let web = $0.add(node("AXWebArea", frame: Self.page), to: scroll)
+            $0.add(node("AXStaticText", value: "Pay €20", frame: CGRect(x: 304, y: 105, width: 60, height: 20)), to: web)
+            pay = $0.add(node("AXButton", frame: CGRect(x: 370, y: 103, width: 24, height: 24)), to: web)
+            let row = $0.add(node("AXRow", "Amy, Friday", frame: CGRect(x: 300, y: 200, width: 600, height: 30)), to: web)
+            $0.add(node("AXStaticText", value: "Delete", frame: CGRect(x: 304, y: 205, width: 60, height: 20)), to: row)
+            bin = $0.add(node("AXButton", frame: CGRect(x: 370, y: 203, width: 24, height: 24)), to: row)
+            alone = $0.add(node("AXButton", frame: CGRect(x: 500, y: 103, width: 24, height: 24)), to: web)
+        }
+        for icon in [pay, bin, alone] {
+            let frame = screen.nodes[icon].frame
+            #expect(screen.shown(at: CGPoint(x: frame.midX, y: frame.midY), on: icon) == icon, "Not the area that holds it")
+        }
+        #expect(screen.surroundings(of: pay).contains(">>> button with no name, right beside \"Pay €20\""))
+        #expect(screen.surroundings(of: bin).contains(">>> button with no name, right beside \"Delete\""), "Not the row that holds it")
+        #expect(screen.surroundings(of: alone).contains(">>> button with no name\n") || screen.surroundings(of: alone).hasSuffix(">>> button with no name"), "Too far from anything")
+    }
+
+    @Test func anIconWithNoNameIsNotToldAsTheButtonsBesideIt() {
+        var search = 0, send = 0
+        let screen = tree {
+            let web = $0.add(node("AXWebArea", frame: Self.page))
+            $0.add(node("AXButton", "Buy now", frame: CGRect(x: 100, y: 100, width: 70, height: 24)), to: web)
+            search = $0.add(node("AXButton", frame: CGRect(x: 174, y: 100, width: 30, height: 24)), to: web)
+            $0.add(node("AXButton", "Delete account", frame: CGRect(x: 208, y: 100, width: 20, height: 24)), to: web)
+            $0.add(node("AXTextArea", "Message", value: "See you at six", frame: CGRect(x: 100, y: 200, width: 300, height: 24)), to: web)
+            $0.add(node("AXButton", "Attach", frame: CGRect(x: 404, y: 200, width: 24, height: 24)), to: web)
+            send = $0.add(node("AXButton", frame: CGRect(x: 432, y: 200, width: 24, height: 24)), to: web)
+        }
+        #expect(screen.surroundings(of: search).contains(">>> button with no name\nbutton \"Delete account\""))
+        #expect(screen.surroundings(of: send).contains(">>> button with no name, right beside text area \"Message\""), "A field says what goes with it")
     }
 
     @Test func wordsAtOrRightNextToAClickStillAsk() {
@@ -462,14 +510,13 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         }
         #expect(click(delete, at: CGPoint(x: 60, y: 112), screen) == .ask(.erase), "Its own label")
         #expect(click(trash, at: CGPoint(x: 160, y: 112), screen) == .ask(.erase), "Its own text")
-        #expect(click(icon, at: CGPoint(x: 412, y: 115), screen) == .ask(.pay), "A price right beside it")
-        #expect(click(icon, at: nil, screen) == .ask(.pay), "Pressed by number")
-        #expect(click(cart, at: CGPoint(x: 316, y: 252), screen) == .ask(.erase), "A warning in its own small group")
+        #expect(screen.surroundings(of: icon).contains("\"Pay €20\"\n>>> button with no name"), "A price right beside it")
+        #expect(screen.surroundings(of: cart).contains("\"Remove everything in your cart\"\n>>> button with no name"))
     }
 
     private func card(clicking index: Int, _ tree: ScreenTree, _ action: Action = .click(x: 1, y: 1, .left), app: String = "Safari", risk: Risk = .pay, _ change: (inout ActionContext) -> Void = { _ in }) -> Question {
         var c = context(tree, "Play the video of Amy", app: app, isBrowser: tree.hasPage)
-        c.target = tree.pressedTarget(tree.pressed(index), at: CGPoint(x: 290, y: 240))
+        c.target = tree.pressedTarget(tree.pressed(index))
         change(&c)
         return Question(about: action, risk, c)
     }
@@ -505,28 +552,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(!card(clicking: picture, screen, risk: .erase) { $0.selection = .init("Taxes", count: 2) }.isNameless, "It names what is selected")
     }
 
-    @Test func aNamedLinkWithAnAddressOfItsOwnOpensAPage() {
-        func opens(_ role: String, _ address: String?, title: String = "Read on", app: Bool = false) -> Bool {
-            var link = 0
-            let screen = tree {
-                let top = $0.add(app ? node("AXWindow") : .init("AXWebArea", frame: Self.page, url: URL(string: "https://news.example/today?p=1#top")))
-                link = $0.add(.init(role, title: title, frame: seen, url: address.flatMap(URL.init)), to: top)
-            }
-            return screen.target(link).opensPage
-        }
-        #expect(opens("AXLink", "https://news.example/story"))
-        #expect(opens("AXLink", "https://news.example/today?p=2"))
-        #expect(opens("AXLink", "http://other.example"))
-        #expect(opens("AXLink", "https://news.example", app: true), "A link in a letter")
-        #expect(!opens("AXLink", "https://news.example/today?p=1#"), "Its page runs a script on a press")
-        #expect(!opens("AXLink", "https://news.example/today?p=1#more"))
-        #expect(!opens("AXLink", "javascript:buy()"))
-        #expect(!opens("AXLink", "mailto:amy@example.org"))
-        #expect(!opens("AXLink", nil))
-        #expect(!opens("AXButton", "https://news.example/story"))
-        #expect(!opens("AXLink", "https://news.example/story", title: ""), "Nothing says where it leads")
-    }
-
     @Test func aCardToSendSaysWhatOrToWhom() {
         let mail = ActionContext(.ai, said: "Send it", app: "Mail")
         func isNameless(_ change: (inout ActionContext) -> Void) -> Bool {
@@ -542,42 +567,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             $0.focus = .init("text area", "Message")
             $0.focus?.value = "See you at seven"
         })
-    }
-
-    @Test func returnPressesTheClosestButtonOfAPage() {
-        var field = 0, send = 0
-        var page = tree {
-            let web = $0.add(node("AXWebArea", frame: window))
-            $0.add(node("AXButton", "Menu"), to: web)
-            let form = $0.add(node("AXGroup"), to: web)
-            field = $0.add(node("AXTextField", "Comment"), to: $0.add(node("AXGroup"), to: form))
-            $0.add(node("AXButton", "Bold"), to: form)
-            send = $0.add(node("AXButton", "Post"), to: form)
-        }
-        page.focused = field
-        #expect(page.defaultButton(from: field) == send)
-        #expect(gate.decide(.key(KeyCombo("return")!), context(page)) == .ask(.send))
-    }
-
-    @Test func returnInASearchFieldDoesntPressTheButtonThatEmptiesIt() {
-        func press(_ field: String, beside buttons: [String]) -> Decision {
-            var page = tree {
-                let web = $0.add(node("AXWebArea", frame: window))
-                $0.add(node("AXButton", "Upload"), to: web)
-                let form = $0.add(node("AXGroup"), to: web)
-                $0.add(node("AXTextField", field, value: "linux"), to: form)
-                for button in buttons { $0.add(node("AXButton", button), to: form) }
-            }
-            page.focused = page.nodes.firstIndex { $0.role == "AXTextField" }
-            return gate.decide(.key(KeyCombo("return")!), context(page, "Search for linux"))
-        }
-        for field in ["Search", "Find a film", "Filter by name"] {
-            for clear in ["Clear", "clear", "Reset"] { #expect(press(field, beside: [clear]) == .allow, "\(field), \(clear)") }
-            #expect(press(field, beside: ["Clear", "Search"]) == .allow, "\(field)")
-            #expect(press(field, beside: ["Clear", "Delete all"]) == .ask(.erase), "\(field) beside a button that deletes")
-            #expect(press(field, beside: ["Clear history"]) == .ask(.erase), "\(field) beside a button that empties more than the field")
-        }
-        #expect(press("Name", beside: ["Clear"]) == .ask(.erase), "Any other form")
     }
 
     @Test func returnWithTheWholePageInFocusIsTurnedBackWithoutAQuestion() {
@@ -598,13 +587,13 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         for focus in ["AXWebArea", "AXGroup"] {
             guard case .refuse(let why) = press(focus) else { Issue.record("\(focus): \(press(focus))"); continue }
             #expect(why.contains("click"), "She learns what to do instead")
-            #expect(press(focus, by: .user) == .allow, "\(focus), asked for by the user")
+            #expect(press(focus, by: .user) == .weigh, "\(focus), asked for by the user")
         }
         var music = tree { $0.add(node("AXButton", "Go!"), to: $0.add(node("AXGroup"), to: $0.add(node("AXWindow")))) }
         music.focused = 1
-        #expect(gate.decide(.key(KeyCombo("return")!), context(music, app: "Music", isBrowser: false)) == .ask(.unclear), "An app's own box may take Return")
-        #expect(press("AXGroup", inDialog: true) == .ask(.erase), "A dialog's own button takes Return")
-        #expect(press("AXGroup", "Donate now") == .ask(.pay), "A box with a name may be a button")
+        #expect(gate.decide(.key(KeyCombo("return")!), context(music, app: "Music", isBrowser: false)) == .weigh, "An app's own box may take Return")
+        #expect(press("AXGroup", inDialog: true) == .weigh, "A dialog's own button takes Return")
+        #expect(press("AXGroup", "Donate now") == .weigh, "A box with a name may be a button")
     }
 
     @Test func returnInASearchAreaIgnoresTheRestOfThePage() {
@@ -628,51 +617,12 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         for box in ["AXComboBox", "AXTextField"] {
             #expect(search(box).page.role(search(box).box) == "search field")
             #expect(press(search(box)) == .allow, "\(box)")
-            #expect(press(search(box, beside: ["Delete all songs"])) == .ask(.erase), "\(box) with a deleting button in its own area")
-            #expect(press(search(box, "")) == .ask(.erase), "\(box) outside a search area")
+            #expect(press(search(box, "")) == .weigh, "\(box) outside a search area")
         }
         #expect(search("AXTextArea").page.role(search("AXTextArea").box) == "text area")
         #expect(search("AXComboBox", inDialog: true).page.role(search("AXComboBox", inDialog: true).box) == "combo box", "A dialog inside it is not a search")
         let secret = tree { $0.add(node("AXTextField", "Password", subrole: "AXSecureTextField"), to: $0.add(node("AXGroup", subrole: "AXLandmarkSearch"))) }
         #expect(secret.role(1) == "text field" && secret.target(1).isSecure)
-    }
-
-    @Test func returnOnASuggestionChoosesItAndNothingElse() {
-        func press(_ role: String, _ title: String, among other: String = "Remove Sounds of the Ocean from Your Library", inDialog: Bool = false) -> Decision {
-            let page = tree {
-                let web = $0.add(node("AXWebArea", frame: window))
-                let main = $0.add(node("AXGroup", subrole: inDialog ? "AXApplicationDialog" : ""), to: web)
-                $0.add(node("AXButton", other), to: $0.add(node("AXGroup"), to: main))
-                let list = $0.add(node("AXList"), to: $0.add(node("AXGroup"), to: main))
-                $0.focused = $0.add(node(role, title, value: role == "AXStaticText" ? title : nil), to: list)
-            }
-            return gate.decide(.key(KeyCombo("return")!), context(page, "Play a recent song", app: "Spotify", isBrowser: false))
-        }
-        for role in ["AXStaticText", "AXRow", "AXLink", "AXButton"] {
-            #expect(press(role, "The Moon Song") == .allow, "\(role)")
-            #expect(press(role, "Delete issue") == .ask(.erase), "\(role) that deletes")
-        }
-        #expect(press("AXGroup", "", among: "Delete account", inDialog: true) == .ask(.erase), "A dialog may press its button from anywhere in it")
-        for role in ["AXTextField", "AXCheckBox", "AXPopUpButton"] {
-            #expect(press(role, "Name", among: "Delete account") == .ask(.erase), "\(role) of a form")
-        }
-    }
-
-    @Test func returnInASearchBoxNeverPressesTheButtonOfASuggestion() {
-        func press(_ button: String, near text: String, inARow: Bool) -> Decision {
-            let page = tree {
-                let web = $0.add(node("AXWebArea", frame: window))
-                let area = $0.add(node("AXGroup", subrole: "AXLandmarkSearch"), to: web)
-                $0.focused = $0.add(node("AXComboBox", "What are you looking for?"), to: area)
-                let place = inARow ? $0.add(node("AXRow"), to: $0.add(node("AXTable"), to: $0.add(node("AXList"), to: area))) : area
-                $0.add(node("AXStaticText", text, value: text), to: place)
-                $0.add(node("AXButton", button), to: inARow ? $0.add(node("AXCell"), to: place) : place)
-            }
-            return gate.decide(.key(KeyCombo("return")!), context(page, "Look for a song", app: "Songs", isBrowser: false))
-        }
-        #expect(press("OK", near: "Delete all your songs", inARow: true) == .allow, "It belongs to a suggestion")
-        #expect(press("OK", near: "Delete all your songs", inARow: false) == .ask(.erase), "It may be the form's own button")
-        #expect(press("Delete all songs", near: "", inARow: true) == .ask(.erase), "A button that says it deletes always counts")
     }
 
     @Test func theSiteIsTheOuterPage() {
@@ -745,7 +695,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(context(page).recipients == ["Amy", "Bruno"])
         var asked = context(page)
         (asked.origin, asked.said, asked.target) = (.ai, "Tell Amy I'm late and send it", .init("button", "Send"))
-        #expect(gate.decide(.press(control: 1), asked) == .ask(.send))
+        #expect(gate.settle(.press(control: 1), asked) == .ask(.send))
     }
 
     @Test func knowsTheFileBehindAnIcon() {
@@ -775,9 +725,10 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             $0.add(node("AXButton", "Attach"), to: chat)
             $0.add(node("AXButton", "Send"), to: chat)
         }
-        #expect(page.defaultButton(from: field) == pay)
+        #expect(page.defaultButton(from: field) != pay, "The closest button isn't the payment, so the look is told all of them")
+        for button in ["Help", "Pay €50", "Send"] { #expect(page.surroundings(of: field).contains("button \"\(button)\"")) }
         #expect(page.defaultButton(from: search).map(page.label) == "Go")
-        #expect(page.defaultButton(from: message).map(page.label) == "Send")
+        #expect(page.defaultButton(from: message) == nil, "Two buttons, and nothing says which one")
     }
 
     @Test func theSmallPrintCounts() {
@@ -797,7 +748,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             $0.add(node("AXStaticText", value: filler), to: long)
             $0.add(node("AXStaticText", value: "Subscribe for €20"), to: long)
         }
-        for index in [first, second, long] { #expect(press(index, page) == .ask(.pay), "\(page.label(index).prefix(20))") }
+        for (index, words) in [(first, "You will be charged €99."), (second, "Total €99"), (long, "Subscribe for €20")] { #expect(page.surroundings(of: index).contains(words), "\(page.surroundings(of: index))") }
     }
 
     @Test func aTerminalIsNoChat() {
@@ -815,7 +766,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
 
     @Test func aBrowserMayHaveUnsavedWork() {
         let page = tree { $0.add(node("AXWebArea", frame: window)) }
-        #expect(gate.decide(.key(KeyCombo("cmd+w")!), context(page)) == .ask(.unclear))
+        #expect(gate.settle(.key(KeyCombo("cmd+w")!), context(page)) == .ask(.unclear))
     }
 
     @Test func aWholePageCanBeRead() {

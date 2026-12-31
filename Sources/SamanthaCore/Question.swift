@@ -9,6 +9,7 @@ public enum ActionOutcome: Sendable {
     case doneBefore(String)
     case stopped(isBegun: Bool)
     case question(Question, go: @Sendable () async -> ActionOutcome)
+    case weigh(String, go: @Sendable (Weighed) async -> ActionOutcome)
 }
 
 extension ActionOutcome {
@@ -62,9 +63,13 @@ public struct Question: Hashable, Sendable {
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         self.init(asked: action, risk, c)
-        (isCheckedOnADevice, isOffer, carriesText) = ([.command, .update].contains(risk), risk == .cover, risk == .leak)
+        (isCheckedOnADevice, isOffer, carriesText) = ([.command, .update, .grant].contains(risk), risk == .cover, risk == .leak)
         (kind, target) = (Self.kind(of: action, risk, c), StepTarget(of: action, risk, c))
-        if case .click = action { isNameless = !isAbout(c) }
+        switch action {
+        case .click: isNameless = !isAbout(c)
+        case .press: isNameless = c.isOnASite(c.target) && !isAbout(c)
+        default: break
+        }
     }
 
     private func isAbout(_ c: ActionContext) -> Bool {
@@ -85,16 +90,14 @@ public struct Question: Hashable, Sendable {
         let thing = menu ?? (label.isEmpty ? nil : label)
         let press = thing.map { "Press “\($0)” \(place)?" }
         let isPress = switch action { case .press, .click, .menu: true; default: false }
-        let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : "“\(Self.short($0.name))”" + ($0.count > 1 ? " and \($0.count - 1) more" : "") }
+        let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : $0.text(Self.short($0.name)) }
         let isGrave = risk.isGrave
         let draft = c.focus.flatMap { $0.isText && !$0.isSecure ? $0.value : nil }.flatMap { $0.isEmpty ? nil : $0 }
         if risk == .send {
             let typed: String? = switch action { case .write(_, let text, _), .type(_, let text): text; default: nil }
             let sending = "Send this\(Self.to(c.recipients)) \(place)?"
-            let named = isPress ? Risk.phrases(of: .send, in: Risk.split(thing ?? "")).first?.joined(separator: " ") : nil
-            let verb = named.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Send"
-            let text = c.sentBefore ? "\(verb) it again?" : isPress && c.recipients.isEmpty ? press ?? sending : sending
-            self.init(text, detail: typed ?? draft, yes: c.sentBefore ? verb : "Send", no: c.sentBefore ? "Don’t \(verb.lowercased())" : "Don’t send",
+            let pressing = isPress && c.recipients.isEmpty && !c.sentBefore ? press : nil
+            self.init(pressing ?? (c.sentBefore ? "Send it again?" : sending), detail: typed ?? draft, yes: pressing == nil ? "Send" : Self.button(thing), no: pressing == nil ? "Don’t send" : "Don’t",
                       isGrave: Risk.mentionsMoney(c.said), isMessage: true, window: c.thread)
             return
         }
@@ -137,7 +140,7 @@ public struct Question: Hashable, Sendable {
             let setting = "Set \(thing.map { "“\($0)”" } ?? "a slider") to \(Action.percent(percent)) \(place)?"
             self.init(risk == .unclear ? setting + " I can’t tell what it does." : setting, yes: "Set it", no: "Don’t", isGrave: isGrave)
         case (.unclear, _): self.init(thing.map { "Press “\($0)” \(place)? I can’t tell what it does." } ?? "Press something \(place)? I can’t tell what it does.", yes: "Press it", no: "Don’t")
-        default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", isGrave: isGrave)
+        default: self.init(press ?? "Go on \(place)?", yes: Self.button(thing), no: "Don’t", isGrave: isGrave)
         }
         step = Self.step(of: action, isNamed: thing != nil)
     }
@@ -185,6 +188,8 @@ public struct Question: Hashable, Sendable {
         if readable.count < recipients.count { names.append(ActionContext.unreadable) }
         return names.isEmpty ? "" : " to " + names.joined(separator: " and ")
     }
+
+    private static func button(_ name: String?) -> String { name.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it" }
 
     private static func short(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -245,8 +250,8 @@ public struct Question: Hashable, Sendable {
 
     private func orders(_ clause: [String]) -> Bool {
         let isPress = text.hasPrefix("Press "), control = isPress ? text.firstMatch(of: /“([^”]+)”/).map { String($0.output.1) } : nil
-        let steps = Set(Words.normalized(yes + " " + (control ?? ""))).subtracting(Self.agreeing).union(isPress ? RequestKind.pressing : [])
-        let allowed = asked.union(RequestKind.pressing).union(["the", "button"]).subtracting(["then"])
+        let steps = Set(Words.normalized(yes + " " + (control ?? ""))).subtracting(Self.agreeing).union(isPress ? RequestKind.pressing : []).union(isMessage ? ["send"] : [])
+        let allowed = asked.union(steps).union(RequestKind.pressing).union(["the", "button"]).subtracting(["then"])
         let order = clause.dropFirst(clause.first == "you" ? 1 : 0).dropLast(clause.last == "then" ? 1 : 0)
         return order.allSatisfy(allowed.contains) && order.contains(where: steps.contains)
     }

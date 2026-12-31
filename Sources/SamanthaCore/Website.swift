@@ -29,7 +29,23 @@ enum Website {
         "reddit.com", "x.com", "facebook.com", "instagram.com", "threads.net", "whatsapp.com", "linkedin.com", "netflix.com", "spotify.com", "imdb.com", "stackoverflow.com", "ycombinator.com",
         "openai.com", "chatgpt.com", "claude.ai", "anthropic.com", "slack.com", "notion.so", "discord.com", "telegram.org", "paypal.com", "ebay.com", "booking.com", "airbnb.com",
         "bbc.co.uk", "bbc.com", "cnn.com", "nytimes.com", "theguardian.com", "reuters.com", "weather.com", "yr.no", "openstreetmap.org", "mozilla.org", "swift.org", "python.org",
+        "expedia.com", "hotels.com", "agoda.com", "trivago.com", "kayak.com", "skyscanner.com", "skyscanner.net", "momondo.com", "hostelworld.com", "vrbo.com", "tripadvisor.com", "opentable.com", "thefork.com", "ryanair.com",
+        "easyjet.com", "thetrainline.com", "omio.com", "rome2rio.com", "trip.com", "etsy.com", "walmart.com", "target.com", "bestbuy.com", "aliexpress.com", "ikea.com", "zalando.com", "asos.com", "zara.com", "hm.com", "uniqlo.com",
+        "decathlon.com", "zillow.com", "rightmove.co.uk", "idealista.com", "indeed.com", "glassdoor.com", "ticketmaster.com", "eventbrite.com", "goodreads.com",
     ]
+    private static let everywhere: Set<String> = ["google", "amazon", "ebay", "airbnb", "ikea", "expedia", "tripadvisor", "skyscanner", "kayak", "zalando", "decathlon", "ticketmaster", "eventbrite", "idealista", "thefork"]
+    private static let countries: Set<Substring> = [
+        "uk", "de", "fr", "es", "it", "nl", "pt", "pl", "se", "dk", "no", "fi", "ie", "at", "ch", "be", "cz", "gr", "hu", "ro", "ca", "au", "nz", "jp", "in", "br", "mx", "sg", "hk", "th", "id", "my", "ph", "vn", "tr", "ae", "za", "kr", "tw",
+    ]
+    private static let searching: Set<String> = [
+        "search", "searches", "searchresults", "s", "sch", "results", "find", "browse", "explore", "flights", "hotels", "homes", "trains", "cars", "restaurants", "hotel search", "lst", "shop",
+        "q", "query", "ss", "k", "nkw", "search query", "search term", "searchterm", "keyword", "keywords", "term", "destination",
+    ]
+
+    static func isSearch(_ url: URL) -> Bool {
+        let path = url.path().split(separator: "/"), query = (url.query() ?? "").split(separator: "&").compactMap { $0.split(separator: "=").first }
+        return (path.map { $0.split(separator: ".").first ?? "" } + query).contains { searching.contains(Words.normalized(String($0).replacing("_", with: " ")).joined(separator: " ")) }
+    }
     private static let passingOn: Set<Substring> = ["amp", "url", "redirect", "redir", "l.php", "l"]
     private static let sharedEndings: Set<String> = ["ac", "co", "com", "edu", "gob", "gov", "net", "or", "org"]
 
@@ -50,8 +66,8 @@ enum Website {
     static func subdomains(of host: String) -> [String] { plain(host).split(separator: ".").dropLast(ownLabels(of: host)).map(String.init) }
 
     static func isWellKnown(_ host: String) -> Bool {
-        let host = plain(host)
-        return wellKnown.contains { host == $0 || host.hasSuffix(".\($0)") }
+        let host = plain(host), ending = host.split(separator: ".").last ?? ""
+        return wellKnown.contains { host == $0 || host.hasSuffix(".\($0)") } || everywhere.contains(brand(of: host)) && countries.contains(ending)
     }
 
     static func passesOn(_ path: String) -> Bool { path.lowercased().split(separator: "/").first.map(passingOn.contains) ?? false }
