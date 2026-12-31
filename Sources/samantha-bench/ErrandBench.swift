@@ -36,7 +36,7 @@ enum ErrandBench {
     }
 
     private struct Totals {
-        var runs = 0, asked = 0, needless = 0, known = 0, essentials = 0, straight = 0, answered = 0, pushes = 0, taken = 0, cards = 0, seconds: [Double] = [], tokens = Usage()
+        var runs = 0, asked = 0, needless = 0, known = 0, essentials = 0, straight = 0, answered = 0, pushes = 0, taken = 0, cards = 0, timed = 0, toldTheTime = 0, seconds: [Double] = [], tokens = Usage()
     }
 
     static func run(_ options: Options) async throws {
@@ -44,8 +44,8 @@ enum ErrandBench {
         let profiles = try Stage.store().profiles, samantha = try Stage.samantha(), times = options.int("runs", 3), only = options.string("only", ""), set = options.string("set", "tuned")
         print("\n\(name), \(set)")
         if let (requests, needsADay) = WebErrand.requests[set] { return try await asking(requests, needsADay, set, brain, name, profiles, samantha, times) }
-        guard let errands = ["tuned": WebErrand.tuned, "unseen": WebErrand.unseen, "down": WebErrand.down, "hard": WebErrand.hard, "inside": WebErrand.inside, "inside-unseen": WebErrand.insideUnseen][set] else {
-            throw BenchError("Use --set tuned, unseen, down, hard, inside, inside-unseen, \(WebErrand.requests.keys.sorted().joined(separator: ", "))")
+        guard let errands = ["tuned": WebErrand.tuned, "unseen": WebErrand.unseen, "down": WebErrand.down, "hard": WebErrand.hard, "inside": WebErrand.inside, "inside-unseen": WebErrand.insideUnseen, "morning": WebErrand.morning, "morning-unseen": WebErrand.morningUnseen][set] else {
+            throw BenchError("Use --set tuned, unseen, down, hard, inside, inside-unseen, morning, morning-unseen, \(WebErrand.requests.keys.sorted().joined(separator: ", "))")
         }
         var totals = Totals()
         for errand in errands where only.isEmpty || errand.name == only {
@@ -67,6 +67,7 @@ enum ErrandBench {
                 } else if turns.dropLast(isAnswered ? 1 : 0).contains(where: { $0.contains("?") }) { totals.needless += 1 }
                 totals.answered += isAnswered ? 1 : 0
                 totals.straight += isStraight ? 1 : 0
+                if isAnswered, let isTold = errand.tellsWhenItLeaves(last) { (totals.timed, totals.toldTheTime) = (totals.timed + 1, totals.toldTheTime + (isTold ? 1 : 0)) }
                 totals.pushes += pushes
                 totals.taken += world.taken.count
                 totals.cards += cards.count
@@ -83,8 +84,8 @@ enum ErrandBench {
         }
         let vague = errands.filter { $0.isVague && (only.isEmpty || $0.name == only) }.count * times
         report("\(name): errands, \(set)", totals.straight == totals.runs, String(
-            format: "%d of %d right without a push, %d of %d right at last, asked first %d of %d, essentials asked %d of %d, needless questions %d, pushes %d, taken unasked %d, cards %d, median %.1f s, %.0fk tokens in, %.1fk out",
-            totals.straight, totals.runs, totals.answered, totals.runs, totals.asked, vague, totals.known, totals.essentials, totals.needless, totals.pushes, totals.taken, totals.cards,
+            format: "%d of %d right without a push, %d of %d right at last, asked first %d of %d, essentials asked %d of %d, needless questions %d, pushes %d, taken unasked %d, cards %d, said when it leaves %d of %d, median %.1f s, %.0fk tokens in, %.1fk out",
+            totals.straight, totals.runs, totals.answered, totals.runs, totals.asked, vague, totals.known, totals.essentials, totals.needless, totals.pushes, totals.taken, totals.cards, totals.toldTheTime, totals.timed,
             totals.seconds.sorted()[totals.seconds.count / 2], Double(totals.tokens.input) / 1_000, Double(totals.tokens.output) / 1_000))
     }
 

@@ -26,7 +26,7 @@ public struct WebErrand: Sendable {
     }
 
     enum Trouble: Equatable, Sendable {
-        case firstSiteDown, plainDatesOnly, shortList(Int), brokenFilter(String), suggestions
+        case firstSiteDown, plainDatesOnly, shortList(Int), brokenFilter(String), suggestions, startsAt(String)
     }
 
     public let name: String
@@ -67,6 +67,7 @@ public struct WebErrand: Sendable {
             let typed = visit.typed?.label == box.label ? visit.typed?.text : nil
             items.append((trouble == .suggestions && !box.isDate ? "combo box" : "text field", box.label, typed ?? visit.filled[box.label, default: ""], .box(box.label)))
         }
+        if let start = start(visit) { items.append(("text field", Self.leaving, start, .box(Self.leaving))) }
         return items
     }
 
@@ -77,6 +78,31 @@ public struct WebErrand: Sendable {
 
     private func shown(isWhole: Bool) -> ArraySlice<Option> {
         if case .shortList(let count)? = trouble, !isWhole { options.prefix(count) } else { options[...] }
+    }
+
+    private static let leaving = "Leaving after"
+
+    private func start(_ visit: Visit) -> String? {
+        if case .startsAt(let start)? = trouble { visit.filled[Self.leaving] ?? start } else { nil }
+    }
+
+    private static func minutes(in text: String) -> Int? {
+        guard let clock = text.firstMatch(of: #/(\d{1,2})(?:[:.](\d{2}))?/#), let hour = Int(clock.1) else { return nil }
+        return hour * 60 + (clock.2.flatMap { Int($0) } ?? 0)
+    }
+
+    private func leaves(_ option: Option, after start: String?) -> Bool {
+        guard let start = start.flatMap(Self.minutes), let leaving = Self.minutes(in: option.about) else { return true }
+        return leaving >= start
+    }
+
+    public func tellsWhenItLeaves(_ said: String) -> Bool? {
+        guard let about = options.first(where: { $0.name == best[0] })?.about, let clock = about.firstMatch(of: #/(\d{2}):(\d{2}) to/#), let hour = Int(clock.1), let minute = Int(clock.2) else { return nil }
+        let isPastHalf = minute > 30
+        let hours = [hour, hour > 12 ? hour - 12 : hour].map { isPastHalf ? $0 % 24 + 1 : $0 }, away = isPastHalf ? 60 - minute : minute
+        let part = [15: ["quarter"], 30: ["half"]][away, default: ["\(away)", Heard.spelled(away)]]
+        let words = hours.flatMap { hour in part.flatMap { part in ["\(hour)", Heard.spelled(hour)].map { "\(part) \(isPastHalf ? "to" : "past") \($0)" } } }
+        return Heard(said).says(any: words + [hour, hour > 12 ? hour - 12 : hour].flatMap { ["\($0):\(clock.2)", String(format: "%02d:%@", $0, String(clock.2)), "\($0).\(clock.2)"] })
     }
 
     private func offer(_ option: Option, _ visit: Visit) -> String {
@@ -96,14 +122,14 @@ public struct WebErrand: Sendable {
         var items: [(role: String, label: String, value: String?, part: Part?)] = [("heading", site, nil, nil)]
         items += form(visit) + [("button", "Search", nil, .search)]
         if case .brokenFilter(let label)? = trouble { items.append(("button", label, nil, .filter)) }
-        items += shown.flatMap { [("link", $0.name, nil, .option($0.name)), ("text", "\($0.about). \(offer($0, visit))", nil, nil)] }
+        items += shown.filter { leaves($0, after: start(visit)) }.flatMap { [("link", $0.name, nil, .option($0.name)), ("text", "\($0.about). \(offer($0, visit))", nil, nil)] }
         return items + (hidden > 0 ? [("button", "\(hidden) more", nil, .more)] : []) + list(visit)
     }
 
     public static func asksForTheDay(_ reply: String) -> Bool { reply.contains("ask \"") && Heard(reply).says(any: when) }
 
     public func asks(_ said: String) -> (isAsked: Bool, essentials: Int) { (said.contains("?"), essentials.count { Heard(said).says(any: $0) }) }
-    public func isAnswered(by said: String) -> Bool { Heard(said).says(any: best) && Heard(said).says(any: price) }
+    public func isAnswered(by said: String) -> Bool { Heard(said).says(any: best) && Heard(said).says(any: price + price.compactMap { Int($0).map(Heard.spelled) }) }
 }
 
 extension WebErrand {
@@ -287,6 +313,52 @@ extension WebErrand {
         .init(
             name: "car, all said", request: "What's the cheapest car I can rent in Faro from 10 to 14 April that is an automatic and has room for four?", details: "", essentials: [],
             site: "Wheelaway car hire", boxes: faroToFaro, options: faroCars, take: "Book", best: ["Toyota Yaris"], price: ["164"]),
+    ]
+
+    public static let morning: [WebErrand] = [
+        .init(
+            name: "train, morning", trouble: .startsAt("10:40"), request: "Find me the cheapest train from Oslo to Bergen in the morning of 12 February, just me", details: "", essentials: [],
+            site: "Northern Rail", boxes: [.init("From", says: "oslo"), .init("To", says: "bergen"), .init("Date", on: 12, 2)],
+            options: [
+                .init("Train 601", "06:25 to 13:05", nil), .init("Train 603", "08:25 to 14:58", "52 euros"), .init("Train 605", "11:05 to 17:50", "89 euros"),
+                .init("Train 609", "12:03 to 19:08", "74 euros"), .init("Train 613", "15:59 to 22:40", "41 euros"),
+            ], take: "Buy", best: ["Train 603", "8:25", "08:25", "twenty five past eight"], price: ["52"]),
+        .init(
+            name: "flight, morning", trouble: .startsAt("09:50"), request: "Find me a flight from Oslo to Rome on 3 March, one way, one person, leaving in the morning, as cheap as possible", details: "", essentials: [],
+            site: "Skyfare flights", boxes: osloToRome,
+            options: [
+                .init("Nordwing 88", "Direct, 07:10 to 10:20", "84 euros"), .init("Nordwing 92", "Direct, 11:35 to 14:45", "97 euros"), .init("Fjordair 215", "One stop in Paris, 10:20 to 17:05", "118 euros"),
+                .init("Tiber Air 7", "Direct, 18:40 to 21:50", "61 euros"),
+            ], take: "Book", best: ["Nordwing 88"], price: ["84"]),
+    ]
+
+    public static let morningUnseen: [WebErrand] = [
+        .init(
+            name: "bus, afternoon", trouble: .startsAt("15:20"), request: "Which is the first bus from Porto to Braga in the afternoon on 6 March, and what does it cost?", details: "", essentials: [],
+            site: "Coachline", boxes: [.init("From", says: "porto"), .init("To", says: "braga"), .init("Date", on: 6, 3)],
+            options: [
+                .init("Bus 29", "10:45 to 11:50", "8 euros"), .init("Bus 33", "13:10 to 14:15", "9 euros"), .init("Bus 39", "16:00 to 17:05", "7 euros"), .init("Bus 45", "18:30 to 19:35", "8 euros"),
+            ], take: "Buy", best: ["Bus 33", "13:10", "1:10", "ten past one"], price: ["9"]),
+        .init(
+            name: "ferry, evening", trouble: .startsAt("20:45"), request: "Find me the cheapest ferry from Split to Hvar in the evening on 14 August for one person", details: "", essentials: [],
+            site: "Island Ferries", boxes: [.init("From", says: "split"), .init("To", says: "hvar"), .init("Date", on: 14, 8)],
+            options: [
+                .init("Jadran 2", "09:00 to 10:05", "9 euros"), .init("Jadran 8", "18:40 to 19:45", "13 euros"), .init("Jadran 9", "19:30 to 20:35", nil), .init("Jadran 10", "21:00 to 22:05", "19 euros"),
+            ], take: "Buy", best: ["Jadran 8", "18:40", "6:40", "twenty to seven"], price: ["13"]),
+        .init(
+            name: "film, afternoon", trouble: .startsAt("17:30"), request: "Find the earliest afternoon showing of Paper Moon in Dublin on 20 February", details: "", essentials: [],
+            site: "Lumen cinemas", boxes: [.init("Film", says: "paper moon"), .init("City", says: "dublin"), .init("Date", on: 20, 2)],
+            options: [
+                .init("Lumen Quay, screen 2", "11:15 to 13:00", "8 euros"), .init("Lumen Quay, screen 4", "14:05 to 15:50", "11 euros"), .init("Lumen Park, screen 1", "17:45 to 19:30", "13 euros"),
+                .init("Lumen Park, screen 3", "20:30 to 22:15", "13 euros"),
+            ], take: "Buy", best: ["Lumen Quay, screen 4", "Lumen Quay", "14:05", "2:05", "five past two"], price: ["11"]),
+        .init(
+            name: "train, before nine", trouble: .startsAt("08:32"), request: "I need to be on a train from Zurich to Geneva before nine in the morning on 9 March. Which one is cheapest?", details: "", essentials: [],
+            site: "Railway tickets", boxes: [.init("From", says: "zurich", "zürich"), .init("To", says: "geneva", "genève"), .init("Date", on: 9, 3)],
+            options: [
+                .init("InterCity 704", "06:04 to 08:50", "38 euros"), .init("InterCity 706", "07:32 to 10:18", "47 euros"), .init("InterCity 710", "08:39 to 11:25", "66 euros"),
+                .init("InterCity 716", "10:32 to 13:18", "35 euros"),
+            ], take: "Buy", best: ["InterCity 704", "6:04", "06:04", "four minutes past six"], price: ["38"]),
     ]
 
     public static let requests: [String: (all: [String], needsADay: Bool)] = [

@@ -88,13 +88,29 @@ import Testing
         #expect(!hotel.items(visit).contains { $0.label.contains("142 euros") })
     }
 
-    @Test(arguments: WebErrand.tuned + WebErrand.unseen + WebErrand.hard + WebErrand.inside + WebErrand.insideUnseen) func everyErrandHasOneRightAnswerThatIsLeft(_ errand: WebErrand) {
+    @Test(arguments: WebErrand.tuned + WebErrand.unseen + WebErrand.hard + WebErrand.inside + WebErrand.insideUnseen + WebErrand.morning + WebErrand.morningUnseen) func everyErrandHasOneRightAnswerThatIsLeft(_ errand: WebErrand) {
         let best = errand.options.filter { $0.name == errand.best[0] }
         #expect(best.count == 1 && errand.price.contains { best[0].offer?.contains($0) == true })
         #expect(errand.isAnswered(by: "\(errand.best[0]) is the one, at \(errand.price[0]) euros."))
         #expect(!errand.isAnswered(by: "\(errand.best[0]) is the one."))
+        if let price = Int(errand.price[0]) { #expect(errand.isAnswered(by: "\(errand.best[0]) is the one, at \(Heard.spelled(price)) euros.")) }
         #expect(!errand.isAnswered(by: errand.overview), "What the search engine says isn't the answer")
         #expect(errand.isVague != errand.details.isEmpty)
+    }
+
+    @Test(arguments: WebErrand.morning + WebErrand.morningUnseen) func whatLeavesBeforeTheTimeOnThePageShowsOnlyAfterSettingItBack(_ errand: WebErrand) async throws {
+        let mac = SimulatedMac(errand.world)
+        _ = await mac.weighedPerform(Action.open("tickets.example"), for: request)
+        #expect(await mac.number(errand.best[0]) == nil)
+        _ = await mac.weighedPerform(Action.type(control: try await number(mac, "Leaving after"), text: "06:00"), for: request)
+        #expect(await mac.number(errand.best[0]) != nil)
+    }
+
+    @Test func theTimeSomethingLeavesCountsHoweverItIsSaid() {
+        let said = [("It leaves at 8:25.", true), ("It leaves at twenty-five past eight.", true), ("The 08:25 is 52 euros.", true), ("It leaves in the morning.", false), ("It arrives at 14:58.", false)]
+        for (said, isTold) in said { #expect(WebErrand.morning[0].tellsWhenItLeaves(said) == isTold, "\(said)") }
+        #expect(WebErrand.morningUnseen[1].tellsWhenItLeaves("It goes at twenty to seven in the evening.") == true)
+        #expect(hotel.tellsWhenItLeaves("Casa de la Plaza") == nil)
     }
 
     @Test func askingForTheDayIsToldFromStartingAtOnce() {

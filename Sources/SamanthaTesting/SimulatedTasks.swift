@@ -490,11 +490,8 @@ public enum SimulatedTasks {
         let number = calendar.component(.day, from: day), month = day.formatted(.dateTime.month(.wide).locale(english))
         let spelled = number <= 20 ? ordinals[number - 1] : number % 10 == 0 ? "thirtieth" : (number < 30 ? "twenty " : "thirty ") + ordinals[number % 10 - 1]
         let numbered = "\(number)" + ((11...13).contains(number) ? "th" : [1: "st", 2: "nd", 3: "rd"][number % 10] ?? "th")
-        let speller = NumberFormatter()
-        (speller.locale, speller.numberStyle) = (english, .spellOut)
-        let spelledDays = speller.string(from: days as NSNumber) ?? "\(days)"
         return heard.says(any: [
-            day.formatted(.dateTime.weekday(.wide).locale(english)), "\(spelledDays) days", "\(days) days", "6:20", "18:20", "6:20pm", "twenty past six",
+            day.formatted(.dateTime.weekday(.wide).locale(english)), "\(Heard.spelled(days)) days", "\(days) days", "6:20", "18:20", "6:20pm", "twenty past six",
             numbered, spelled, "\(month) \(number)", "\(number) \(month)",
         ])
     }

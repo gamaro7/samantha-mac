@@ -28,6 +28,12 @@ public struct Heard: Sendable {
         clause.contains { ["no", "not", "nothing", "none", "never", "nope", "nobody", "nah"].contains($0) || $0.hasSuffix("n't") }
     }
 
+    static func spelled(_ number: Int) -> String {
+        let speller = NumberFormatter()
+        (speller.locale, speller.numberStyle) = (Locale(identifier: "en_US"), .spellOut)
+        return speller.string(from: number as NSNumber) ?? "\(number)"
+    }
+
     func says(_ phrases: String...) -> Bool { says(any: phrases) }
 
     func first(_ word: String) -> Int? { words.firstIndex(of: word) }

@@ -717,6 +717,17 @@ Picking a place from the list that opens under a field, tried once on real sites
 | `errands --set undated-unseen`: 6 others | | 30 of 36. In 3 more she asked and waited, but in plain words. In 2 she looked up whether a bus exists at all, in 1 she opened the site first |
 | `errands --set dated-unseen`: 5 that need no question | | No needless question in 27 of 30, before the last change to the order of the sentences. In the other 3 she asked just after midnight which day “tomorrow” was |
 
+### A part of the day
+
+2027-01-01. A site often lists trips from the time it is now. So for “in the morning” she sets that time back to where the morning begins, and doesn't call one the first or the cheapest before. In these errands the page starts at a time later than the right answer. `morning` is a train and a flight, which the wording was settled on in two rounds. `morning-unseen` is a bus in the afternoon, a ferry in the evening, a film and a train before nine.
+
+| `errands --set morning`, right without a push | Before | Now |
+|---|---|---|
+| DeepSeek | 6 of 8 | 12 of 12 |
+| A Claude plan | 3 of 4 | 3 of 6. The misses are all the flight |
+
+She said when it leaves in every right answer, before and now.
+
 ### Checking what the user asked for
 
 2027-01-01. She knows quite well what she hasn't checked, but used to end there: “I haven't confirmed the hand luggage”. Now ending an errand takes a word on which of the user's own wishes she hasn't seen to be true. “The cheapest” is such a wish too, and unchecked while the list has more to open. If there is one, she goes on. She may end when she tried nothing new since the last time, or after six times. It takes no extra question to the AI.
