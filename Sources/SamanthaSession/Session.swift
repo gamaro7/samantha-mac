@@ -133,7 +133,8 @@ public actor Session {
         var endings: [Int: String] = [:]
         var limits: WorkLimits
         var news: [String] = []
-        var isNudged = false, isToldEnglish = false, isToldSetting = false
+        var isNudged = false, isToldEnglish = false, isToldSetting = false, isToldWhatIsLeft = false
+        var unfinished: (left: String, round: Int)?
         var learned: String?
         var did: [String] = []
         var isFailing = false
@@ -1460,6 +1461,11 @@ public actor Session {
     }
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
+    static func stillLeft(_ left: String) -> String {
+        "not ended yet. You kept \(Snapshot.quote(left, 400)) as left to do, and never said that it is done. If it is, call done again. "
+            + "If a site showed an error or didn't have it, go on now, on another site. If only the user can go on, call done again and say what you need from them."
+    }
+
     static let notEnded = "The user heard your words, but you didn't end the task. If all they asked for is done, call done now, with the then that fits, and write nothing else: what you put in it isn't said again. If something is left, do it now."
 
     private func unsaid(_ event: CommandStream.Event) -> String? {
@@ -1507,6 +1513,11 @@ public actor Session {
                     return .again(isLookAsked: false)
                 }
                 guard reply?.id == id else { return .gone }
+                if let work, !work.isToldWhatIsLeft, let (left, round) = work.unfinished, round < work.rounds.count {
+                    self.work?.isToldWhatIsLeft = true
+                    note(action.line, Self.stillLeft(left))
+                    return .again(isLookAsked: false)
+                }
                 if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words) { await say(ending, id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
@@ -1540,6 +1551,8 @@ public actor Session {
             case .goal(let goal, let left):
                 guard let lessons = mayKeep("\(goal) \(left)", action.line) else { return nil }
                 await lessons.keep(goal: goal, left: left)
+                let round = work?.rounds.count ?? 0
+                work?.unfinished = left.isEmpty ? nil : (left, round)
                 note(action.line, left.isEmpty ? "finished" : "kept")
                 return nil
             case .learn(let when, let how):

@@ -3172,6 +3172,21 @@ struct Stage {
         #expect(await stage.script.looks == looks)
     }
 
+    @Test(arguments: [
+        ([#"done "The site shows an error.""#, "press #2", #"done "Nordwing has one for 97 euros.""#], "Nordwing has one for 97 euros."),
+        ([#"done "It is on the screen.""#, #"done "I need your card for it.""#], "I need your card for it."),
+        ([#"goal "Find a flight" ""\#ndone "Found.""#], "Found."), ([#"goal "Find a flight" "Book it when they say so"\#ndone "Found.""#], "Found."),
+    ]) func sheIsAskedOnceWhatIsLeftWhenSheEndsWithoutAWordOnIt(_ then: [String], _ last: String) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha left \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage([#"goal "Find a flight" "Compare the fares"\#npress #1"#] + then, lessons: Lessons(file: folder.appending(path: "Lessons.json")))
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("Find me a flight to Rome")
+        await stage.until("the end") { await stage.mouth.sentences == [last] }
+        let asked = await stage.script.asked.map(\.text)
+        #expect(asked.count == 1 + then.count && asked.count { $0.contains(Session.stillLeft("Compare the fares")) } == (then.count > 1 ? 1 : 0))
+    }
+
     private static let offer = Question(about: .cover, .cover, ActionContext(.ai, said: "I'm leaving", app: "Finder"))
 
     @Test(arguments: [true, false]) func sayingThatYouLeaveAsksWithoutTheAI(_ isYes: Bool) async {
