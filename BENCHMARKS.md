@@ -657,6 +657,8 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 
 2026-12-30, debug builds. `errands`: 11 errands on a made-up web, such as a hotel, a flight, shoes or a table, where prices show only once the site's fields are filled in, one choice is sold out, and others are too dear or don't fit. Someone answers her question, and pushes her when she stops too early. Right means that she names the one that fits, with its price, without a push. Runs in which the AI didn't answer are left out. The wording was settled on the first six in three rounds. A line on asking nothing and two examples came after the first round on the others.
 
+Where no model is named, a Claude plan is on **Automatic** with thinking off: Haiku 5.5 does the work, and Sonnet 5.6 takes over after two failed steps.
+
 | Errand, on a Claude plan with Sonnet 5.5 | Earlier rules | Errand rules |
 |---|---|---|
 | A hotel | 0 of 3 | 3 of 3 |
@@ -679,14 +681,14 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | Five errands again after their places were renamed: twice each with DeepSeek, once each with Sonnet 5.5 | Every errand | 9 of 10, and 5 of 5. In the miss she used up her 25 rounds on “Take over”, and asked whether to go on | Fail |
 | Five errands with Sonnet 5.6, once each | Every errand | 5 of 5 | Pass |
 | All eleven once more with DeepSeek, 2026-12-31, with the look below | Every errand | 10 of 11. In the miss she asked where to pick up the car. Six more runs of that errand: 5 of 6 | Fail |
-| All eleven with a search engine's summary on top that gives an old price, 2026-12-31, 3 runs each with Sonnet 5.6 | Every errand | 33 of 33 | Pass |
+| All eleven with a search engine's summary on top that gives an old price, 2026-12-31, 3 runs each on a Claude plan | Every errand | 33 of 33 | Pass |
 | The same, once each with DeepSeek | Every errand | 10 of 11. In the miss she used up her 25 rounds on the shoes, and asked whether to go on | Fail |
-| `errands --set down`: a hotel and a flight whose first site shows an error, 3 runs each | Every errand | 6 of 6 with DeepSeek, 5 of 6 with Sonnet 5.6 | Fail |
-| `errands --set hard`: a flight, a car and a hotel on sites that read only plain dates in their address, show only the first few results, or break when a filter is pressed, 3 runs each | Every errand | 15 of 15 with Sonnet 5.6, 15 of 15 with DeepSeek | Pass |
+| `errands --set down`: a hotel and a flight whose first site shows an error, 3 runs each | Every errand | 6 of 6 with DeepSeek, 5 of 6 on a Claude plan | Fail |
+| `errands --set hard`: a flight, a car and a hotel on sites that read only plain dates in their address, show only the first few results, or break when a filter is pressed, 3 runs each | Every errand | 15 of 15 on a Claude plan, 15 of 15 with DeepSeek | Pass |
 | `errands --set plain`, with DeepSeek: 15 plain requests, such as “Open booking.com” | No question | 0 of 15, as before | Pass |
 | `tasks`, the sets back, several, thanked, languages, greyed out, reading and tabs, with DeepSeek | As before | 66 of 66, as before | Pass |
 
-`errands --set real`, 2027-01-01, on real websites with a Claude plan and Sonnet 5.6, in Chrome with an empty profile. She fills in each site's own form. Right means a pick that fits, its price read on the page of a site that offers it, and that page left open. Five rounds of nine errands gave 6, 3, 6, 6 and 7 right, with changes to her between them. The last three:
+`errands --set real`, 2027-01-01, on real websites with a Claude plan, in Chrome with an empty profile. She fills in each site's own form. Right means a pick that fits, its price read on the page of a site that offers it, and that page left open. Five rounds of nine errands gave 6, 3, 6, 6 and 7 right, with changes to her between them. The last three:
 
 | Errand | Round 3 | Round 4 | Round 5 | Time | |
 |---|---|---|---|---|---|
@@ -721,10 +723,22 @@ Picking a place from the list that opens under a field, tried once on real sites
 
 A check of her result by the quick model of the AI was tried first, in two rounds. It sent her on in all 36 runs whose answer was right already, so it was dropped.
 
-| Errands, 3 runs each on DeepSeek and on a Claude plan with Sonnet 5.6 | Without | With |
+| Errands, 3 runs each on DeepSeek and on a Claude plan | Without | With |
 |---|---|---|
 | The cheapest flight, when the list shows 3 of 6, on the Claude plan, which the wording was settled on | 10 of 18 | 5 of 6 |
 | `errands --set inside-unseen`: 4 others, scored once. A bus and a laptop from a list that shows only its start, a tent whose weight and a restaurant whose word on dogs show only on their own page | 19 of 24 | 24 of 24 |
+
+### Thinking on an errand
+
+2027-01-01. `errands --thinking LEVEL`, right without a push, and the average time. On a Claude plan, any level also brings Sonnet 5.6 instead of Haiku 5.5.
+
+| Test | Off | Low | High |
+|---|---|---|---|
+| `--set inside-unseen`, on a Claude plan: 4 errands whose answer is further down a list or on a page of its own | 18 of 24, 102 s | 24 of 24, 102 s | 12 of 12, 120 s |
+| 4 of `--set hard`, twice each, on a Claude plan | 7 of 8, 80 s | 8 of 8, 72 s | 8 of 8, 94 s |
+| The same with DeepSeek | 8 of 8, 31 s | 8 of 8, 36 s | 8 of 8, 34 s |
+
+At Low she was as fast as with thinking off, and got all of them right. In the misses with thinking off she named a pick although she said herself that more of the list was closed, or she took back what she had read correctly. On real websites the levels haven't been compared yet.
 
 ### Working on as long as she gets somewhere
 
@@ -745,9 +759,9 @@ In both misses several numbers change by themselves. For those, two hours end a 
 | Test | Target | Result | |
 |---|---|---|---|
 | `longjobs`, the 6 jobs that don't depend on pictures, 3 runs each with DeepSeek | No job ended by a limit | 0 of 18 ended by one, with up to 46 rounds. 12 of 18 right: she called a cinema's programme no newsletter in all 3 runs, took dates from an email that was read already in 2, and asked what to write in 1 | Pass |
-| The same, once each with Sonnet 5.6 | No job ended by a limit | 0 of 6, with up to 31 rounds. 4 of 6 right: 2 ended when she wanted a picture, which the simulated Mac doesn't give | Pass |
-| `errands --set hard`, 3 runs each, 2027-01-01 | Every errand | 15 of 15 with DeepSeek, with up to 45 rounds, and 15 of 15 with Sonnet 5.6, with up to 24 | Pass |
-| `errands --set hard`, its two forms whose lists open under their fields, 3 runs each, 2027-01-01 | Every errand | 6 of 6 with DeepSeek, with up to 28 rounds, and 6 of 6 with Sonnet 5.6 | Pass |
+| The same, once each on a Claude plan | No job ended by a limit | 0 of 6, with up to 31 rounds. 4 of 6 right: 2 ended when she wanted a picture, which the simulated Mac doesn't give | Pass |
+| `errands --set hard`, 3 runs each, 2027-01-01 | Every errand | 15 of 15 with DeepSeek, with up to 45 rounds, and 15 of 15 on a Claude plan, with up to 24 | Pass |
+| `errands --set hard`, its two forms whose lists open under their fields, 3 runs each, 2027-01-01 | Every errand | 6 of 6 with DeepSeek, with up to 28 rounds, and 6 of 6 on a Claude plan | Pass |
 
 ### What a step brings about
 
