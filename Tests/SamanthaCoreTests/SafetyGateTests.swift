@@ -1008,6 +1008,13 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(Opening("/System/Applications/Notes.app") == .app("Notes"))
         #expect(Opening("/System/Library/CoreServices/Finder.app") == .app("Finder"))
         #expect(Opening("github.com/apple") == .website(URL(string: "https://github.com/apple")!))
+        for (typed, address) in [
+            ("https://shop.example/search?q=blå%20lampe", "https://shop.example/search?q=bl%C3%A5%20lampe"), ("shop.example/a%2Fb?q=x%26y&z=é", "https://shop.example/a%2Fb?q=x%26y&z=%C3%A9"),
+            ("https://shop.example/?q=100%+wool#top", "https://shop.example/?q=100%25+wool#top"), ("https://shop.example/?q=desk lamp", "https://shop.example/?q=desk%20lamp"),
+        ] {
+            guard case .website(let url)? = Opening(typed) else { Issue.record("\(typed) opens nothing"); continue }
+            #expect(url.absoluteString == address, "What is encoded already stays as it is")
+        }
     }
 
     @Test func aWebsiteInPlaceOfAnAppThatIsntInstalledAlwaysAsks() {

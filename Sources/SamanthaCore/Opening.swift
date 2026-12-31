@@ -18,10 +18,10 @@ public enum Opening: Equatable, Sendable {
         } else if !name.contains("/"), Self.documents.contains((name as NSString).pathExtension.lowercased()) {
             return nil
         } else if name.wholeMatch(of: /(localhost|([A-Za-z0-9\-]+\.)+[A-Za-z]{2,})(:\d+)?([\/?#]\S*)?/) != nil {
-            guard let url = URL(string: (name.hasPrefix("localhost") ? "http://" : "https://") + name) else { return nil }
+            guard let url = Self.address((name.hasPrefix("localhost") ? "http://" : "https://") + name) else { return nil }
             self = .website(url)
         } else if name.prefixMatch(of: /[A-Za-z][A-Za-z0-9+.\-]*:/) != nil {
-            guard let url = URL(string: name), let scheme = url.scheme?.lowercased() else { return nil }
+            guard let url = Self.address(name), let scheme = url.scheme?.lowercased() else { return nil }
             switch scheme {
             case "http", "https":
                 guard url.host() != nil else { return nil }
@@ -32,6 +32,12 @@ public enum Opening: Equatable, Sendable {
         } else {
             self = .app(name)
         }
+    }
+
+    private static func address(_ text: String) -> URL? {
+        let host = text.prefixMatch(of: /[A-Za-z][A-Za-z0-9+.\-]*:(\/\/[^\/?#]*)?/)?.range.upperBound ?? text.startIndex
+        let rest = text[host...].replacing(/%(?![0-9A-Fa-f]{2})/, with: "%25").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.union(["%", "#"]))
+        return rest.flatMap { URL(string: text[..<host] + $0) }
     }
 
     public init?(_ name: String, apps: [String], home: URL) {
