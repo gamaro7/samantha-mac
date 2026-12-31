@@ -682,18 +682,28 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | All eleven with a search engine's summary on top that gives an old price, 2026-12-31, 3 runs each with Sonnet 5.6 | Every errand | 33 of 33 | Pass |
 | The same, once each with DeepSeek | Every errand | 10 of 11. In the miss she used up her 25 rounds on the shoes, and asked whether to go on | Fail |
 | `errands --set down`: a hotel and a flight whose first site shows an error, 3 runs each | Every errand | 6 of 6 with DeepSeek, 5 of 6 with Sonnet 5.6 | Fail |
-| `errands --set hard`: a flight, a car and a hotel on sites that read only plain dates in their address, show only the first few results, or break when a filter is pressed, 3 runs each | Every errand | 15 of 15 with Sonnet 5.6, 14 of 15 with DeepSeek. In the miss she first asked for the people, the bags and a limit | Fail |
+| `errands --set hard`: a flight, a car and a hotel on sites that read only plain dates in their address, show only the first few results, or break when a filter is pressed, 3 runs each | Every errand | 15 of 15 with Sonnet 5.6, 15 of 15 with DeepSeek | Pass |
 | `errands --set plain`, with DeepSeek: 15 plain requests, such as “Open booking.com” | No question | 0 of 15, as before | Pass |
 | `tasks`, the sets back, several, thanked, languages, greyed out, reading and tabs, with DeepSeek | As before | 66 of 66, as before | Pass |
 
-`errands --set real`, 2026-12-31, on real websites with Sonnet 5.6, in Chrome with an empty profile. Right means a pick that fits, its price read on the site that offers it, and its own page left open. The hotel and the lamp ran three times before the last wording of the rules and once with it, the flight three times with it.
+`errands --set real`, 2027-01-01, on real websites with a Claude plan and Sonnet 5.6, in Chrome with an empty profile. She fills in each site's own form. Right means a pick that fits, its price read on the page of a site that offers it, and that page left open. Five rounds of nine errands gave 6, 3, 6, 6 and 7 right, with changes to her between them. The last three:
 
-| Errand | Right | Time | |
-|---|---|---|---|
-| A hotel, two nights for two | 4 of 4 | 124 to 160 s | Pass |
-| A desk lamp under 40 euros | 3 of 4. In the miss two of the three lamps she named weren't available | 48 to 201 s | Fail |
-| The cheapest flight with hand luggage | 2 of 3. In the miss a card asked about a button that opens the flight, and the no to it ended the errand | 103 to 145 s | Fail |
-| Needless cards | 1 in 11 runs, that one | | Fail |
+| Errand | Round 3 | Round 4 | Round 5 | Time | |
+|---|---|---|---|---|---|
+| A morning train, in a request that leaves out the day | 2 of 3 | 3 of 3 | 2 of 3. In both misses she searched from too late in the morning and missed the first train | 165 to 339 s | Fail |
+| The cheapest flight with hand luggage | 2 of 3. The bag wasn't confirmed | 0 of 3. A site took her for a robot, another showed an error once a filter was on | 3 of 3 | 55 to 264 s | Fail |
+| A hotel, two nights for two | 2 of 2 | 2 of 2 | 2 of 2, both at a price that needs a free account | 261 to 378 s | Pass |
+| A desk lamp under 40 euros | 0 of 1. No shop's page was open | 1 of 1 | 0 of 1. She didn't ask where to, and took a shop in another country | 19 to 222 s | Fail |
+| Needless cards | 0 | 0 | 0 | | Pass |
+
+She asked for the day of the train in all 9 runs.
+
+Picking a place from the list that opens under a field, tried once on real sites that nobody had looked at while building it. Sites that couldn't be tested, such as those that turned the test away, are left out:
+
+| Sites | Right entry picked |
+|---|---|
+| First set, before anything new under a field counted as its list | 5 of 9 |
+| Second set, with it | 5 of 7. Missed: one whose entries can't be pressed, and one whose list was still loading |
 
 ### Asking for the day
 
@@ -736,8 +746,8 @@ In both misses several numbers change by themselves. For those, two hours end a 
 |---|---|---|---|
 | `longjobs`, the 6 jobs that don't depend on pictures, 3 runs each with DeepSeek | No job ended by a limit | 0 of 18 ended by one, with up to 46 rounds. 12 of 18 right: she called a cinema's programme no newsletter in all 3 runs, took dates from an email that was read already in 2, and asked what to write in 1 | Pass |
 | The same, once each with Sonnet 5.6 | No job ended by a limit | 0 of 6, with up to 31 rounds. 4 of 6 right: 2 ended when she wanted a picture, which the simulated Mac doesn't give | Pass |
-| `errands --set hard`, 3 runs each | Every errand | 15 of 15 with DeepSeek, with up to 28 rounds. 13 of 15 with Sonnet 5.6: twice she called the first of three flights the cheapest and left the rest of the list closed | Fail |
-| `errands`, forms whose lists open under their fields, 3 runs each | Every errand | 6 of 6 with DeepSeek, with up to 32 rounds, and 6 of 6 with Sonnet 5.6 | Pass |
+| `errands --set hard`, 3 runs each, 2027-01-01 | Every errand | 15 of 15 with DeepSeek, with up to 45 rounds, and 15 of 15 with Sonnet 5.6, with up to 24 | Pass |
+| `errands --set hard`, its two forms whose lists open under their fields, 3 runs each, 2027-01-01 | Every errand | 6 of 6 with DeepSeek, with up to 28 rounds, and 6 of 6 with Sonnet 5.6 | Pass |
 
 ### What a step brings about
 
