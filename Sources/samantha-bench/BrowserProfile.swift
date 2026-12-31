@@ -25,8 +25,8 @@ struct BrowserProfile {
     }
 
     func open(_ link: String? = nil, _ extra: [String] = []) throws {
-        let own = app == "Firefox" ? ["-profile", folder.path] : ["--user-data-dir=\(folder.path)", "--no-first-run", "--no-default-browser-check"]
-        try AppProbe.shell("/usr/bin/open", (app == "Safari" ? ["-a", app] : ["-na", app, "--args"] + own + extra) + (link.map { [$0] } ?? []))
+        let own = app == "Firefox" ? ["-profile", folder.path] : ["--user-data-dir=\(folder.path)", "--no-first-run", "--no-default-browser-check", "--disable-features=MacAppCodeSignClone"]
+        try AppProbe.shell("/usr/bin/open", (app == "Safari" ? ["-a", app] : ["-F", "-na", "/Applications/\(app).app", "--args"] + own + extra) + (link.map { [$0] } ?? []))
     }
 
     func remove() { try? FileManager.default.removeItem(at: folder) }

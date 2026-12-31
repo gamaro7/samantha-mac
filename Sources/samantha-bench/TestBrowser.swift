@@ -35,7 +35,7 @@ struct TestBrowser {
     init(_ name: String, inWindowOf link: String) async throws {
         let old = Self.running(name)
         guard let app = old.first, old.count == 1 else { throw BenchError("\(old.count) are open, not one") }
-        try AppProbe.shell("/usr/bin/open", "-na", name, "--args", "--new-window", link)
+        try AppProbe.shell("/usr/bin/open", "-na", "/Applications/\(name).app", "--args", "--new-window", link)
         (self.name, self.app, profile, isAlone) = (name, app, nil, false)
         var window: AXElement?
         for _ in 0..<100 where window == nil {
