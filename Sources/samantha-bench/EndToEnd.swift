@@ -1248,6 +1248,42 @@ enum EndToEnd {
             let end = try await computer.look()
             check("all places stay picked", ["Leave from", "Arrive in", "Stop at", "Change at"].map { field($0, in: end)?.value } == ["Oslo Central", "Bergen Airport", "Hamar Airport", "Voss Central"])
         }
+        await section("A web page that changes during the look at a step") {
+            let browser = try await Fixture(scene: "youtube", isBrowser: true)
+            defer { browser.end() }
+            let file = URL.temporaryDirectory.appending(path: "samantha-restless.html"), request = UserRequest("Show me the rooms")
+            try AppProbe.restlessPage.write(to: file, atomically: true, encoding: .utf8)
+            await browser.tell("show \(file.absoluteString)")
+            try await browser.front()
+            func click(_ id: String) async throws -> Action {
+                for _ in 0..<50 {
+                    let window = AXElement.app(browser.app.processIdentifier).element(kAXFocusedWindowAttribute)
+                    if let frame = window?.firstDescendant(where: { $0.value("AXDOMIdentifier") as? String == id })?.frame, let at = try await computer.measure().pixel(CGPoint(x: frame.midX, y: frame.midY)) { return .click(x: at.x, y: at.y, .left) }
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+                throw BenchError("No #\(id) on the page")
+            }
+            func says(_ words: String) async throws -> Bool {
+                for _ in 0..<50 {
+                    if let page = try await computer.look().controls.first(where: { $0.role == Snapshot.page }), case .text(let text) = await computer.perform([.read(control: page.number)], for: request),
+                        text.contains(words) { return true }
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+                return false
+            }
+            var outcome = await computer.perform([try await click("counts")], for: request), looks = 0
+            while case .weigh(_, let go) = outcome, looks < 10 {
+                looks += 1
+                if looks == 1 { try await Task.sleep(for: .milliseconds(700)) }
+                outcome = await go(.brings(.none))
+            }
+            check("a button whose words change is looked at again, then pressed", looks > 1 && describe(outcome).hasPrefix("done"), "\(looks) looks, \(describe(outcome))")
+            check("the press arrives", try await says("Rooms shown"))
+            guard case .weigh(_, let go) = await computer.perform([try await click("next")], for: request) else { return check("the next button is looked at", false) }
+            check("the page puts another button there", try await says("Another button"))
+            let late = await go(.brings(.none))
+            check("another button in its place isn't pressed", describe(late).hasPrefix("problem"), describe(late))
+        }
         if !failures.isEmpty { throw BenchError("\(failures.count) of \(count) checks failed") }
         print("All \(count) checks passed")
     }

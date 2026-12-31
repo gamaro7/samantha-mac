@@ -312,6 +312,20 @@ enum AppProbe {
         </script>
         """
 
+    static let restlessPage = """
+        <!doctype html><meta charset="utf-8"><title>restless probe</title>
+        <p><button id="counts">Show 1 room</button></p> <p id="place"><button id="next">Next page</button></p> <p id="said" role="status">Nothing yet</p>
+        <script>
+        const counts = document.querySelector("#counts"), said = document.querySelector("#said");
+        let rooms = 1;
+        const counting = setInterval(() => { counts.firstChild.data = `Show ${++rooms} rooms`; if (rooms == 40) clearInterval(counting); }, 200);
+        counts.addEventListener("click", () => {
+          said.textContent = "Rooms shown";
+          setTimeout(() => { document.querySelector("#place").innerHTML = '<button id="next">Next page</button>'; said.textContent = "Another button"; }, 5000);
+        });
+        </script>
+        """
+
     private static func openFile(_ folder: URL, with app: String) throws {
         try shell("/usr/bin/open", "-a", app, folder.appending(path: "page.html").path)
     }

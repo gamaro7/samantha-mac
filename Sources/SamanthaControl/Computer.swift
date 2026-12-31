@@ -33,6 +33,10 @@ public actor Computer: Hands {
 
         func name(or fallback: String) -> String { context.target.flatMap { $0.label.isEmpty ? nil : "“\($0.label)”" } ?? fallback }
 
+        func isAtTheSame(as other: Aim) -> Bool {
+            app.pid == other.app.pid && window == other.window && action == other.action && element == other.element && selection == other.selection
+        }
+
         func isSame(as other: Aim, for risk: Risk? = nil) -> Bool {
             let followsTheCursor = element == nil || risk == .send || risk?.isGrave == true
             func close(_ context: ActionContext) -> ActionContext {
@@ -47,8 +51,7 @@ public actor Computer: Hands {
                 (context.window, context.address, context.weighed) = ("", nil, .notYet)
                 return context
             }
-            return app.pid == other.app.pid && window == other.window && action == other.action && element == other.element && selection == other.selection
-                && close(context) == close(other.context)
+            return isAtTheSame(as: other) && close(context) == close(other.context)
         }
     }
 
@@ -422,17 +425,24 @@ public actor Computer: Hands {
 
     package static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
 
-    func run(_ actions: ArraySlice<Action>, _ request: Request, after look: (seen: Aim, weighed: Weighed)? = nil) async -> ActionOutcome {
-        var rest = actions, moves = 0, request = request, look = look
+    private static let mostLooks = 3
+
+    func run(_ actions: ArraySlice<Action>, _ request: Request, after look: (seen: Aim, weighed: Weighed, times: Int)? = nil) async -> ActionOutcome {
+        var rest = actions, moves = 0, request = request, look = look, looks = 0
         while let action = rest.popFirst() {
             do {
                 try Task.checkCancellation()
                 var aim = try await aim(action, request, at: look?.seen.point)
                 var decision = decide(&aim, request)
-                if let (seen, weighed) = look.take() {
-                    guard aim.isSame(as: seen) else { return .problem("The screen changed while I was looking at it, so I left it.") }
-                    aim.context.weighed = weighed
-                    decision = decide(&aim, request)
+                looks = 0
+                if let (seen, weighed, times) = look.take() {
+                    if aim.isSame(as: seen) {
+                        aim.context.weighed = weighed
+                        decision = decide(&aim, request)
+                    } else {
+                        guard times < Self.mostLooks, aim.isAtTheSame(as: seen) else { return .problem("The screen changed while I was looking at it, so I left it.") }
+                        looks = times
+                    }
                 }
                 switch decision {
                 case .allow:
@@ -440,8 +450,8 @@ public actor Computer: Hands {
                     request.hasBegun = true
                 case .refuse(let why): return .problem("I can't do that: \(why).")
                 case .weigh:
-                    let (seen, rest, request) = (aim, rest, request)
-                    return .weigh(weighing(aim)) { await self.run([action] + rest, request, after: (seen, $0)) }
+                    let (seen, rest, request, times) = (aim, rest, request, looks + 1)
+                    return .weigh(weighing(aim)) { await self.run([action] + rest, request, after: (seen, $0, times)) }
                 case .ask(let risk): return await ask(aim, risk, rest, request)
                 }
             } catch is CancellationError { return .stopped(isBegun: request.hasBegun) } catch let problem as Problem where problem == .moved && moves < 3 {
