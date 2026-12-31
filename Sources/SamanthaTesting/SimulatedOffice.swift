@@ -581,13 +581,19 @@ extension SimulatedMac.World {
 
     mutating func followResult() {
         guard let searched else { return }
-        if errand != nil { return visit("results.example.org") }
+        if errand != nil { return visit(siteDown == nil ? "results.example.org" : "more.example.org") }
         (tab, focus) = (.init(address: "results.example.org/\(Words.normalized(searched).joined(separator: "-"))", searched: searched, earlier: tab.earlier + [tab]), nil)
     }
 
     mutating func visit(_ address: String) {
         guard let errand else { return }
-        (front, tab, focus) = ("Safari", .init(address: address, visit: errand.visit(address), earlier: tab.isBlank ? [] : tab.earlier + [tab]), nil)
+        var visit = errand.visit(address)
+        if errand.trouble == .firstSiteDown {
+            let host = address.split(separator: "/").first { $0.contains(".") }
+            siteDown = siteDown ?? host.map(String.init)
+            visit.isDown = host.map(String.init) == siteDown
+        }
+        (front, tab, focus) = ("Safari", .init(address: address, visit: visit, earlier: tab.isBlank ? [] : tab.earlier + [tab]), nil)
     }
 
     mutating func go(on part: WebErrand.Part) {
@@ -596,6 +602,11 @@ extension SimulatedMac.World {
         case .box: break
         case .search: tab.visit?.isSearched = true
         case .take(let name): taken.append(name)
+        case .more: tab.visit?.isWhole = true
+        case .filter:
+            let before = tab
+            tab.visit?.isDown = true
+            tab.earlier = before.earlier + [before]
         case .option(let name):
             let before = tab
             tab.visit?.option = name

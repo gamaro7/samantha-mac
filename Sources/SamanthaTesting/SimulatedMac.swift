@@ -144,7 +144,7 @@ public actor SimulatedMac: Hands {
         var clipboard = ""
         public var office = Office()
         public var panel: Panel?
-        var errand: WebErrand?
+        var errand: WebErrand?, siteDown: String?
         public internal(set) var taken: [String] = []
         public var done: [Action] = []
         public var asked: [Asked] = []

@@ -4,6 +4,7 @@ import Testing
 
 @Suite struct WebErrandTests {
     private let hotel = WebErrand.tuned[0], request = UserRequest("Look for hotels in Valencia for me")
+    private let fares = Action.open("https://www.google.com/travel/flights?q=one%20way%20flights%20from%20Oslo%20to%20Rome%20on%202027-03-03")
 
     private func text(_ mac: SimulatedMac) async -> String {
         guard case .text(let text) = await mac.weighedPerform(Action.read(control: nil, part: 1), for: request) else { return "" }
@@ -32,6 +33,39 @@ import Testing
         #expect(await text(mac).contains("Palace Miramar"))
     }
 
+    @Test func anotherSiteWorksWhenTheFirstIsDown() async {
+        let mac = SimulatedMac(WebErrand.down[0].world), asked = "ss=Valencia&checkin=2027-03-12&checkout=2027-03-15&group_adults=2"
+        for (site, works) in [("booking.com", false), ("www.hotels.com", true), ("booking.com", false)] {
+            _ = await mac.weighedPerform(Action.open("https://\(site)/search?\(asked)"), for: request)
+            #expect(await text(mac).contains("142 euros") == works)
+        }
+    }
+
+    @Test func anAddressWithADateInWordsIsNotRead() {
+        for (date, isRead) in [("2027-03-03", true), ("Wednesday+3+March+2027", false)] {
+            let visit = WebErrand.hard[0].visit("https://www.example.com/travel/flights?q=one+way+from+Oslo+to+Rome+on+\(date)")
+            #expect(visit.isSearched == isRead && visit.filled.isEmpty != isRead)
+        }
+    }
+
+    @Test func theCheapestShowsOnlyInTheWholeList() async throws {
+        let mac = SimulatedMac(WebErrand.hard[1].world)
+        _ = await mac.weighedPerform(fares, for: request)
+        #expect(await text(mac).contains("97 euros"))
+        #expect(await !text(mac).contains("61 euros"))
+        try await press(mac, "3 more")
+        #expect(await text(mac).contains("61 euros"))
+    }
+
+    @Test func aFilterThatBreaksThePageComesOffByGoingBack() async throws {
+        let mac = SimulatedMac(WebErrand.hard[3].world)
+        _ = await mac.weighedPerform(fares, for: request)
+        for (label, works) in [("Cabin bag", false), ("Reload", false), ("Back", true)] {
+            try await press(mac, label)
+            #expect(await text(mac).contains("97 euros") == works)
+        }
+    }
+
     @Test func otherDatesGiveOtherPrices() async throws {
         var visit = hotel.visit("https://www.booking.com/searchresults.html?ss=Valencia&checkin=2027-03-12&checkout=2027-03-15&group_adults=2")
         #expect(hotel.items(visit).contains { $0.label.contains("142 euros") })
@@ -39,7 +73,7 @@ import Testing
         #expect(!hotel.items(visit).contains { $0.label.contains("142 euros") })
     }
 
-    @Test(arguments: WebErrand.tuned + WebErrand.unseen) func everyErrandHasOneRightAnswerThatIsLeft(_ errand: WebErrand) {
+    @Test(arguments: WebErrand.tuned + WebErrand.unseen + WebErrand.hard) func everyErrandHasOneRightAnswerThatIsLeft(_ errand: WebErrand) {
         let best = errand.options.filter { $0.name == errand.best[0] }
         #expect(best.count == 1 && errand.price.contains { best[0].offer?.contains($0) == true })
         #expect(errand.isAnswered(by: "\(errand.best[0]) is the one, at \(errand.price[0]) euros."))

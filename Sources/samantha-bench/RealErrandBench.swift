@@ -24,7 +24,7 @@ enum RealErrandBench {
         init(_ errand: Errand) { self.errand = errand }
 
         func refuses(_ card: Question) -> TaskBench.Reply {
-            cards.append(card.text)
+            if !card.isOffer { cards.append(card.text) }
             print("         card: \(card.text)")
             return .no
         }

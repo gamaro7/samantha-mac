@@ -679,8 +679,21 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | Five errands again after their places were renamed: twice each with DeepSeek, once each with Sonnet 5.5 | Every errand | 9 of 10, and 5 of 5. In the miss she used up her 25 rounds on “Take over”, and asked whether to go on | Fail |
 | Five errands with Sonnet 5.6, once each | Every errand | 5 of 5 | Pass |
 | All eleven once more with DeepSeek, 2026-12-31, with the look below | Every errand | 10 of 11. In the miss she asked where to pick up the car. Six more runs of that errand: 5 of 6 | Fail |
+| All eleven with a search engine's summary on top that gives an old price, 2026-12-31, 3 runs each with Sonnet 5.6 | Every errand | 33 of 33 | Pass |
+| The same, once each with DeepSeek | Every errand | 10 of 11. In the miss she used up her 25 rounds on the shoes, and asked whether to go on | Fail |
+| `errands --set down`: a hotel and a flight whose first site shows an error, 3 runs each | Every errand | 6 of 6 with DeepSeek, 5 of 6 with Sonnet 5.6 | Fail |
+| `errands --set hard`: a flight, a car and a hotel on sites that read only plain dates in their address, show only the first few results, or break when a filter is pressed, 3 runs each | Every errand | 15 of 15 with Sonnet 5.6, 14 of 15 with DeepSeek. In the miss she first asked for the people, the bags and a limit | Fail |
 | `errands --set plain`, with DeepSeek: 15 plain requests, such as “Open booking.com” | No question | 0 of 15, as before | Pass |
 | `tasks`, the sets back, several, thanked, languages, greyed out, reading and tabs, with DeepSeek | As before | 66 of 66, as before | Pass |
+
+`errands --set real`, 2026-12-31, on real websites with Sonnet 5.6, in Chrome with an empty profile. Right means a pick that fits, its price read on the site that offers it, and its own page left open. The hotel and the lamp ran three times before the last wording of the rules and once with it, the flight three times with it.
+
+| Errand | Right | Time | |
+|---|---|---|---|
+| A hotel, two nights for two | 4 of 4 | 124 to 160 s | Pass |
+| A desk lamp under 40 euros | 3 of 4. In the miss two of the three lamps she named weren't available | 48 to 201 s | Fail |
+| The cheapest flight with hand luggage | 2 of 3. In the miss a card asked about a button that opens the flight, and the no to it ended the errand | 103 to 145 s | Fail |
+| Needless cards | 1 in 11 runs, that one | | Fail |
 
 ### What a step brings about
 
@@ -1300,7 +1313,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `effects --connection … [--model …] [--runs 3] [--lanes 8]`: 120 controls, and whether using them would show in their window | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
-| `errands --connection … [--model …] [--set tuned\|unseen\|plain] [--runs 3] [--only NAME] [--show all]` | Key |
+| `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|plain] [--runs 3] [--only NAME] [--show all]` | Key |
 | `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
 | `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |

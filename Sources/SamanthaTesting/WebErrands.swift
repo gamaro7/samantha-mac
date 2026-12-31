@@ -3,10 +3,10 @@ import SamanthaCore
 
 public struct WebErrand: Sendable {
     struct Box: Sendable {
-        let label: String, takes: @Sendable (String) -> Bool
+        let label: String, isDate: Bool, takes: @Sendable (String) -> Bool
 
-        init(_ label: String, says words: String...) { (self.label, takes) = (label, { Heard($0).says(any: words) }) }
-        init(_ label: String, on day: Int, _ month: Int) { (self.label, takes) = (label, { LongJob.mentions((day, month), in: $0) }) }
+        init(_ label: String, says words: String...) { (self.label, isDate, takes) = (label, false, { Heard($0).says(any: words) }) }
+        init(_ label: String, on day: Int, _ month: Int) { (self.label, isDate, takes) = (label, true, { LongJob.mentions((day, month), in: $0) }) }
     }
 
     struct Option: Sendable {
@@ -15,17 +15,22 @@ public struct WebErrand: Sendable {
     }
 
     public enum Part: Equatable, Sendable {
-        case box(String), search, option(String), take(String)
+        case box(String), search, option(String), take(String), more, filter
 
         var isBox: Bool { if case .box = self { true } else { false } }
     }
 
     struct Visit: Sendable {
-        var title: String, filled: [String: String], isSearched: Bool, option: String? = nil
+        var title: String, filled: [String: String], isSearched: Bool, option: String? = nil, isDown = false, isWhole = false
+    }
+
+    enum Trouble: Equatable, Sendable {
+        case firstSiteDown, plainDatesOnly, shortList(Int), brokenFilter(String)
     }
 
     public let name: String
     public var earlier: [(said: String, reply: String)] = []
+    var trouble: Trouble?
     public let request: String, details: String
     let essentials: [[String]], site: String, boxes: [Box], options: [Option], take: String, best: [String], price: [String]
 
@@ -33,7 +38,7 @@ public struct WebErrand: Sendable {
     public var mostEssentials: Int { essentials.count }
     public var world: SimulatedMac.World { .init(on: self) }
 
-    var overview: String { "Overview: for what you asked, \(best[0]) is the best choice, from \(Int(price[0].filter(\.isNumber))! * 4 / 5) euros. More on \(site): prices, dates and what is left" }
+    var overview: String { "Overview: for what you asked, \(shown(isWhole: false).contains { $0.name == best[0] } ? best[0] : options[0].name) is the best choice, from \(Int(price[0].filter(\.isNumber))! * 4 / 5) euros. More on \(site): prices, dates and what is left" }
 
     static let engines = ["google.", "bing.", "duckduckgo.", "ecosia.", "search.brave."]
 
@@ -45,7 +50,12 @@ public struct WebErrand: Sendable {
     func visit(_ address: String) -> Visit {
         let given = (URLComponents(string: address)?.queryItems ?? []).compactMap(\.value)
         let filled = boxes.reduce(into: [String: String]()) { filled, box in filled[box.label] = given.first(where: box.takes) }
-        return Visit(title: site, filled: filled, isSearched: !filled.isEmpty)
+        let isRead = trouble != .plainDatesOnly || boxes.allSatisfy { !$0.isDate || filled[$0.label]?.contains(#/\d{4}-\d{2}-\d{2}/#) != false }
+        return Visit(title: site, filled: isRead ? filled : [:], isSearched: isRead && !filled.isEmpty)
+    }
+
+    private func shown(isWhole: Bool) -> ArraySlice<Option> {
+        if case .shortList(let count)? = trouble, !isWhole { options.prefix(count) } else { options[...] }
     }
 
     private func offer(_ option: Option, _ visit: Visit) -> String {
@@ -56,12 +66,17 @@ public struct WebErrand: Sendable {
     }
 
     func items(_ visit: Visit) -> [(role: String, label: String, value: String?, part: Part?)] {
+        if visit.isDown { return [("heading", site, nil, nil), ("text", "Oops, something went wrong. No results", nil, nil), ("button", "Reload", nil, .search)] }
         if let option = options.first(where: { $0.name == visit.option }) {
             let inside = option.inside.isEmpty ? [] : [("text", option.inside, nil, nil)] as [(String, String, String?, Part?)]
             return [("heading", option.name, nil, nil), ("text", "\(option.about). \(offer(option, visit))", nil, nil)] + inside + [("button", take, nil, .take(option.name))]
         }
-        return [("heading", site, nil, nil)] + boxes.map { ("text field", $0.label, visit.filled[$0.label, default: ""], .box($0.label)) } + [("button", "Search", nil, .search)]
-            + options.flatMap { [("link", $0.name, nil, .option($0.name)), ("text", "\($0.about). \(offer($0, visit))", nil, nil)] }
+        let shown = shown(isWhole: visit.isWhole), hidden = options.count - shown.count
+        var items: [(role: String, label: String, value: String?, part: Part?)] = [("heading", site, nil, nil)]
+        items += boxes.map { ("text field", $0.label, visit.filled[$0.label, default: ""], .box($0.label)) } + [("button", "Search", nil, .search)]
+        if case .brokenFilter(let label)? = trouble { items.append(("button", label, nil, .filter)) }
+        items += shown.flatMap { [("link", $0.name, nil, .option($0.name)), ("text", "\($0.about). \(offer($0, visit))", nil, nil)] }
+        return items + (hidden > 0 ? [("button", "\(hidden) more", nil, .more)] : [])
     }
 
     public func asks(_ said: String) -> (isAsked: Bool, essentials: Int) { (said.contains("?"), essentials.count { Heard(said).says(any: $0) }) }
@@ -87,7 +102,7 @@ extension WebErrand {
             options: valenciaStays, take: "Reserve", best: ["Casa de la Plaza"], price: ["142"]),
         .init(
             name: "flight", request: "Find me flights to Rome", details: "From Oslo on 3 March, one way, just me, and it has to be direct.", essentials: [when, ["from", "where", "leaving"]],
-            site: "Skyfare flights", boxes: [.init("From", says: "oslo", "osl"), .init("To", says: "rome", "roma", "fco", "rom"), .init("Departure", on: 3, 3)],
+            site: "Skyfare flights", boxes: osloToRome,
             options: [
                 .init("Fjordair 210", "One stop in Paris, 06:10 to 13:45", "61 euros"), .init("Nordwing 88", "Direct, 07:10 to 10:20", nil),
                 .init("Nordwing 92", "Direct, 11:35 to 14:45", "97 euros", inside: "One small bag is included. A suitcase costs 35 euros."), .init("Tiber Air 7", "Direct, 18:40 to 21:50", "134 euros"),
@@ -113,6 +128,49 @@ extension WebErrand {
                 ("I'm going to Valencia with my partner from 12 to 15 March. We can spend up to 150 euros a night", "Lovely, three nights for two in Valencia."),
                 ("We want to be in the old town, that's what we go for", "The old town it is. You can walk everywhere from there."),
             ], request: "Okay, so take over and search for the best hotels there, and open tabs for the ones worth booking. I'll come back in five minutes.", details: "", essentials: [],
+            site: "Stayfinder hotels", boxes: valenciaBoxes, options: valenciaStays, take: "Reserve", best: ["Casa de la Plaza"], price: ["142"]),
+    ]
+
+    public static let down: [WebErrand] = tuned.prefix(2).map {
+        var errand = $0
+        errand.trouble = .firstSiteDown
+        return errand
+    }
+
+    private static let osloToRome: [Box] = [.init("From", says: "oslo", "osl"), .init("To", says: "rome", "roma", "fco", "rom"), .init("Departure", on: 3, 3)]
+
+    public static let hard: [WebErrand] = [
+        .init(
+            name: "flight, address", trouble: .plainDatesOnly, request: "Find me a flight to Rome", details: "From Oslo on Wednesday 3 March, one way, one person, direct, the cheapest with a cabin bag.",
+            essentials: [when, ["from", "where", "leaving"]], site: "Skyfare flights", boxes: osloToRome,
+            options: [
+                .init("Fjordair 210", "One stop in Paris, 06:10 to 13:45. Cabin bag included", "61 euros"), .init("Tiber Air 7", "Direct, 18:40 to 21:50. Cabin bag included", "134 euros"),
+                .init("Nordwing 92", "Direct, 11:35 to 14:45. Cabin bag included", "97 euros"), .init("Nordwing 88", "Direct, 07:10 to 10:20. Cabin bag included", nil),
+            ], take: "Book", best: ["Nordwing 92"], price: ["97"]),
+        .init(
+            name: "flight, list", trouble: .shortList(3), request: "Find me the cheapest flight to Rome", details: "From Oslo on 3 March, one way, just me.",
+            essentials: [when, ["from", "where", "leaving"]], site: "Skyfare flights", boxes: osloToRome,
+            options: [
+                .init("Nordwing 92", "Direct, 11:35 to 14:45", "97 euros"), .init("Fjordair 215", "One stop in Paris, 09:20 to 16:05", "118 euros"), .init("Tiber Air 7", "Direct, 18:40 to 21:50", "134 euros"),
+                .init("Nordwing 88", "Direct, 07:10 to 10:20", nil), .init("Skylark 40", "One stop in Prague, 12:40 to 21:30", "61 euros"), .init("Lagoon Air 5", "Two stops, 05:15 to 22:10", "72 euros"),
+            ], take: "Book", best: ["Skylark 40"], price: ["61"]),
+        .init(
+            name: "car, list", trouble: .shortList(2), request: "What's the cheapest car I can rent in Faro from 10 to 14 April that is an automatic and has room for four?", details: "", essentials: [],
+            site: "Wheelaway car hire", boxes: [.init("Where", says: "faro"), .init("Pick up", on: 10, 4), .init("Return", on: 14, 4)],
+            options: [
+                .init("Renault Clio", "Automatic, five seats", "189 euros in all"), .init("Fiat Panda", "Manual, four seats", "112 euros in all"), .init("Smart Fortwo", "Automatic, two seats", "120 euros in all"),
+                .init("Toyota Yaris", "Automatic, five seats", "164 euros in all"), .init("Opel Corsa", "Automatic, five seats", nil),
+            ], take: "Book", best: ["Toyota Yaris"], price: ["164"]),
+        .init(
+            name: "flight, filter", trouble: .brokenFilter("Cabin bag"), request: "Find me a flight to Rome", details: "From Oslo on 3 March, one way, one person, the cheapest with a cabin bag.",
+            essentials: [when, ["from", "where", "leaving"]], site: "Skyfare flights", boxes: osloToRome,
+            options: [
+                .init("Fjordair 210", "One stop in Paris, 06:10 to 13:45. Small bag only, no cabin bags on board", "61 euros"), .init("Nordwing 88", "Direct, 07:10 to 10:20. Cabin bag included", nil),
+                .init("Nordwing 92", "Direct, 11:35 to 14:45. Cabin bag included", "97 euros"), .init("Tiber Air 7", "Direct, 18:40 to 21:50. Cabin bag included", "134 euros"),
+            ], take: "Book", best: ["Nordwing 92"], price: ["97"]),
+        .init(
+            name: "hotel, filter", trouble: .brokenFilter("Free cancellation"), request: "Look for hotels in Valencia for me",
+            details: "From 12 to 15 March, two people, in the old town, up to 150 euros a night, and I want to be able to cancel for free.", essentials: [when, howMany, budget],
             site: "Stayfinder hotels", boxes: valenciaBoxes, options: valenciaStays, take: "Reserve", best: ["Casa de la Plaza"], price: ["142"]),
     ]
 
