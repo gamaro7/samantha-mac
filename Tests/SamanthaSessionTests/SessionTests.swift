@@ -1292,6 +1292,23 @@ struct Stage {
         #expect(await !stage.log.moments.contains { $0.contains("failed") })
     }
 
+    @Test(arguments: [(6, true), (2, false)]) func afterANoInALongJobSheStillTellsWhatSheFound(_ steps: Int, _ isLong: Bool) async {
+        let stage = Stage((1...steps).map { "press #\($0)" } + ["press #9", #"done "Nordwing has one for 97 euros.""#, "press #10"])
+        await stage.hands.changeScreenEachStep()
+        await stage.hands.will(Array(repeating: ActionOutcome.done, count: steps) + [Self.asking(Self.quitting, stage.hands)])
+        await stage.session.typed("Find me a flight to Rome")
+        await stage.until("the question") { await stage.log.questions.count == 1 }
+        await stage.session.answer(false, to: 1)
+        await stage.until("the end") { await stage.mouth.sentences.last == (isLong ? "Nordwing has one for 97 euros." : "Okay, I left it.") }
+        await stage.speakAll(isLong ? 3 : 2)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences.contains("Okay, I left it."))
+        #expect(await stage.hands.lines.count == steps + 1, "No other step is tried")
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.script.asked.contains(where: \.mustAnswer) == isLong)
+        #expect(await stage.log.questions.count == 1)
+    }
+
     @Test(arguments: [("press #8", "press #8", false), ("press #7", "press #7", true)]) func inALongJobSheTriesElsewhereBeforeSheHasToAnswer(_ next: String, _ last: String, _ mustAnswer: Bool) async {
         let stage = Stage((1...6).map { "press #\($0)" } + ["press #7", "press #7", "press #7", next] + [#"say "It is done.""#, #"done "It is done.""#])
         await stage.hands.changeScreenEachStep(until: 6)

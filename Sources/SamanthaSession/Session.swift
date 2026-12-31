@@ -152,6 +152,8 @@ public actor Session {
         var asked: [Action] = [], looks = Looks(), lastNew = 0
         var unproven: Action?, told: [Action] = [], insisted: [Action] = [], silent: [Action] = [], missed: [Action] = [], isAgreed = false, isToldToAnswer = false
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
+        var isLong: Bool { rounds.count >= 2 * Self.roundsOfALongJob }
+        private static let roundsOfALongJob = 6
         var avoided: [Action] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
@@ -1195,7 +1197,10 @@ public actor Session {
                 work?.isAsking = words.hasSuffix(Self.whatToChange)
                 await enter(.thinking)
                 await say(words, id)
-                return await finish(id)
+                guard let work, work.isLong, !work.isAsking, !work.isToldToAnswer else { return await finish(id) }
+                self.work?.isToldToAnswer = true
+                self.work?.results.append(Self.saidNo)
+                isLookAsked = false
             case .again(let asked):
                 isLookAsked = asked
                 guard let work, !work.limits.isReached else { return await giveBack(id) }
@@ -1442,6 +1447,7 @@ public actor Session {
     static let checkEach = "The screen changed, but you did several steps, so see on it that each one worked before you say so."
     static let saidTooSoon = "not said yet. You wrote it before you could see whether it worked."
     static let elsewhere = "not done again. It doesn't work here, so leave this step. Go on with the task another way: another control, another page or another site. Only when nothing else is left, tell the user what is missing."
+    static let saidNo = "The user said no to your last step, so it isn't done and this task ends here. You already said that you left it. Tell them now, in one or two short sentences, what you found or did before it."
     static let tellNow = "not done again, and this task ends here. Tell the user now, in one or two short sentences, what is done and plainly what isn't."
     static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done once then. "
@@ -1733,10 +1739,8 @@ public actor Session {
 
     private func isTold(_ action: Action) -> Bool { work?.told.contains { action.repeats($0, on: shown) } == true }
 
-    private static let roundsOfALongJob = 6
-
     private func answerNow(insteadOf action: Action) -> Next {
-        let mayTryElsewhere = work.map { now in now.rounds.count >= 2 * Self.roundsOfALongJob && !now.insisted.contains { action.repeats($0, on: shown) } } == true
+        let mayTryElsewhere = work.map { now in now.isLong && !now.insisted.contains { action.repeats($0, on: shown) } } == true
         if mayTryElsewhere { work?.insisted.append(action) } else { work?.isToldToAnswer = true }
         work?.results.append(Snapshot.result(of: action.line, mayTryElsewhere ? Self.elsewhere : Self.tellNow))
         return .again(isLookAsked: false)
