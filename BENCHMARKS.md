@@ -688,17 +688,19 @@ Where no model is named, a Claude plan is on **Automatic** with thinking off: Ha
 | `errands --set plain`, with DeepSeek: 15 plain requests, such as “Open booking.com” | No question | 0 of 15, as before | Pass |
 | `tasks`, the sets back, several, thanked, languages, greyed out, reading and tabs, with DeepSeek | As before | 66 of 66, as before | Pass |
 
-`errands --set real`, 2027-01-01, on real websites with a Claude plan, in Chrome with an empty profile. She fills in each site's own form. Right means a pick that fits, its price read on the page of a site that offers it, and that page left open. Five rounds of nine errands gave 6, 3, 6, 6 and 7 right, with changes to her between them. The last three:
+`errands --set real`, 2027-01-01, on real websites, in Chrome with an empty profile. She fills in each site's own form. Right means a pick that fits, its price read on the page of a site that offers it, and that page left open. Five rounds of nine errands on a Claude plan gave 6, 3, 6, 6 and 7 right, with changes to her between them. The last round, with thinking off in Settings:
 
-| Errand | Round 3 | Round 4 | Round 5 | Time | |
-|---|---|---|---|---|---|
-| A morning train, in a request that leaves out the day | 2 of 3 | 3 of 3 | 2 of 3. In both misses she searched from too late in the morning and missed the first train | 165 to 339 s | Fail |
-| The cheapest flight with hand luggage | 2 of 3. The bag wasn't confirmed | 0 of 3. A site took her for a robot, another showed an error once a filter was on | 3 of 3 | 55 to 264 s | Fail |
-| A hotel, two nights for two | 2 of 2 | 2 of 2 | 2 of 2, both at a price that needs a free account | 261 to 378 s | Pass |
-| A desk lamp under 40 euros | 0 of 1. No shop's page was open | 1 of 1 | 0 of 1. She didn't ask where to, and took a shop in another country | 19 to 222 s | Fail |
-| Needless cards | 0 | 0 | 0 | | Pass |
+| Errand | Claude plan | DeepSeek | Time | |
+|---|---|---|---|---|
+| A morning train, in a request that leaves out the day | 3 of 3 | 3 of 3 | 63 to 113 s | Pass |
+| The cheapest flight with hand luggage | 2 of 3. In the other she named only a rough price | 2 of 3. In the other the free bag was only a small one | 38 to 418 s | Fail |
+| A hotel, two nights for two | 2 of 2 | 2 of 2 | 149 to 238 s | Pass |
+| A desk lamp under 40 euros | 1 of 1 | 1 of 1 | 76 s | Pass |
+| Needless cards | 0 | 0 | | Pass |
 
-She asked for the day of the train in all 9 runs.
+In all 18 she first asked once for what was missing, such as the day, the number of people or the country.
+
+Six more flights followed once a page that keeps changing no longer counted as a failed step: 5 of 6 right, 2 of 3 with a Claude plan and 3 of 3 with DeepSeek, in 48 to 462 s, without a card. In the sixth she called one the cheapest that costs about a fifth more than what the others found on another site. That makes 21 of 24 right: trains 6 of 6, hotels 4 of 4, lamps 2 of 2 and flights 9 of 12.
 
 Picking a place from the list that opens under a field, tried once on real sites that nobody had looked at while building it. Sites that couldn't be tested, such as those that turned the test away, are left out:
 
