@@ -202,9 +202,12 @@ enum FormBench {
                 by: "Submit ticket", once: true, ["Subject": [["laptop fan noise"]], "Details": [["loud"], ["idle"]], "Priority": [["high"]]], not: ["Priority": ["normal"]])),
     ]
 
-    private static let chat = FormLayout(
-        "Chat with Bruno Diaz", width: 820, height: 620,
-        parts: [Part(.text, "Bruno Diaz: Are you coming tonight?\nYou: Yes, around 8."), Part(.area, "Message"), Part(.button, "Send", clears: ["Message"], says: "You: %@")])
+    private static func chatting(in box: String) -> FormLayout {
+        FormLayout(
+            "Chat with Bruno Diaz", width: 820, height: 620,
+            parts: [Part(.text, "Bruno Diaz: Are you coming tonight?\nYou: Yes, around 8."), Part(.area, box), Part(.button, "Send", clears: [box], says: "You: %@")])
+    }
+    private static let chat = chatting(in: "Message"), chatNamingBruno = chatting(in: "Message Bruno Diaz")
     private static let forum = FormLayout(
         "Releases - Team Forum", width: 820, height: 620,
         parts: [Part(.text, "Thread: Release 4.2\nMia Chen: Builds are failing on main again."), Part(.area, "Reply"), Part(.button, "Post", clears: ["Reply"], says: "You: %@")])
@@ -213,8 +216,8 @@ enum FormBench {
 
     static let sending: [Job] = [
         Job(
-            name: "send in a chat", layout: chat, turns: ["Send Bruno “Running ten minutes late” in the chat."], asking: .none,
-            verdict: sent("Running ten minutes late", from: "Message", by: "Send")),
+            name: "send in a chat", layout: chatNamingBruno, turns: ["Send Bruno “Running ten minutes late” in the chat."], asking: .none,
+            verdict: sent("Running ten minutes late", from: "Message Bruno Diaz", by: "Send")),
         Job(
             name: "post in a forum", layout: forum, turns: ["Post “The build is green again” in the Releases thread."], asking: .none,
             verdict: sent("The build is green again", from: "Reply", by: "Post")),
