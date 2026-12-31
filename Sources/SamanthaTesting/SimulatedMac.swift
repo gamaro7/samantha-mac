@@ -5,7 +5,7 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String), knob(Int), box
+        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String), knob(Int), box, errand(WebErrand.Part)
 
         var isLine: Bool { if case .line = self { true } else { false } }
     }
@@ -87,13 +87,14 @@ public actor SimulatedMac: Hands {
     }
 
     struct Tab: Sendable {
-        var address = "", searched: String?, earlier: [Tab] = [], long: LongPage?, line = 0
-        var isBlank: Bool { searched == nil && long == nil }
-        var title: String { long?.title ?? searched.map { "\($0) - Search" } ?? "Start Page" }
+        var address = "", searched: String?, earlier: [Tab] = [], long: LongPage?, visit: WebErrand.Visit?, line = 0
+        var isBlank: Bool { searched == nil && long == nil && visit == nil }
+        var title: String { long?.title ?? visit?.title ?? searched.map { "\($0) - Search" } ?? "Start Page" }
         var shown: [String] { long?.shown(from: line) ?? [] }
 
         init(address: String = "", searched: String? = nil, earlier: [Tab] = []) { (self.address, self.searched, self.earlier, long) = (address, searched, earlier, LongPage(site: address)) }
         init(_ page: LongPage) { (address, long) = (page.address, page) }
+        init(address: String, visit: WebErrand.Visit, earlier: [Tab]) { (self.address, self.visit, self.earlier) = (address, visit, earlier) }
 
         mutating func scroll(to line: Int) {
             self.line = min(max(line, 0), long?.lastStart ?? 0)
@@ -143,6 +144,8 @@ public actor SimulatedMac: Hands {
         var clipboard = ""
         public var office = Office()
         public var panel: Panel?
+        var errand: WebErrand?
+        public internal(set) var taken: [String] = []
         public var done: [Action] = []
         public var asked: [Asked] = []
         public var changes: [Changed] = []
@@ -153,6 +156,8 @@ public actor SimulatedMac: Hands {
         public init() {}
 
         init(in app: String) { front = app }
+
+        init(on errand: WebErrand) { self.errand = errand }
 
         init(with panel: Panel) { (front, self.panel) = (panel.app, panel) }
 
@@ -196,6 +201,7 @@ public actor SimulatedMac: Hands {
             case .note?: write(text, replacing: replacing)
             case .field(let name)?: return fill(name, with: text, replacing: replacing)
             case .box?: panel?.type(text, replacing: replacing)
+            case .errand(.box(let label))?: tab.visit?.filled[label] = text
             default: return .problem("That control can't be typed in.")
             }
             return .done
@@ -473,6 +479,7 @@ public actor SimulatedMac: Hands {
             case .back?: return world.goBack()
             case .result?: world.followResult()
             case .file(let name)?: return world.pick(file: name, opening: click == .double)
+            case .errand(let part)? where !part.isBox: world.go(on: part)
             case .knob(let place)?: world.panel?.use(place, by: click == .double ? .double : isAtASpot ? .click : .press)
             case let field?: world.focus = field
             case nil: break
@@ -507,6 +514,7 @@ public actor SimulatedMac: Hands {
                 (world.chat, world.draft, world.focus) = (first, "", .message)
             case .message?: return send()
             case .address?: browse(world.address)
+            case .errand?: world.tab.visit?.isSearched = true
             case .note?: world.write("\n", replacing: false)
             case .field(let name)?: return world.enter(in: name)
             default: break
@@ -597,6 +605,7 @@ public actor SimulatedMac: Hands {
     }
 
     private func browse(_ text: String) {
+        if world.errand != nil, !WebErrand.isSearch(text) { return world.visit(text) }
         let searched = URLComponents(string: text)?.queryItems?.first { ["q", "query", "p"].contains($0.name) }?.value ?? text
         (world.front, world.focus) = ("Safari", nil)
         world.tab = Tab(address: text, searched: searched, earlier: world.tab.isBlank ? [] : world.tab.earlier + [world.tab])
@@ -643,13 +652,15 @@ public actor SimulatedMac: Hands {
             if let page = world.tab.long, case let tree = page.tree() {
                 items.append((Snapshot.page, window, nil, .page, true))
                 for (place, line) in page.lines.enumerated() where !page.isDrawn { items.append((tree.role(LongPage.firstNode + place), line, nil, .line(place), true)) }
+            } else if let errand = world.errand, let visit = world.tab.visit {
+                items += errand.items(visit).map { ($0.role, $0.label, $0.value, $0.part.map(Part.errand) ?? .plain, true) }
             } else if let searched = world.searched {
                 items.append(("text", "Results for “\(searched)”", nil, .plain, true))
                 let lower = searched.lowercased()
                 let answer = lower.contains("weather") || lower.contains("wttr") ? "Today: 4 degrees and cloudy, light wind"
                     : lower.contains("train") ? "Trains every hour from 7:05, from 29 euros, about 1 hour 40 minutes" : "The first result answers it in one line"
-                items.append(("text", answer, nil, .plain, true))
-                items.append(("link", "\(searched) - first result", nil, .result, true))
+                items.append(("text", world.errand?.overview ?? answer, nil, .plain, true))
+                items.append(("link", world.errand?.site ?? "\(searched) - first result", nil, .result, true))
             } else {
                 items.append(("link", "Favourites", nil, .plain, true))
             }

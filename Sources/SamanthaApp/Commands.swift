@@ -21,6 +21,7 @@ package struct Commands: Identifiable, Sendable {
             Commands("Talking to \(her)", [
                 Row(profile.wakePhrase, does: "\(She) chimes, and listens until you pause"),
                 Row("Also …", "then …", "and then …", "after that …", "oh, and …", does: "Adds to the task in hand. Anything else replaces it"),
+                Row("Look for hotels in Valencia", does: "\(She) asks once for what is missing, like the dates, then compares what is free and names the best, with the price"),
                 Row("Stop", "never mind", does: "\(She) stops whatever \(she) is doing"),
                 Row("Skip", does: "\(She) goes to \(profile.pronouns.possessive) next sentence"),
                 Row("Continue", does: "\(She) goes on after you took over. Or say what to do instead"),

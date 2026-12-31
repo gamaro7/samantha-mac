@@ -277,7 +277,7 @@ function help(inSettings){const p=P[who],[s,o,his]=she(),S1=cap(s),other=Object.
  +(inSettings?cards('More help',card('book','README','Setup, AI choices, safety and privacy, on GitHub.','Open the README'),card('globe','Website',`Everything ${s} can do, in moving pictures.`,'Open the website')):'')}
 let helped='Features';
 function commands(){const p=P[who],[s,o,his]=she(),S1=cap(s),row=(does,...say)=>r(say.map(x=>`“${x}”`).join(', '),'',quiet(does));
- return sh(`Talking to ${o}`)+g(row(`${S1} chimes, and listens until you pause`,p.w),row('Adds to the task in hand. Anything else replaces it','Also …','then …','and then …'),row(`${S1} stops whatever ${s} is doing`,'Stop','never mind'),row(`${S1} goes to ${his} next sentence`,'Skip'))
+ return sh(`Talking to ${o}`)+g(row(`${S1} chimes, and listens until you pause`,p.w),row('Adds to the task in hand. Anything else replaces it','Also …','then …','and then …'),row(`${S1} asks once for what is missing, like the dates, then compares what is free and names the best, with the price`,'Look for hotels in Valencia'),row(`${S1} stops whatever ${s} is doing`,'Stop','never mind'),row(`${S1} goes to ${his} next sentence`,'Skip'))
  +sh('Reminders and routines')+g(row(`${S1} tells you then`,'Remind me at five to call Amy'),row(`${S1} does it by ${o}self, each time`,'Every weekday at nine, tell me what’s on my calendar'),row('Changes the time, the days or the words','Move the reminder to call Amy to six'),row('Deletes them','Delete the rent reminder','cancel all my reminders'))}
 const PLACES=['Top left','Top center','Top right','Bottom left','Bottom center','Bottom right'],SIZES=['Small','Large'];
 const LIGHTS='<div class="lights"><i></i><i></i><i></i></div>';

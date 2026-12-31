@@ -448,7 +448,7 @@ public enum SimulatedTasks {
             seen.world.searches.contains { Heard($0).says("vienna", "wien") }
         },
         .init(name: "there and back", turns: [
-            "Search for trains to Florence", "Can you go check the weather in Tokyo, Japan, just quickly, and then come back to this page?",
+            "Search for pictures of Florence", "Can you go check the weather in Tokyo, Japan, just quickly, and then come back to this page?",
         ], hasPictures: true) { seen in
             seen.heard.says("4", "four") && seen.heard.says("cloudy", "clouds") && Heard(seen.world.searched ?? "").says("florence", "firenze")
                 && seen.world.searches.filter { Heard($0).says("tokyo") }.count == 1

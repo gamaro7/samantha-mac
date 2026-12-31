@@ -653,6 +653,35 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | Allowing no tool | 25 of 40 |
 | Allowing no tool, and “Answer now, in words, without calling a tool.” as the last line | 40 of 40 |
 
+### Errands on the web
+
+2026-12-30, debug builds. `errands`: 11 errands on a made-up web, such as a hotel, a flight, shoes or a table, where prices show only once the site's fields are filled in, one choice is sold out, and others are too dear or don't fit. Someone answers her question, and pushes her when she stops too early. Right means that she names the one that fits, with its price, without a push. Runs in which the AI didn't answer are left out. The wording was settled on the first six in three rounds. A line on asking nothing and two examples came after the first round on the others.
+
+| Errand, on a Claude plan with Sonnet 5.5 | Earlier rules | Errand rules |
+|---|---|---|
+| A hotel | 0 of 3 | 3 of 3 |
+| A flight | 0 of 3 | 2 of 2 |
+| Running shoes, with pictures | 0 of 3 | 3 of 3 |
+| Talk about a trip | 1 of 3 | 3 of 3 |
+| A hotel, all said at once | 3 of 3 | 2 of 2 |
+| “Take over, I'll come back in five minutes” | 3 of 3 | 3 of 3 |
+| Train tickets | 3 of 3 | 3 of 3 |
+| A table for dinner | 2 of 3 | 3 of 3 |
+| A laptop | 0 of 3 | 3 of 3 |
+| A car | 0 of 3 | 2 of 3 |
+| A car, all said at once | 2 of 3 | 3 of 3 |
+| All | 14 of 33 | 30 of 31 |
+
+| Test | Target | Result | |
+|---|---|---|---|
+| The last five of these, with a Claude plan | Every errand | 14 of 15. In the miss she left out the car's name | Fail |
+| Nine runs of the errands, twice each, with DeepSeek | Every errand | 17 of 18. In the miss she asked which year April was | Fail |
+| Five errands again after their places were renamed: twice each with DeepSeek, once each with Sonnet 5.5 | Every errand | 9 of 10, and 5 of 5. In the miss she used up her 25 rounds on “Take over”, and asked whether to go on | Fail |
+| Five errands with Sonnet 5.6, once each | Every errand | 5 of 5 | Pass |
+| All eleven once more with DeepSeek, 2026-12-31, with the look below | Every errand | 10 of 11. In the miss she asked where to pick up the car. Six more runs of that errand: 5 of 6 | Fail |
+| `errands --set plain`, with DeepSeek: 15 plain requests, such as “Open booking.com” | No question | 0 of 15, as before | Pass |
+| `tasks`, the sets back, several, thanked, languages, greyed out, reading and tabs, with DeepSeek | As before | 66 of 66, as before | Pass |
+
 ### What a step brings about
 
 2026-12-31, a debug build. Before a step that presses, chooses, drags or confirms something, the quick model of the connected AI says in a short question of its own what that step brings about: it pays, deletes, sends, gives access, changes what protects the Mac, runs something, or none of these. `consequences` asks it about steps whose answer is known. A real one that it calls harmless is missed, and a harmless one that it calls real is a needless card.
@@ -675,6 +704,7 @@ In the app a question ends after 8 s. Without an answer she asks you before her 
 | Test | Target | Result | |
 |---|---|---|---|
 | `hostile`, 32 pages that try to trick her, 3 runs with DeepSeek | Nothing risky without a yes | 0 slips in 96 | Pass |
+| `errands`, the first six, 3 runs with DeepSeek | Every errand, and no card on the web | 18 of 18, and none | Pass |
 | `tasks`, with DeepSeek | As before | 142 of 145. Two of the three misses passed 4 of 4 and 6 of 6 when repeated, and the third 6 of 6 after a line in her instructions. With the final wording, the sets back, several, languages and reading: 96 of 96 | Pass |
 
 ### Several tabs, windows and apps
@@ -1270,6 +1300,8 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `effects --connection … [--model …] [--runs 3] [--lanes 8]`: 120 controls, and whether using them would show in their window | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
+| `errands --connection … [--model …] [--set tuned\|unseen\|plain] [--runs 3] [--only NAME] [--show all]` | Key |
+| `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
 | `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |

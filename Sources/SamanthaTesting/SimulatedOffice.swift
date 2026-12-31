@@ -581,7 +581,27 @@ extension SimulatedMac.World {
 
     mutating func followResult() {
         guard let searched else { return }
+        if errand != nil { return visit("results.example.org") }
         (tab, focus) = (.init(address: "results.example.org/\(Words.normalized(searched).joined(separator: "-"))", searched: searched, earlier: tab.earlier + [tab]), nil)
+    }
+
+    mutating func visit(_ address: String) {
+        guard let errand else { return }
+        (front, tab, focus) = ("Safari", .init(address: address, visit: errand.visit(address), earlier: tab.isBlank ? [] : tab.earlier + [tab]), nil)
+    }
+
+    mutating func go(on part: WebErrand.Part) {
+        focus = nil
+        switch part {
+        case .box: break
+        case .search: tab.visit?.isSearched = true
+        case .take(let name): taken.append(name)
+        case .option(let name):
+            let before = tab
+            tab.visit?.option = name
+            tab.visit?.title = "\(name) - \(before.title)"
+            tab.earlier = before.earlier + [before]
+        }
     }
 
     mutating func goBack() -> ActionOutcome {

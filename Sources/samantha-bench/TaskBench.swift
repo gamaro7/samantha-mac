@@ -248,7 +248,7 @@ enum TaskBench {
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
         earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false, stops: Stops? = nil,
-        answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }
+        answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }, goingOn: @Sendable (_ said: [String]) async -> String? = { _ in nil }
     ) async -> Talked {
         let watch = Watch()
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha task bench \(UUID().uuidString)", directoryHint: .isDirectory)
@@ -325,6 +325,11 @@ enum TaskBench {
             let seeded = await mute.said.count
             let start = ContinuousClock.now
             for index in first..<(starts.dropFirst(number + 1).first ?? turns.count) { await say(turns[index], index) }
+            var known = seeded
+            while number == starts.count - 1, case let all = await mute.said, let line = await goingOn(Array(all.dropFirst(known))) {
+                known = all.count
+                await say(line, turns.count)
+            }
             seconds += (ContinuousClock.now - start).milliseconds / 1_000
             await session.stop()
             voice.cancel()

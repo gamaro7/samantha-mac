@@ -328,6 +328,7 @@ Say these, or use your own words. The same list is in **Help**, under **Commands
 |---|---|
 | “Hey Samantha” | She chimes, and listens until you pause |
 | “Also …”, “then …”, “and then …”, “after that …”, “oh, and …” | Adds to the task in hand. Anything else replaces it |
+| “Look for hotels in Valencia” | She asks once for what is missing, like the dates, then compares what is free and names the best, with the price |
 | “Stop”, “never mind” | She stops whatever she is doing |
 | “Skip” | She goes to her next sentence |
 | “Continue” | She goes on after you took over. Or say what to do instead |

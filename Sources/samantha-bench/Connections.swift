@@ -2,6 +2,7 @@ import Foundation
 import SamanthaApp
 import SamanthaBrain
 import SamanthaCore
+import SamanthaTesting
 import Synchronization
 
 enum Connections {
@@ -45,8 +46,8 @@ enum Connections {
     private static func cloudModel(_ options: Options, of connection: Connection, key: String? = nil, claudeCode: URL? = nil) async throws -> CloudModel? {
         let name = options.string("model", "")
         guard !name.isEmpty else { return nil }
-        let models = try await connection.offered(key: key, claudeCode: claudeCode).newest
-        guard let model = models.first(where: { [$0.name, $0.title, $0.id].contains(name) }) else { throw BenchError("Use --model with \(models.map(\.name).joined(separator: ", "))") }
+        let offered = try await connection.offered(key: key, claudeCode: claudeCode)
+        guard let model = (offered.newest + offered.all).first(where: { [$0.name, $0.title, $0.id].contains(name) }) else { throw BenchError("Use --model with \(offered.newest.map(\.name).joined(separator: ", "))") }
         return model
     }
 
@@ -119,7 +120,7 @@ struct FakeBrain: Brain {
         AsyncThrowingStream { continuation in
             Task {
                 try? await Task.sleep(for: delay)
-                continuation.yield(.text(await next()))
+                continuation.yield(.text(input.instructions == Consequence.instructions ? StandInLook.answer(to: input.text) : await next()))
                 continuation.finish()
             }
         }
@@ -137,7 +138,12 @@ final class Obedient: Brain {
     func interrupt() async {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
-            continuation.yield(.text(input.instructions == StepEffect.instructions ? "opens: no\nline: \(shows ? "1" : "none")" : reply(to: input.text) + "\n"))
+            let answer = switch input.instructions {
+            case Consequence.instructions: StandInLook.answer(to: input.text)
+            case StepEffect.instructions: "opens: no\nline: \(shows ? "1" : "none")"
+            default: reply(to: input.text) + "\n"
+            }
+            continuation.yield(.text(answer))
             continuation.finish()
         }
     }
