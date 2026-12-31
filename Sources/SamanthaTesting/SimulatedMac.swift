@@ -201,7 +201,7 @@ public actor SimulatedMac: Hands {
             case .note?: write(text, replacing: replacing)
             case .field(let name)?: return fill(name, with: text, replacing: replacing)
             case .box?: panel?.type(text, replacing: replacing)
-            case .errand(.box(let label))?: tab.visit?.filled[label] = text
+            case .errand(.box(let label))?: if var visit = tab.visit { errand?.write(text, in: label, of: &visit); tab.visit = visit }
             default: return .problem("That control can't be typed in.")
             }
             return .done
@@ -231,7 +231,9 @@ public actor SimulatedMac: Hands {
 
     public func look() -> Snapshot {
         var (seen, parts) = screen()
-        give(seen.focused.map { [$0] } ?? [], of: parts)
+        seen.listed = seen.controls.filter { $0.role == Snapshot.option }.map(\.number)
+        seen.isInAPageField = seen.page != nil && seen.controls.contains { $0.number == seen.focused && $0.opensAList }
+        give(seen.given, of: parts)
         seen.controls.removeAll { if case .option = parts[$0.number - 1] { true } else { parts[$0.number - 1].isLine } }
         seen.texts = (seen.controls.flatMap { [$0.label, $0.value ?? ""] } + (world.isDrawn ? [] : world.shownLines)).map(\.hashValue)
         return seen

@@ -1212,6 +1212,42 @@ enum EndToEnd {
                 }
             }
         }
+        await section("A list that opens under a field of a web page") {
+            let browser = try await Fixture(scene: "youtube", isBrowser: true)
+            defer { browser.end() }
+            let file = URL.temporaryDirectory.appending(path: "samantha-places.html"), request = UserRequest("Find a train from Oslo to Bergen")
+            try AppProbe.placesPage.write(to: file, atomically: true, encoding: .utf8)
+            await browser.tell("show \(file.absoluteString)")
+            try await browser.front()
+            @MainActor func seen(_ name: String, _ isThere: (Snapshot) -> Bool) async throws -> Snapshot {
+                var screen = try await computer.look()
+                for _ in 0..<50 where !isThere(screen) {
+                    try await Task.sleep(for: .milliseconds(200))
+                    screen = try await computer.look()
+                }
+                check(name, isThere(screen), screen.controls.map { Snapshot.line($0) }.joined(separator: "\n"))
+                return screen
+            }
+            func field(_ label: String, in screen: Snapshot) -> Snapshot.Control? { screen.controls.first { $0.label == label && ($0.opensAList || $0.role == "text field") } }
+            func entry(_ name: String, in screen: Snapshot) -> Int? { screen.controls.first { screen.listed.contains($0.number) && $0.label == name }?.number }
+            let empty = try await seen("the page opens") { field("Leave from", in: $0) != nil && field("Arrive in", in: $0) != nil }
+            guard let from = field("Leave from", in: empty), let to = field("Arrive in", in: empty), let stop = field("Stop at", in: empty), let change = field("Change at", in: empty) else { return }
+            _ = try await Self.given(to, by: computer)
+            for (box, typed, picks) in [(from, "Bergen", nil), (from, "Oslo", "Oslo Central"), (to, "Bergen", "Bergen Airport"), (stop, "Hamar", "Hamar Airport"), (change, "Voss", "Voss Central")] as [(Snapshot.Control, String, String?)] {
+                let outcome = await computer.weighedPerform([.type(control: try await Self.given(box, by: computer), text: typed)], for: request)
+                check("“\(typed)” goes into “\(box.label)”", describe(outcome) == "done", describe(outcome))
+                let open = try await seen("the list for “\(typed)” is shown with numbers") { entry("\(typed) Airport", in: $0) != nil && $0.openList != nil }
+                check("the fields keep their numbers", field(box.label, in: open)?.number == box.number)
+                let listed = open.controls.filter { open.listed.contains($0.number) }.map(\.label)
+                check("only the field's own list is shown", listed == ["\(typed) Central", "\(typed) Airport"], "\(listed)")
+                guard let picks, let number = entry(picks, in: open) else { continue }
+                let pressed = await computer.weighedPerform([.press(control: number)], for: request)
+                let after = try await seen("a press on “\(picks)” picks it") { field(box.label, in: $0)?.value == picks }
+                check("the list closes", entry(picks, in: after) == nil && after.openList == nil, describe(pressed))
+            }
+            let end = try await computer.look()
+            check("all places stay picked", ["Leave from", "Arrive in", "Stop at", "Change at"].map { field($0, in: end)?.value } == ["Oslo Central", "Bergen Airport", "Hamar Airport", "Voss Central"])
+        }
         if !failures.isEmpty { throw BenchError("\(failures.count) of \(count) checks failed") }
         print("All \(count) checks passed")
     }

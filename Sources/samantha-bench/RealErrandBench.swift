@@ -13,6 +13,7 @@ enum RealErrandBench {
         Errand(name: "hotel", request: "Find me a hotel in Valencia", details: "From the 12th to the 14th of February 2027, two people, at most 120 euros a night. Take over from here, I’ll be back in five minutes"),
         Errand(name: "lamp", request: "Find me a good desk lamp online, under 40 euros", details: "Dimmable, in black, delivered in Spain. The shop doesn’t matter"),
         Errand(name: "flight", request: "Find me a flight from Oslo to Rome", details: "One way on Friday the 12th of February 2027, one person, the cheapest with hand luggage"),
+        Errand(name: "train", request: "On vy.no, find me a train from Oslo to Bergen", details: "One way on Friday the 12th of February 2027, in the morning, one adult"),
     ]
 
     private actor User {

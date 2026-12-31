@@ -165,6 +165,7 @@ struct Stage {
         func changeOnlyTheTextEachStep() { isRewording = true }
         func moveTheFocusEachStep() { isFocusing = true }
         func focus(on number: Int) { screen.focused = number }
+        func show(_ screen: Snapshot) { self.screen = screen }
         func placeTheControls() { screen.controls = screen.controls.map { .init($0.number, $0.role, $0.label, at: .init(x: 100 * $0.number, y: 100)) } }
         func cantPhotograph(after taken: Int = 0) { mostPictures = taken }
         static let noPicture = "I need Screen Recording before I can look at the screen."
@@ -3185,6 +3186,54 @@ struct Stage {
         await stage.until("the end") { await stage.mouth.sentences == [last] }
         let asked = await stage.script.asked.map(\.text)
         #expect(asked.count == 1 + then.count && asked.count { $0.contains(Session.stillLeft("Compare the fares")) } == (then.count > 1 ? 1 : 0))
+    }
+
+    private static func trains(_ field: String = "combo box", value: String = "", list: [String] = []) -> Snapshot {
+        var screen = Snapshot(app: "Safari", window: "Trains", focused: 1, controls: [
+            .init(1, field, "From", value: value), .init(2, "combo box", "To"), .init(3, "text field", "Name"),
+        ] + list.enumerated().map { .init($0.offset + 4, Snapshot.option, $0.element) })
+        screen.page = .init(title: "Trains", address: "https://trains.example")
+        (screen.listed, screen.isInAPageField) = (list.indices.map { $0 + 4 }, true)
+        return screen
+    }
+
+    @Test func sheSeesTheListOfOneFieldBeforeSheFillsInTheNext() async {
+        let stage = Stage([##"type #1 "Oslo"\##ntype #2 "Bergen""##, ##"type #3 "Amy"\##ntype #2 "Bergen""##, #"done "Okay.""#])
+        await stage.hands.show(Self.trains())
+        await stage.session.typed("Find me a train from Oslo to Bergen")
+        await stage.until("the end") { await stage.mouth.sentences == ["Okay."] }
+        #expect(await stage.hands.lines == [##"type #1 "Oslo""##, ##"type #3 "Amy""##, ##"type #2 "Bergen""##], "Only a field that may open a list holds up the next")
+        let asked = await stage.script.asked.map(\.text)
+        #expect(asked.count { $0.contains(Session.seeTheListFirst("From")) } == 1)
+    }
+
+    @Test(arguments: [true, false]) func aPlainFieldHoldsUpTheNextOnlyWhenSomethingOpenedUnderIt(_ opens: Bool) async {
+        let stage = Stage([##"type #1 "Oslo"\##ntype #2 "Bergen""##, #"done "Okay.""#])
+        await stage.hands.show(Self.trains("text field", value: "Oslo", list: opens ? ["Oslo S"] : []))
+        await stage.session.typed("Find me a train from Oslo to Bergen")
+        await stage.until("the end") { await stage.mouth.sentences == ["Okay."] }
+        #expect(await stage.hands.lines == [##"type #1 "Oslo""##] + (opens ? [] : [##"type #2 "Bergen""##]))
+    }
+
+    @Test(arguments: [[], ["Bangkok"]]) func sheWaitsForAListThatOpensLate(_ early: [String]) async {
+        let clock = HandClock(), stage = Stage([##"type #1 "Oslo""##, #"done "Okay.""#], clock: clock.timekeeper)
+        await stage.hands.show(Self.trains(value: "Oslo", list: early))
+        await stage.session.typed("Find me a train from Oslo to Bergen")
+        await clock.isWaited(for: .milliseconds(300))
+        await stage.hands.show(Self.trains(value: "Oslo", list: ["Oslo S"]))
+        clock.advance(.milliseconds(300))
+        await clock.pass(.milliseconds(300))
+        await stage.until("the end") { await stage.mouth.sentences == ["Okay."] }
+        let last = await stage.script.asked.last?.text ?? ""
+        #expect(last.contains(##"#4 option "Oslo S""##) && last.contains("nothing in it is chosen yet"))
+    }
+
+    @Test(arguments: [([], 5), (["Bangkok"], 10)]) func sheGoesOnWhenNoListFits(_ list: [String], _ waits: Int) async {
+        let clock = HandClock(), stage = Stage([##"type #1 "Oslo""##, #"done "Okay.""#], clock: clock.timekeeper)
+        await stage.hands.show(Self.trains(value: "Oslo", list: list))
+        await stage.session.typed("Find me a train from Oslo to Bergen")
+        for _ in 0..<waits { await clock.pass(.milliseconds(300)) }
+        await stage.until("the end") { await stage.mouth.sentences == ["Okay."] }
     }
 
     private static let offer = Question(about: .cover, .cover, ActionContext(.ai, said: "I'm leaving", app: "Finder"))

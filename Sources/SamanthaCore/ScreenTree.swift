@@ -33,7 +33,7 @@ public struct ScreenTree: Sendable {
     private static let dialogs: Set<String> = ["AXSheet", "AXPopover", "AXDialog", "AXSystemDialog", "AXApplicationDialog", "AXApplicationAlertDialog", "AXApplicationAlert"]
 
     public private(set) var nodes: [Node] = []
-    public var focused: Int?
+    public var focused: Int?, linked: Set<Int> = [], known: Set<String>?
     public var defaultButton: Int?
     public var isWhole = true
 
@@ -71,8 +71,75 @@ public struct ScreenTree: Sendable {
     public func role(_ index: Int) -> String {
         let node = nodes[index]
         if node.role == "AXWebArea" { return Snapshot.page }
+        if node.role == "AXComboBox", holdsAField(index) { return "group" }
         if ["AXTextField", "AXComboBox"].contains(node.role), node.subrole.isEmpty, isInSearchArea(index) { return "search field" }
+        if node.role == "AXTextField", node.subrole.isEmpty, holder(of: index) != nil { return "combo box" }
+        if isOption(index) { return Snapshot.option }
         return Self.subroles[node.subrole] ?? Self.roles[node.role] ?? node.role.replacing("AX", with: "").lowercased()
+    }
+
+    private func holdsAField(_ box: Int) -> Bool {
+        var inside = nodes[box].children
+        while let next = inside.popLast() {
+            if ["AXTextField", "AXComboBox"].contains(nodes[next].role) { return true }
+            if nodes[next].role != "AXList" { inside += nodes[next].children }
+        }
+        return false
+    }
+
+    private func holder(of field: Int) -> Int? {
+        guard ["AXTextField", "AXComboBox"].contains(nodes[field].role) else { return nil }
+        return ancestors(field).first { nodes[$0].role == "AXComboBox" }
+    }
+
+    private func isOption(_ index: Int) -> Bool {
+        nodes[index].role == "AXStaticText" && list(of: index) != nil && isWeb(index)
+    }
+
+    private func list(of entry: Int) -> Int? {
+        var above = nodes[entry].parent
+        while let group = above, nodes[group].role == "AXGroup", ["", "AXApplicationGroup"].contains(nodes[group].subrole) { above = nodes[group].parent }
+        return above.flatMap { isListToChooseFrom($0) ? $0 : nil }
+    }
+
+    private func isListToChooseFrom(_ index: Int) -> Bool { nodes[index].role == "AXList" && nodes[index].subrole.isEmpty }
+
+    private func listed(_ options: [Int]) -> [Int] {
+        guard let focused else { return [] }
+        if role(focused) == Snapshot.option { return options.filter { list(of: $0) == list(of: focused) } }
+        guard ActionContext.Target.textRoles.contains(role(focused)) else { return [] }
+        let name = label(focused), own = nodes.indices.filter { index in
+            isListToChooseFrom(index) && ([nodes[index].title, nodes[index].description].contains(name) || !linked.isDisjoint(with: [index] + ancestors(index)))
+        }
+        guard own.isEmpty, linked.isEmpty else { return options.filter { list(of: $0).map(own.contains) == true } }
+        return Dictionary(grouping: options, by: list).values.filter { entries in
+            hangs(entries, on: focused) && known.map { known in entries.contains { !known.contains(label($0)) } } != false
+        }.joined().sorted()
+    }
+
+    private func hangs(_ entries: [Int], on field: Int) -> Bool {
+        let field = nodes[field].frame, list = entries.map { nodes[$0].frame }.reduce(CGRect.null) { $0.union($1) }
+        return list.minX < field.maxX && list.maxX > field.minX && max(list.minY - field.maxY, field.minY - list.maxY) <= 3 * field.height
+    }
+
+    public var allLabels: Set<String> { Set(nodes.indices.map(label)) }
+
+    public var isInAPageField: Bool { focused.map { Snapshot.oneLine.contains(role($0)) && isWeb($0) } ?? false }
+
+    private func news(in area: CGRect) -> [Int] {
+        guard let known, let focused, isInAPageField else { return [] }
+        let field = nodes[focused].frame, roles = Self.pressable.union(Self.texts)
+        let new = nodes.indices.filter { index in
+            let frame = nodes[index].frame
+            return frame.minX < field.maxX && frame.maxX > field.minX && frame.minY >= field.midY && frame.height >= 4 && frame.intersects(area)
+                && roles.contains(role(index)) && !label(index).isEmpty && !known.contains(label(index)) && pressed(index) == index && isWeb(index)
+        }
+        var found: [Int] = [], end = field.maxY
+        for index in new.sorted(by: { nodes[$0].frame.minY < nodes[$1].frame.minY }) where nodes[index].frame.minY - end <= 3 * field.height {
+            end = max(end, nodes[index].frame.maxY)
+            if !ancestors(index).contains(where: found.contains) { found.append(index) }
+        }
+        return found
     }
 
     private func isInSearchArea(_ index: Int) -> Bool {
@@ -82,17 +149,17 @@ public struct ScreenTree: Sendable {
 
     private static let pressable: Set<String> = [
         "button", "link", "checkbox", "switch", "radio button", "tab", "pop-up button", "menu button", "disclosure triangle", "menu item", "menu",
-        "color", "stepper",
+        "color", "stepper", Snapshot.option,
     ]
     private static let fields = ActionContext.Target.textRoles.union(["slider"])
     private static let movesAlone: Set<String> = ["AXSlider", "AXProgressIndicator", "AXLevelIndicator", "AXBusyIndicator"]
-    private static let texts: Set<String> = ["text", "heading"]
+    private static let texts: Set<String> = ["text", "heading"], written = texts.union([Snapshot.option])
 
     func innerText(_ index: Int, limit: Int = 2_000) -> String {
         var words: [String] = [], length = 0, queue = nodes[index].children[...]
         while let next = queue.popFirst(), length < limit {
             let node = nodes[next]
-            let isText = Self.texts.contains(role(next)) || role(index) == "row" && node.role == "AXTextField" && node.subrole != "AXSecureTextField"
+            let isText = Self.written.contains(role(next)) || role(index) == "row" && node.role == "AXTextField" && node.subrole != "AXSecureTextField"
             let text = isText ? node.value ?? node.title : node.role == "AXImage" ? node.description : ""
             if text.isEmpty { queue = node.children[...] + queue } else { words.append(text); length += text.count }
         }
@@ -102,8 +169,9 @@ public struct ScreenTree: Sendable {
     private func names(_ index: Int) -> [String] {
         let node = nodes[index], role = role(index)
         var names = node.title.count == 1 && node.description.count > 1 ? [node.description, node.title] : [node.title, node.description]
-        if Self.texts.contains(role) { names.insert(node.value ?? "", at: 0) }
+        if Self.written.contains(role) { names.insert(node.value ?? "", at: 0) }
         if !Self.fields.contains(role), role != "text" { names.append(innerText(index)) }
+        if let holder = holder(of: index) { names += [nodes[holder].title, nodes[holder].description] }
         names += [node.placeholder, node.help, node.url.map(\.lastPathComponent) ?? ""]
         if let special = ["AXCloseButton": "Close", "AXMinimizeButton": "Minimize", "AXZoomButton": "Zoom", "AXFullScreenButton": "Full screen"][node.subrole] {
             names.insert(special, at: 0)
@@ -312,11 +380,17 @@ public struct ScreenTree: Sendable {
         if let focused, strong.contains(focused), !chosen.contains(focused) { chosen[chosen.count - 1] = focused }
         chosen.sort { places[$0]! < places[$1]! }
         if let page { chosen.append(page) }
+        let options = chosen.filter { self.role($0) == Snapshot.option }
+        chosen = chosen.filter { !options.contains($0) } + options
+        let marked = listed(options), list = marked.isEmpty ? news(in: area) : marked
+        chosen += list.filter { !chosen.contains($0) }
         let controls = chosen.enumerated().map { control($1, number: $0 + 1, map: map) }
         let number = focused.flatMap(chosen.firstIndex(of:)).map { $0 + 1 }
         var snapshot = Snapshot(app: app, window: window, focused: number, controls: controls)
         snapshot.unlisted = strong.count + weak.count - chosen.count + (page == nil ? 0 : 1)
         snapshot.isPartial = !isWhole
+        snapshot.listed = list.compactMap(chosen.firstIndex(of:)).map { $0 + 1 }.sorted()
+        snapshot.isInAPageField = isInAPageField
         snapshot.tabs = nodes.indices.filter { nodes[$0].subrole == "AXTabButton" && !isWeb($0) }.map { .init(label($0), isInFront: nodes[$0].value == "1") }
         snapshot.page = nodes.firstIndex { $0.role == "AXWebArea" }.flatMap { page in nodes[page].url.flatMap { Website.isOnTheWeb($0) ? .init(title: label(page), address: $0.absoluteString) : nil } }
         snapshot.texts = texts

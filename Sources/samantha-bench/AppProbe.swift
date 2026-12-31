@@ -269,6 +269,49 @@ enum AppProbe {
         </script>
         """
 
+    static let placesPage = """
+        <!doctype html><meta charset="utf-8"><title>places probe</title>
+        <label id="from-name" for="from">Leave from</label> <input id="from" autocomplete="off">
+        <label id="to-name" for="to">Arrive in</label> <input id="to" autocomplete="off">
+        <label id="stop-name" for="stop">Stop at</label> <input id="stop" class="plain" autocomplete="off">
+        <span id="change-name">Change at</span> <span role="combobox" aria-expanded="false" aria-labelledby="change-name"><input id="change" class="plain" autocomplete="off"></span>
+        <ul role="listbox" aria-label="Journey"><li role="option">One way</li><li role="option">Return</li></ul>
+        <button>Find trains</button>
+        <script>
+        const picked = {};
+        document.querySelectorAll("input").forEach(field => {
+          const name = field.id + "-name";
+          let list;
+          const isPlain = field.className == "plain", mark = (part, marks) => { if (!isPlain) Object.entries(marks).forEach(([name, value]) => part.setAttribute(name, value)); };
+          mark(field, { "role": "combobox", "aria-expanded": "false", "aria-autocomplete": "list" });
+          const close = () => { list?.remove(); list = undefined; mark(field, { "aria-expanded": "false" }); field.removeAttribute("aria-activedescendant"); };
+          const open = () => {
+            close();
+            list = document.createElement(isPlain ? "div" : "ul");
+            mark(list, { "role": "listbox", "aria-labelledby": name });
+            const group = document.createElement("div"), place = field.getBoundingClientRect();
+            mark(group, { "role": "group" }); list.append(group);
+            if (isPlain) list.style = `position: absolute; background: white; left: ${place.left + scrollX}px; top: ${place.bottom + scrollY}px; width: ${place.width}px`;
+            ["Central", "Airport"].forEach((place, i) => {
+              const entry = document.createElement(isPlain ? "div" : "li");
+              mark(entry, { "id": field.id + i, "role": "option", "aria-selected": i == 0 ? "true" : "false" });
+              entry.innerHTML = i == 0 || isPlain ? `<div>${field.value} ${place}</div>` : `<button tabindex="-1">${field.value} ${place}</button>`;
+              entry.addEventListener("mousedown", event => {
+                event.preventDefault();
+                field.value = picked[field.id] = entry.textContent;
+                close();
+              });
+              group.append(entry);
+            });
+            (field.closest("span") ?? document.body).append(list);
+            mark(field, { "aria-expanded": "true", "aria-activedescendant": field.id + "0" });
+          };
+          field.addEventListener("input", () => { delete picked[field.id]; setTimeout(open, 500); });
+          field.addEventListener("blur", () => { close(); if (!picked[field.id]) field.value = ""; });
+        });
+        </script>
+        """
+
     private static func openFile(_ folder: URL, with app: String) throws {
         try shell("/usr/bin/open", "-a", app, folder.appending(path: "page.html").path)
     }

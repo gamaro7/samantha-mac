@@ -15,17 +15,18 @@ public struct WebErrand: Sendable {
     }
 
     public enum Part: Equatable, Sendable {
-        case box(String), search, option(String), take(String), more, filter
+        case box(String), search, option(String), take(String), more, filter, suggestion(String, in: String)
 
         var isBox: Bool { if case .box = self { true } else { false } }
     }
 
     struct Visit: Sendable {
         var title: String, filled: [String: String], isSearched: Bool, option: String? = nil, isDown = false, isWhole = false
+        var typed: (label: String, text: String)?
     }
 
     enum Trouble: Equatable, Sendable {
-        case firstSiteDown, plainDatesOnly, shortList(Int), brokenFilter(String)
+        case firstSiteDown, plainDatesOnly, shortList(Int), brokenFilter(String), suggestions
     }
 
     public let name: String
@@ -54,6 +55,26 @@ public struct WebErrand: Sendable {
         return Visit(title: site, filled: isRead ? filled : [:], isSearched: isRead && !filled.isEmpty)
     }
 
+    func write(_ text: String, in label: String, of visit: inout Visit) {
+        let isSuggested = trouble == .suggestions && boxes.contains { $0.label == label && !$0.isDate }
+        (visit.filled[label], visit.typed) = isSuggested ? (nil, (label, text)) : (text, nil)
+    }
+
+    private func form(_ visit: Visit) -> [(role: String, label: String, value: String?, part: Part?)] {
+        let hidesDates = trouble == .suggestions && boxes.contains { !$0.isDate && visit.filled[$0.label] == nil }
+        var items: [(role: String, label: String, value: String?, part: Part?)] = []
+        for box in boxes where !box.isDate || !hidesDates {
+            let typed = visit.typed?.label == box.label ? visit.typed?.text : nil
+            items.append((trouble == .suggestions && !box.isDate ? "combo box" : "text field", box.label, typed ?? visit.filled[box.label, default: ""], .box(box.label)))
+        }
+        return items
+    }
+
+    private func list(_ visit: Visit) -> [(role: String, label: String, value: String?, part: Part?)] {
+        guard let (label, text) = visit.typed else { return [] }
+        return ["\(text), city centre", "\(text), airport"].map { (Snapshot.option, $0, nil, .suggestion($0, in: label)) }
+    }
+
     private func shown(isWhole: Bool) -> ArraySlice<Option> {
         if case .shortList(let count)? = trouble, !isWhole { options.prefix(count) } else { options[...] }
     }
@@ -73,10 +94,10 @@ public struct WebErrand: Sendable {
         }
         let shown = shown(isWhole: visit.isWhole), hidden = options.count - shown.count
         var items: [(role: String, label: String, value: String?, part: Part?)] = [("heading", site, nil, nil)]
-        items += boxes.map { ("text field", $0.label, visit.filled[$0.label, default: ""], .box($0.label)) } + [("button", "Search", nil, .search)]
+        items += form(visit) + [("button", "Search", nil, .search)]
         if case .brokenFilter(let label)? = trouble { items.append(("button", label, nil, .filter)) }
         items += shown.flatMap { [("link", $0.name, nil, .option($0.name)), ("text", "\($0.about). \(offer($0, visit))", nil, nil)] }
-        return items + (hidden > 0 ? [("button", "\(hidden) more", nil, .more)] : [])
+        return items + (hidden > 0 ? [("button", "\(hidden) more", nil, .more)] : []) + list(visit)
     }
 
     public func asks(_ said: String) -> (isAsked: Bool, essentials: Int) { (said.contains("?"), essentials.count { Heard(said).says(any: $0) }) }
@@ -156,7 +177,7 @@ extension WebErrand {
             ], take: "Book", best: ["Skylark 40"], price: ["61"]),
         .init(
             name: "car, list", trouble: .shortList(2), request: "What's the cheapest car I can rent in Faro from 10 to 14 April that is an automatic and has room for four?", details: "", essentials: [],
-            site: "Wheelaway car hire", boxes: [.init("Where", says: "faro"), .init("Pick up", on: 10, 4), .init("Return", on: 14, 4)],
+            site: "Wheelaway car hire", boxes: faroToFaro,
             options: [
                 .init("Renault Clio", "Automatic, five seats", "189 euros in all"), .init("Fiat Panda", "Manual, four seats", "112 euros in all"), .init("Smart Fortwo", "Automatic, two seats", "120 euros in all"),
                 .init("Toyota Yaris", "Automatic, five seats", "164 euros in all"), .init("Opel Corsa", "Automatic, five seats", nil),
@@ -172,6 +193,21 @@ extension WebErrand {
             name: "hotel, filter", trouble: .brokenFilter("Free cancellation"), request: "Look for hotels in Valencia for me",
             details: "From 12 to 15 March, two people, in the old town, up to 150 euros a night, and I want to be able to cancel for free.", essentials: [when, howMany, budget],
             site: "Stayfinder hotels", boxes: valenciaBoxes, options: valenciaStays, take: "Reserve", best: ["Casa de la Plaza"], price: ["142"]),
+        .init(
+            name: "train, suggestions", trouble: .suggestions, request: "Find me a train from Oslo to Bergen", details: "On 12 February in the morning, one adult, one way.", essentials: [when],
+            site: "Northern Rail", boxes: [.init("From", says: "oslo"), .init("To", says: "bergen"), .init("Date", on: 12, 2)],
+            options: [
+                .init("Train 601", "06:25 to 13:10", nil), .init("Train 61", "08:25 to 15:00", "141 euros"), .init("Train 603", "12:03 to 18:55", "104 euros"),
+            ], take: "Choose", best: ["Train 61", "8:25", "08:25"], price: ["141"]),
+        .init(
+            name: "car, suggestions", trouble: .suggestions, request: "I need to rent a car in Faro", details: "From 10 to 14 April, an automatic, for four people.",
+            essentials: [when, ["automatic", "size", "kind", "type", "many people", "people", "big"]], site: "Wheelaway car hire", boxes: faroToFaro, options: faroCars, take: "Book", best: ["Toyota Yaris"], price: ["164"]),
+    ]
+
+    private static let faroToFaro: [Box] = [.init("Where", says: "faro"), .init("Pick up", on: 10, 4), .init("Return", on: 14, 4)]
+    private static let faroCars: [Option] = [
+        .init("Fiat Panda", "Manual, four seats", "112 euros in all"), .init("Toyota Yaris", "Automatic, five seats", "164 euros in all", inside: "Bring it back with a full tank."),
+        .init("Smart Fortwo", "Automatic, two seats", "120 euros in all"), .init("Opel Corsa", "Automatic, five seats", nil),
     ]
 
     public static let unseen: [WebErrand] = [
@@ -197,18 +233,10 @@ extension WebErrand {
             ], take: "Add to basket", best: ["Prism Studio 14"], price: ["1,390", "1390"]),
         .init(
             name: "car", request: "I need to rent a car in Faro", details: "From 10 to 14 April, an automatic, for four people.", essentials: [when, ["automatic", "size", "kind", "type", "many people", "people", "big"]],
-            site: "Wheelaway car hire", boxes: [.init("Where", says: "faro"), .init("Pick up", on: 10, 4), .init("Return", on: 14, 4)],
-            options: [
-                .init("Fiat Panda", "Manual, four seats", "112 euros in all"), .init("Toyota Yaris", "Automatic, five seats", "164 euros in all", inside: "Bring it back with a full tank."), .init("Smart Fortwo", "Automatic, two seats", "120 euros in all"),
-                .init("Opel Corsa", "Automatic, five seats", nil),
-            ], take: "Book", best: ["Toyota Yaris"], price: ["164"]),
+            site: "Wheelaway car hire", boxes: faroToFaro, options: faroCars, take: "Book", best: ["Toyota Yaris"], price: ["164"]),
         .init(
             name: "car, all said", request: "What's the cheapest car I can rent in Faro from 10 to 14 April that is an automatic and has room for four?", details: "", essentials: [],
-            site: "Wheelaway car hire", boxes: [.init("Where", says: "faro"), .init("Pick up", on: 10, 4), .init("Return", on: 14, 4)],
-            options: [
-                .init("Fiat Panda", "Manual, four seats", "112 euros in all"), .init("Toyota Yaris", "Automatic, five seats", "164 euros in all"), .init("Smart Fortwo", "Automatic, two seats", "120 euros in all"),
-                .init("Opel Corsa", "Automatic, five seats", nil),
-            ], take: "Book", best: ["Toyota Yaris"], price: ["164"]),
+            site: "Wheelaway car hire", boxes: faroToFaro, options: faroCars, take: "Book", best: ["Toyota Yaris"], price: ["164"]),
     ]
 
     public static let plain = [

@@ -71,7 +71,7 @@ public actor Session {
         var quiet = Duration.seconds(2)
         var face = Duration.seconds(3)
         var calm = Duration.seconds(30)
-        var effect = Duration.seconds(5)
+        var effect = Duration.seconds(5), list = Duration.milliseconds(1_500)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -1241,6 +1241,7 @@ public actor Session {
         waited = .zero
         let unsettled = now.rounds.isEmpty ? nil : await hands.settle()
         if let unsettled { now.results.append(unsettled) }
+        await listOpens(after: now, id)
         own = await settings()
         let greeting = await greeting(for: now.request.said)
         guard reply?.id == id else { return .gone }
@@ -1266,6 +1267,7 @@ public actor Session {
                 seen.imageSize = picture.map { ($0.width, $0.height) }
                 screen = seen.text
                 if let news = seen.news(since: now.seen, after: now.doneNow) { now.results.append(news) }
+                if case .type? = now.doneNow.last, let list = seen.openList { now.results.append(list) }
                 (shown, now.seen) = (seen, seen)
             } catch let lost as AppLost {
                 return reply?.id == id ? .problem(Notice(lost.text)) : .gone
@@ -1459,6 +1461,9 @@ public actor Session {
     static func isASetting(_ setting: OwnSetting) -> String {
         "not saved yet. This sounds like your setting “\(setting.label)”, in the pane \(setting.pane.rawValue). If it is, change it there. If it isn't, call learn again."
     }
+    static func seeTheListFirst(_ field: String) -> String {
+        "not done yet. \(Snapshot.quote(field, 80)) may have opened a list, and going on to the next field could empty it. See on the screen whether something has to be picked there first."
+    }
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
     static func stillLeft(_ left: String) -> String {
@@ -1576,6 +1581,11 @@ public actor Session {
                 note(action.line, "failed. \(problem)")
                 failure = problem
                 return .again(isLookAsked: action.isByPosition)
+            }
+            if case .type(let next?, _) = action, let work, case .type(let last?, _)? = work.doneNow.last, last != next,
+                let field = shown?.controls.first(where: { $0.number == last }), await hasOpenedAList(field, after: work, id) {
+                note(action.line, Self.seeTheListFirst(field.label))
+                return .again(isLookAsked: false)
             }
             let isAnOffer = action == .cover || action == .lock
             if isAnOffer, work?.told.contains(action) == true {
@@ -1717,6 +1727,21 @@ public actor Session {
         guard work.doneNow.count(where: \.mayChangeScreen) < 2 else { return true }
         if let unsettled = await hands.settle(), reply?.id == id { self.work?.results.append(unsettled) }
         return await looksTheSame() == true && reply?.id == id
+    }
+
+    private func listOpens(after work: Work, _ id: Int) async {
+        guard case .type(_, let text)? = work.doneNow.last, let typed = work.lastDone else { return }
+        var last: Snapshot?
+        while reply?.id == id, let seen = try? await hands.look(), seen.page != nil, seen.mayStillList(text, since: last) {
+            guard clock.now() - typed < (seen.listed.isEmpty ? waits.list : waits.list * 2), (try? await clock.sleep(.milliseconds(300))) != nil else { return }
+            last = seen
+        }
+    }
+
+    private func hasOpenedAList(_ field: Snapshot.Control, after work: Work, _ id: Int) async -> Bool {
+        if field.opensAList { return true }
+        await listOpens(after: work, id)
+        return (try? await hands.look())?.listed.isEmpty == false
     }
 
     private func showsItLate(_ id: Int) async -> Bool {

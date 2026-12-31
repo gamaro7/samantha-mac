@@ -603,6 +603,9 @@ extension SimulatedMac.World {
         case .search: tab.visit?.isSearched = true
         case .take(let name): taken.append(name)
         case .more: tab.visit?.isWhole = true
+        case .suggestion(let text, let label):
+            tab.visit?.filled[label] = text
+            tab.visit?.typed = nil
         case .filter:
             let before = tab
             tab.visit?.isDown = true

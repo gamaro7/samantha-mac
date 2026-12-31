@@ -11,6 +11,7 @@ public struct Reading: Sendable {
     var window: AXElement? { tree.nodes.firstIndex { $0.role == kAXWindowRole }.map { elements[$0] } }
 
     func index(of element: AXElement) -> Int? { indexes[element] }
+    mutating func compare(with known: Set<String>) { tree.known = known }
 
     var pictures: [AXElement] { tree.nodes.indices.filter { tree.nodes[$0].role == kAXImageRole }.map { elements[$0] } }
 
@@ -28,6 +29,7 @@ public struct Reading: Sendable {
 
     private mutating func find(_ focus: AXElement?, _ button: AXElement?) {
         tree.focused = focus.flatMap { indexes[$0] ?? attach($0) }
+        tree.linked = Set((focus?.elements(kAXLinkedUIElementsAttribute) ?? []).compactMap { indexes[$0] })
         tree.defaultButton = button.map { indexes[$0] ?? add($0, Self.node($0), to: elements.isEmpty ? nil : 0) }
     }
 

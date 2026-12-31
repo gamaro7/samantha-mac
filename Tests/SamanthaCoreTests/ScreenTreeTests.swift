@@ -24,9 +24,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         ActionContext(.ai, said: said, app: app, isBrowser: isBrowser, window: window, page: nil, tree: tree)
     }
     private func press(_ index: Int, _ tree: ScreenTree) -> Decision {
-        var c = context(tree)
-        c.target = tree.target(tree.pressed(index))
-        return gate.settle(.press(control: 1), c, in: tree, at: tree.pressed(index))
+        gate.settle(.press(control: 1), context(choosing: index, tree), in: tree, at: tree.pressed(index))
     }
 
     @Test func numbersWhatCanBeUsed() {
@@ -252,6 +250,149 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         var seen = screen.snapshot(app: "Firefox", window: page, area: window).snapshot
         seen.otherWindows = windows
         return seen
+    }
+
+    private func form(list: [String]?, named: String = "From", isLinked: Bool = false, focus: String = "field", others: [ScreenTree.Node] = []) -> ScreenTree {
+        tree {
+            let page = $0.add(node("AXWebArea", "Trains", frame: window), to: $0.add(node("AXWindow", "Trains", frame: window)))
+            let field = $0.add(node("AXComboBox", "From", value: "Oslo"), to: page)
+            if focus == "field" { $0.focused = field }
+            if let list {
+                let holder = $0.add(node("AXGroup"), to: page), box = $0.add(node("AXList", named), to: holder)
+                if isLinked { $0.linked = [holder] }
+                for name in list {
+                    let entry = $0.add(node("AXStaticText", value: name), to: box)
+                    if focus == name { $0.focused = entry }
+                }
+            }
+            var above = page
+            for other in others { above = $0.add(other, to: above) }
+            $0.add(node("AXButton", "Search"), to: page)
+        }
+    }
+
+    @Test func theListUnderAFieldIsShownWithNumbersThatMoveNoOther() {
+        let before = form(list: nil).snapshot(app: "Safari", window: "Trains", area: window).snapshot
+        #expect(before.controls.map(\.role) == ["combo box", "button", "page"] && !before.text.contains(Snapshot.listIsOpen) && before.given == [1])
+        for focus in ["field", "Oslo S"] {
+            let (seen, order) = form(list: ["Oslo S", "Oslo lufthavn"], focus: focus).snapshot(app: "Safari", window: "Trains", area: window)
+            #expect(seen.controls.prefix(3).map { "\($0.number) \($0.role)" } == ["1 combo box", "2 button", "3 page"] && order.count == 5)
+            #expect(seen.controls.suffix(2).map(\.label) == ["Oslo S", "Oslo lufthavn"] && Set(seen.given) == (focus == "field" ? [1, 4, 5] : [4, 5]))
+            #expect(seen.text.contains(Snapshot.listIsOpen) && seen.text.contains(##"#4 option "Oslo S""##) && seen.text.contains(##"#5 option "Oslo lufthavn""##))
+            #expect(seen.text.components(separatedBy: ##"#4 option "Oslo S""##).count == 2, "Each is shown once")
+        }
+        let journeys = [ScreenTree.Node("AXList", title: "Journey", frame: seen), node("AXStaticText", value: "Return")]
+        for focus in ["field", "Oslo S"] {
+            let two = form(list: ["Oslo S", "Oslo lufthavn"], focus: focus, others: journeys).snapshot(app: "Safari", window: "Trains", area: window).snapshot
+            #expect(two.controls.suffix(3).map(\.label) == ["Oslo S", "Oslo lufthavn", "Return"] && two.listed == [4, 5], "Another list on the page isn't the field's")
+        }
+        func listed(_ list: [String]?, named: String = "From", isLinked: Bool = false, others: [ScreenTree.Node]) -> [String] {
+            let seen = form(list: list, named: named, isLinked: isLinked, others: others).snapshot(app: "Safari", window: "Trains", area: window).snapshot
+            return seen.controls.filter { seen.listed.contains($0.number) }.map(\.label)
+        }
+        #expect(listed(["Oslo S"], named: "Suggestions", isLinked: true, others: journeys) == ["Oslo S"], "The page says which list is the field's")
+        #expect(listed(["Oslo S"], named: "Suggestions", others: []) == ["Oslo S"])
+        #expect(listed([], others: journeys) == [] && listed([], named: "Suggestions", isLinked: true, others: journeys) == [], "Its own list is still empty")
+        let classes = [ScreenTree.Node("AXList", title: "Class", frame: seen), node("AXStaticText", value: "First", frame: CGRect(x: 400, y: 40, width: 80, height: 20))]
+        let below = [ScreenTree.Node("AXList", title: "Offers", frame: seen), node("AXStaticText", value: "Offer", frame: CGRect(x: 10, y: 300, width: 80, height: 20))]
+        #expect(listed(nil, others: classes) == [] && listed(nil, others: below) == [], "A list beside the field or far below it isn't the field's")
+        for (known, entries) in [(["Oslo S"], []), (["Bergen"], ["Oslo S"])] as [(Set<String>, [String])] {
+            var screen = form(list: ["Oslo S"], named: "Suggestions")
+            screen.known = known
+            let seen = screen.snapshot(app: "Safari", window: "Trains", area: window).snapshot
+            #expect(seen.controls.filter { seen.listed.contains($0.number) }.map(\.label) == entries, "A list that was there before the cursor came isn't the field's")
+        }
+        let elsewhere = form(list: ["Oslo S"], focus: "").snapshot(app: "Safari", window: "Trains", area: window).snapshot
+        #expect(!elsewhere.text.contains(Snapshot.listIsOpen) && elsewhere.given.isEmpty, "Without the cursor in a field it's a list like any other")
+        let many = form(list: (1...30).map { "Place \($0)" }).snapshot(app: "Safari", window: "Trains", area: window).snapshot
+        #expect(many.given.count == 9 && many.text.contains("22 more"))
+    }
+
+    private func plain(_ pieces: [ScreenTree.Node], known: Set<String>?, field: String = "AXTextField", isWeb: Bool = true) -> (snapshot: Snapshot, order: [Int]) {
+        var screen = tree {
+            let top = $0.add(node("AXWindow", "Trains", frame: window)), page = isWeb ? $0.add(node("AXWebArea", "Trains", frame: window), to: top) : top
+            $0.focused = $0.add(node(field, "From", value: "Oslo"), to: page)
+            for piece in pieces { $0.add(piece, to: $0.add(node("AXGroup"), to: page)) }
+            $0.add(node("AXButton", "Search", frame: CGRect(x: 300, y: 10, width: 80, height: 20)), to: page)
+        }
+        screen.known = known
+        return screen.snapshot(app: "Safari", window: "Trains", area: window)
+    }
+
+    private func below(_ role: String, _ name: String, _ y: CGFloat, x: CGFloat = 10) -> ScreenTree.Node {
+        role == "AXStaticText" ? node(role, value: name, frame: CGRect(x: x, y: y, width: 80, height: 20)) : node(role, name, frame: CGRect(x: x, y: y, width: 80, height: 20))
+    }
+
+    @Test func whatIsNewUnderAFieldIsItsListHoweverThePageBuiltIt() {
+        let pieces = [below("AXStaticText", "Oslo S", 40), below("AXLink", "Oslo lufthavn", 70), below("AXButton", "Oslo Bislett", 100)]
+        let (seen, order) = plain(pieces, known: ["Trains", "From", "Search"])
+        let entries = seen.controls.filter { seen.listed.contains($0.number) }
+        #expect(entries.map(\.label) == ["Oslo lufthavn", "Oslo Bislett", "Oslo S"] && entries.map(\.role) == ["link", "button", "text"])
+        #expect(order.count == seen.controls.count && seen.controls.last?.label == "Oslo S", "A text gets the last number, so no other moves")
+        #expect(seen.text.contains(Snapshot.isNewThere) && seen.openList?.contains("If it's a list to choose from") == true && Set(seen.given) == Set(seen.listed + [1]))
+        for known in [nil, Set(["From", "Search", "Oslo S", "Oslo lufthavn", "Oslo Bislett"])] {
+            #expect(plain(pieces, known: known).snapshot.listed.isEmpty, "It was there before, or nobody knows")
+        }
+        #expect(plain(pieces, known: [], isWeb: false).snapshot.listed.isEmpty && plain(pieces, known: [], field: "AXButton").snapshot.listed.isEmpty)
+        #expect(plain([below("AXStaticText", "Beside", 40, x: 200), below("AXStaticText", "Far below", 200)], known: []).snapshot.listed.isEmpty)
+        #expect(plain((0..<12).map { below("AXStaticText", "Place \($0)", 40 + 25 * CGFloat($0)) }, known: []).snapshot.listed.count == 12, "A long list goes on as far as its entries follow each other")
+    }
+
+    @Test(arguments: ["AXTextField", "AXComboBox"]) func aFieldInsideABoxThatOpensItsListIsOneField(_ role: String) {
+        func screen(_ box: String, _ field: String) -> ScreenTree {
+            tree {
+                let page = $0.add(node("AXWebArea", "Trains", frame: window), to: $0.add(node("AXWindow", "Trains", frame: window)))
+                let around = $0.add(node("AXComboBox", box), to: page)
+                $0.focused = $0.add(node(role, field, value: "Oslo"), to: $0.add(node("AXGroup"), to: around))
+                let list = $0.add(node("AXList"), to: $0.add(node("AXGroup"), to: around))
+                for (place, name) in ["Oslo S", "Oslo lufthavn"].enumerated() { $0.add(below("AXStaticText", name, 40 + 25 * CGFloat(place)), to: list) }
+                $0.add(node("AXButton", "Search"), to: page)
+            }
+        }
+        for (box, field) in [("From", "From"), ("From", ""), ("", "From")] {
+            let seen = screen(box, field).snapshot(app: "Safari", window: "Trains", area: window).snapshot
+            #expect(seen.controls.map { "\($0.role) \($0.label)" } == ["combo box From", "button Search", "page Trains", "option Oslo S", "option Oslo lufthavn"])
+            #expect(seen.controls[0].value == "Oslo" && seen.focused == 1 && seen.listed == [4, 5])
+        }
+        let alone = form(list: nil), number = alone.nodes.firstIndex { $0.role == "AXComboBox" }!
+        #expect(alone.role(number) == "combo box" && alone.isControl(number))
+    }
+
+    @Test func onlyAFieldOnAPageMayStillOpenAList() {
+        #expect(plain([], known: []).snapshot.mayStillList("oslo", since: nil) && !plain([], known: [], isWeb: false).snapshot.mayStillList("oslo", since: nil))
+        #expect(!plain([], known: [], field: "AXTextArea").snapshot.mayStillList("oslo", since: nil), "A message or a note opens none")
+    }
+
+    @Test func aListThatDoesNotFitWhatWasTypedYetMayStillChange() {
+        func seen(_ list: [String]?) -> Snapshot { form(list: list).snapshot(app: "Safari", window: "Trains", area: window).snapshot }
+        for (list, mayChange) in [(nil, true), (["Bangkok", "Nearby airports"], true), (["Bangkok", "Lyon, France"], false)] as [([String]?, Bool)] {
+            #expect(seen(list).mayStillList("lyon", since: seen(list)) == mayChange)
+        }
+        #expect(seen(["Lyon"]).mayStillList("lyon", since: nil) && seen(["Lyon"]).mayStillList("lyon", since: seen(["Lyon", "Paris"])), "It has only just come up, or changed")
+    }
+
+    @Test func onlyAnEntryOfAListToChooseFromIsAnOption() {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", "Trains", frame: window)), page = $0.add(node("AXWebArea", "Trains", frame: window), to: top)
+            let list = $0.add(node("AXList", "From"), to: page)
+            $0.add(node("AXStaticText", value: "Choose"), to: list)
+            let entry = $0.add(node("AXStaticText", value: "Oslo S Station"), to: $0.add(node("AXGroup", subrole: "AXApplicationGroup"), to: list))
+            $0.add(node("AXStaticText", value: "Station"), to: $0.add(node("AXGroup"), to: entry))
+            $0.add(node("AXStaticText", value: "Loading"), to: $0.add(node("AXGroup", subrole: "AXApplicationStatus"), to: list))
+            $0.add(node("AXStaticText", value: "A line in an article"), to: $0.add(node("AXList", subrole: "AXContentList"), to: page))
+            $0.add(node("AXStaticText", value: "On the page"), to: page)
+            $0.add(node("AXStaticText", value: "In an app"), to: $0.add(node("AXList"), to: top))
+        }
+        let texts = screen.nodes.indices.filter { screen.nodes[$0].role == "AXStaticText" }
+        #expect(texts.map(screen.role) == ["option", "option", "text", "text", "text", "text", "text"], "An entry may stand in a group of the list, and holds texts of its own. What the list says about itself is none")
+        #expect(texts.map(screen.isControl) == [true, true, false, false, false, false, false] && screen.pressed(texts[2]) == texts[1] && screen.landing(texts[0]) == #"on option "Choose""#)
+        #expect(screen.controls(matching: "choose") == [texts[0]] && gate.decide(.press(control: 1), context(choosing: texts[0], screen)) == .weigh)
+    }
+
+    private func context(choosing index: Int, _ tree: ScreenTree) -> ActionContext {
+        var c = context(tree)
+        c.target = tree.target(tree.pressed(index))
+        return c
     }
 
     @Test func sheSeesTheOpenTabsAndWindows() {

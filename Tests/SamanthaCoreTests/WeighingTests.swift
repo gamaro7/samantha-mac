@@ -19,7 +19,7 @@ private func context(_ origin: ActionContext.Origin = .ai, _ said: String = "Do 
 
     @Test(arguments: names) func theNameOfAControlNeverDecides(_ name: String) {
         for origin in [ActionContext.Origin.ai, .user] {
-            for role in ["button", "link", "menu item", "checkbox", "text", "image", "row", "cell", "group", "slider", "pop-up button", "tab"] {
+            for role in ["button", "link", "menu item", "checkbox", "text", "image", "row", "cell", "option", "group", "slider", "pop-up button", "tab"] {
                 for action in Self.presses {
                     #expect(gate.decide(action, context(origin, app: "Safari", site: "shop.example", on: Target(role, name))) == .weigh, "\(role) “\(name)”")
                     #expect(gate.decide(action, context(origin, app: "Safari", site: "shop.example", on: Target(role, name), .brings(.none))) == .allow, "\(role) “\(name)”")

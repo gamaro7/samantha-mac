@@ -66,6 +66,21 @@ import Testing
         }
     }
 
+    @Test func aPlaceCountsOnlyWhenItIsPickedFromTheListItOpens() async throws {
+        let mac = SimulatedMac(WebErrand.hard[5].world)
+        _ = await mac.weighedPerform(Action.open("northernrail.example"), for: request)
+        func write(_ text: String, in label: String) async throws { _ = await mac.weighedPerform(Action.type(control: try await number(mac, label), text: text), for: request) }
+        for label in ["From", "To"] { try await write(label == "From" ? "Oslo" : "Bergen", in: label) }
+        #expect(await mac.number("Oslo, city centre") == nil, "Going on to the next field closes the list")
+        #expect(await mac.number("Date") == nil)
+        try await press(mac, "Bergen, city centre")
+        try await write("Oslo", in: "From")
+        try await press(mac, "Oslo, city centre")
+        try await write("12 February", in: "Date")
+        try await press(mac, "Search")
+        #expect(await text(mac).contains("141 euros"))
+    }
+
     @Test func otherDatesGiveOtherPrices() async throws {
         var visit = hotel.visit("https://www.booking.com/searchresults.html?ss=Valencia&checkin=2027-03-12&checkout=2027-03-15&group_adults=2")
         #expect(hotel.items(visit).contains { $0.label.contains("142 euros") })

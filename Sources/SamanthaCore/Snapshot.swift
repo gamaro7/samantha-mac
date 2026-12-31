@@ -15,6 +15,8 @@ public struct Snapshot: Equatable, Sendable {
         public let at: Spot?
         let near: String
 
+        public var opensAList: Bool { ["combo box", "search field"].contains(role) }
+
         public init(_ number: Int, _ role: String, _ label: String, value: String? = nil, isEnabled: Bool = true, at: Spot? = nil, near: String = "") {
             self.number = number
             self.role = role
@@ -42,17 +44,18 @@ public struct Snapshot: Equatable, Sendable {
 
     static let maxControls = 1_000
     public static let unread = "Controls: not read yet"
-    public static let page = "page"
+    public static let page = "page", option = "option"
+    static let oneLine: Set<String> = ["text field", "search field", "combo box"]
     static let maxLabel = 80
     static let maxValue = 200
 
     public var app: String
     public var window: String
     public var focused: Int?
-    public var controls: [Control]
+    public var controls: [Control], listed: [Int] = []
     var unlisted = 0
     var isPartial = false
-    public var isMacAsking = false
+    public var isMacAsking = false, isInAPageField = false
     public var tabs: [Tab] = [], otherWindows: [String] = [], page: Page?
     public var texts: [Int] = [], copies = 0
     public var textDigest: Int { texts.hashValue }
@@ -81,8 +84,30 @@ public struct Snapshot: Equatable, Sendable {
         if let size { lines.append(Self.screenshot((size.width, size.height))) }
         lines.append(count == 0 ? Self.noControls : "Controls: get their numbers with find")
         lines += controls.filter { $0.number == focused }.map { Self.line($0, isFocused: true) }
+        let shown = listed.prefix(Self.mostListed)
+        if !listed.isEmpty { lines += [isAList ? Self.listIsOpen : Self.isNewThere] + controls.filter { shown.contains($0.number) && $0.number != focused }.map { Self.line($0) } }
+        if shown.count < listed.count { lines.append("\(listed.count - shown.count) more, get them with find") }
         return lines.joined(separator: "\n")
     }
+
+    static let listIsOpen = "List open under the field:", isNewThere = "New under the field:"
+    private var isAList: Bool { controls.contains { $0.role == Self.option && listed.contains($0.number) } }
+    private static let mostListed = 8
+
+    public var openList: String? {
+        guard !listed.isEmpty else { return nil }
+        return (isAList ? "This opened a list under the field, and nothing in it is chosen yet. If the field is" : "Something new is under the field, and nothing in it is chosen yet. If it's a list to choose from and the field is")
+            + " for a place, a date or another thing to choose, what you wrote doesn't count until you press the right one in that list, so do that now, before the next field. A search for words needs none of them."
+    }
+
+    private var entries: [String] { controls.filter { listed.contains($0.number) }.map(\.label) }
+
+    public func mayStillList(_ text: String, since last: Snapshot?) -> Bool {
+        guard !listed.isEmpty else { return isInAPageField }
+        return entries != last?.entries || !entries.contains { ScreenTree.matches(Words.normalized(text), [$0]) }
+    }
+
+    public var given: [Int] { (focused.map { [$0] } ?? []) + listed.prefix(Self.mostListed).filter { $0 != focused } }
 
     private static let mostTabs = 12, longestTitle = 50
     private static func title(_ text: String) -> String { quote(text, longestTitle) }

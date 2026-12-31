@@ -102,6 +102,7 @@ public actor Computer: Hands {
     private var slidingWays: [SlideWay]?
     private var lessonID: UUID?
     private var typed: Typed?
+    private var entered: (field: AXElement, known: Set<String>)?
     private static let unlockTries = 3
     static let arrival = 2_000, notSeen = "I typed it, but I can't see it in the box yet. Look again before typing it once more."
     private static let fieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole]
@@ -327,13 +328,26 @@ public actor Computer: Hands {
             }
         }
         if self.shown?.app.pid != shown!.app.pid || self.shown?.reading.window != shown!.reading.window { given = [:] }
+        shown = compared(shown!, with: self.shown)
         if let kept = Self.keeping(found, from: self.shown, in: shown!) { self.shown = kept } else { (self.shown, found) = (shown, []) }
         if hasNumbers { await showNumbers(true) }
         var seen = snapshot(of: shown!)
         (seen.isMacAsking, seen.copies) = (Desktop.isMacAsking, Clipboard.count)
         seen.otherWindows = app.element.elements(kAXWindowsAttribute).filter { $0 != shown!.reading.window }.map { $0.string(kAXTitleAttribute) ?? "" }
-        if let number = seen.focused { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
+        for number in seen.given { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
         return seen
+    }
+
+    private func compared(_ new: Shown, with old: Shown?) -> Shown {
+        guard new.reading.tree.isInAPageField, let field = new.focus else { return new }
+        if entered?.field != field { entered = (field, (old?.reading.window == new.reading.window ? old : nil).map(\.reading.tree.allLabels) ?? new.reading.tree.allLabels) }
+        var reading = new.reading
+        reading.compare(with: entered!.known)
+        return Shown(app: new.app, reading: reading, order: Self.order(reading, new.app))
+    }
+
+    private static func order(_ reading: Reading, _ app: App) -> [Int] {
+        reading.tree.snapshot(app: app.name, window: "", area: reading.tree.nodes.first?.frame ?? .infinite).order
     }
 
     static func read(_ app: App, isFull: Bool = false) async throws -> Shown {
@@ -350,8 +364,7 @@ public actor Computer: Hands {
                 reading = Reading.window(window, focus: focus, isFull: isFull)
             }
         }
-        let area = reading.tree.nodes.first?.frame ?? .infinite
-        return Shown(app: app, reading: reading, order: reading.tree.snapshot(app: app.name, window: "", area: area).order)
+        return Shown(app: app, reading: reading, order: order(reading, app))
     }
 
     public func photograph(longEdge: Int) async throws -> Photograph {
@@ -1110,11 +1123,17 @@ public actor Computer: Hands {
     }
 
     private func keyboard(_ focus: AXElement?, for action: Action) -> AXElement? {
-        guard let focus, Self.editsText(action), let field = typed?.box, focus.bool(kAXSelectedAttribute) == true,
-            let list = sequence(first: focus, next: \.parent).prefix(5).first(where: { $0.role == kAXListRole }),
-            field.elements(kAXLinkedUIElementsAttribute).contains(list)
-        else { return focus }
-        return field
+        guard let focus, let list = Self.list(around: focus) else { return focus }
+        if Self.editsText(action), let field = typed?.box, focus.bool(kAXSelectedAttribute) == true, field.elements(kAXLinkedUIElementsAttribute).contains(list) { return field }
+        guard case .type = action else { return focus }
+        return sequence(first: list, next: \.parent).prefix(60).first { $0.role == "AXWebArea" }?.firstDescendant { Self.opened(list, $0) } ?? focus
+    }
+
+    private static func list(around entry: AXElement) -> AXElement? { sequence(first: entry, next: \.parent).prefix(5).first { $0.role == kAXListRole } }
+
+    private static func opened(_ list: AXElement, _ field: AXElement) -> Bool {
+        fieldRoles.contains(field.role) && field.bool(kAXExpandedAttribute) == true
+            && (field.elements(kAXLinkedUIElementsAttribute).contains(list) || !list.label.isEmpty && field.label == list.label)
     }
 
     static func editsText(_ action: Action) -> Bool {
@@ -1141,6 +1160,7 @@ public actor Computer: Hands {
     private func press(_ element: AXElement, _ kind: Action.Click, _ aim: Aim, byNumber: Bool) async throws {
         if byNumber, kind == .left {
             if aim.context.target?.isText == true { return try await focus(element, aim) }
+            if let target = aim.context.target, target.isWeb, [Snapshot.option, "text"].contains(target.role) { return try await pick(element, aim) }
             if element.can(kAXPressAction) {
                 if Self.takesPress(element) { return }
             } else if element.canSet(kAXSelectedAttribute), element.set(kAXSelectedAttribute, kCFBooleanTrue) == .success {
@@ -1154,6 +1174,21 @@ public actor Computer: Hands {
             }
         }
         try await click(element, kind, aim)
+    }
+
+    private func pick(_ entry: AXElement, _ aim: Aim) async throws {
+        do { try await click(entry, .left, aim) } catch let problem as Problem {
+            guard try await isOnlyHeld(entry, aim), Self.takesPress(entry) else { throw problem }
+        }
+    }
+
+    private func isOnlyHeld(_ entry: AXElement, _ aim: Aim) async throws -> Bool {
+        let holders = Reading.chain(entry)
+        for point in Self.places(on: entry) where await Desktop.owner(at: point) == aim.app.pid {
+            guard let there = try await aim.app.element.exactElement(at: point), let holder = holders.index(of: there) else { continue }
+            return !holders.tree.isControl(holders.tree.pressed(holder))
+        }
+        return false
     }
 
     private static func takesPress(_ element: AXElement) -> Bool { [.success, .cannotComplete].contains(element.perform(kAXPressAction)) }
@@ -1245,18 +1280,24 @@ public actor Computer: Hands {
         let chain = Reading.chain(there)
         guard let index = chain.index(of: there) else { return false }
         let pressed = chain.tree.pressed(index)
-        return chain.elements[pressed] == element || !chain.tree.isControl(pressed) && chain.index(of: element) != nil
+        if chain.elements[pressed] == element { return true }
+        guard let own = chain.index(of: element) else { return false }
+        return !chain.tree.isControl(pressed) || chain.tree.role(own) == Snapshot.option && ["", chain.tree.label(own)].contains(chain.tree.label(pressed))
     }
 
     func focus(_ element: AXElement, _ aim: Aim) async throws {
         _ = await Desktop.bringForward(aim.app)
         if hasFocus(element, in: aim.app) { return }
         element.set(kAXFocusedAttribute, kCFBooleanTrue)
-        do { try await wait(for: "", 200) { hasFocus(element, in: aim.app) } } catch is Problem {
+        func isInItsList() -> Bool { aim.app.element.element(kAXFocusedUIElementAttribute).flatMap(Self.list).map { Self.opened($0, element) } == true }
+        do { try await wait(for: "", 200) { hasFocus(element, in: aim.app) || isInItsList() } } catch is Problem {
             var plain = aim
             plain.point = nil
             try await click(element, .left, plain)
-            try await wait(for: "That field can't be typed in.") { hasFocus(element, in: aim.app) }
+            let label = element.label
+            try await wait(for: "That field can't be typed in.") {
+                hasFocus(element, in: aim.app) || isInItsList() || keyboard(aim.app.element.element(kAXFocusedUIElementAttribute), for: aim.action).map { Self.fieldRoles.contains($0.role) && $0.label == label } == true
+            }
         }
     }
 
@@ -1266,7 +1307,8 @@ public actor Computer: Hands {
     }
 
     private func insert(_ text: String, _ aim: Aim, in request: UUID, replacing: Bool) async throws {
-        let field = keyboard(aim.app.element.element(kAXFocusedUIElementAttribute), for: aim.action)
+        let focus = aim.app.element.element(kAXFocusedUIElementAttribute), list = focus.flatMap(Self.list), aimed = aim.element
+        let field = if let list, let aimed, Self.opened(list, aimed) { aimed } else { keyboard(focus, for: aim.action) }
         if let field, Self.fieldRoles.contains(field.role) { typed = Typed(box: field, request: request) }
         let isReadable = aim.context.terminalProgram == nil && field?.text != nil
         var before = isReadable ? field?.text ?? "" : ""
