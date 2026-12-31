@@ -44,6 +44,25 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
         #expect(input.level(chosen: chosen, of: levels) == level)
     }
 
+    @Test(arguments: [(nil, ["low", "high"], "low"), ("high", ["low", "high"], "high"), (nil, [], nil)] as [(String?, [String], String?)])
+    func onAWebsiteItThinksAtLeastALittle(chosen: String?, levels: [String], level: String?) {
+        var input = quick
+        input.isOnTheWeb = true
+        #expect(input.level(chosen: chosen, of: levels) == level)
+        input.isAside = true
+        #expect(input.level(chosen: chosen, of: levels) == nil)
+    }
+
+    @Test func onAWebsiteEveryAIThinksAtLowWithoutItsHardestModel() {
+        var input = quick
+        input.isOnTheWeb = true
+        let sent = { (level: String?) in ClaudeBrain(level: level, key: nil).body(input) }
+        for level in [nil, "low"] { #expect(sent(level)["model"] as? String == ClaudeBrain.start.thinking.id && (sent(level)["output_config"] as? [String: Any])?["effort"] as? String == "low") }
+        #expect(CompatibleBrain(.deepSeek, key: "test").body(input)["reasoning_effort"] as? String == "low")
+        let local = CompatibleBrain(.local(LocalModel(name: "small:4b", context: 65_536, levels: ["on"])), key: nil).body(input)
+        #expect(local["reasoning_effort"] as? String == "none", "A model on their own Mac keeps to what they chose")
+    }
+
     @Test func everyAIThinksAtHighWhenItThinksHard() {
         var input = quick
         input.thinksHard = true

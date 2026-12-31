@@ -3303,6 +3303,18 @@ struct Stage {
         #expect(last.text.contains(Session.saidNothing) && last.mustAnswer)
     }
 
+    @Test(arguments: [true, false]) func fromHerThirdStepOnAWebsiteSheThinks(_ isOnTheWeb: Bool) async {
+        let stage = Stage(["press #1", "press #2", "press #3", "press #1", #"done "Okay.""#, #"done "Hello.""#])
+        await stage.hands.changeScreenEachStep()
+        if isOnTheWeb { await stage.hands.show(Self.trains()) }
+        await stage.session.typed("Find me a train from Oslo to Bergen")
+        await stage.until("the end") { await stage.mouth.sentences == ["Okay."] }
+        #expect(await stage.script.asked.map(\.isOnTheWeb) == [false, false, isOnTheWeb, isOnTheWeb, isOnTheWeb])
+        await stage.session.typed("Hello")
+        await stage.until("the next request") { await stage.mouth.sentences.count == 2 }
+        #expect(await stage.script.asked.last?.isOnTheWeb == false)
+    }
+
     @Test func sheSeesTheListOfOneFieldBeforeSheFillsInTheNext() async {
         let stage = Stage([##"type #1 "Oslo"\##ntype #2 "Bergen""##, ##"type #3 "Amy"\##ntype #2 "Bergen""##, #"done "Okay.""#])
         await stage.hands.show(Self.trains())

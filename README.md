@@ -138,7 +138,7 @@ Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatG
 
 A model you choose does everything, with thinking on or off, once it passes the same test. It stays yours when a newer one comes out, and the list then shows the newest beside it. A Claude plan follows the models your Claude Code knows, so keep that up to date.
 
-**Thinking.** Off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the model can think. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus and GPT Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
+**Thinking.** Off is fastest and suits most requests. If the model can think, she still turns it on after two failed steps in a task, and at Low from her third step on a website, until that task is done. A model on your own Mac only thinks after the failed steps. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus and GPT Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
 
 **Your ChatGPT plan**
 

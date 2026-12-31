@@ -154,6 +154,8 @@ public actor Session {
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
         var isLong: Bool { rounds.count >= 2 * Self.roundsOfALongJob }
         private static let roundsOfALongJob = 6
+        var stepsOnTheWeb = 0
+        var isOnTheWeb: Bool { stepsOnTheWeb >= 3 }
         var avoided: [Action] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
@@ -1335,6 +1337,7 @@ public actor Session {
         now.forgetLooksInVain()
         if now.looks.isTimeToTell { now.results.append((now.looks.isOver ? Self.answerNow : Self.nothingNew) + " You tried: \(now.looks.tried).") }
         (now.screen, now.doneNow, now.asked) = (read, [], [])
+        if shown?.page != nil { now.stepsOnTheWeb += 1 }
         if now.unproven == nil { now.outline = outline }
         now.leave(for: place)
         if picture == nil { now.left = nil }
@@ -1345,7 +1348,7 @@ public actor Session {
             instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting, isGoingOn: !now.rounds.isEmpty), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
-        (input.isSeeing, input.thinksHard, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.mustAnswer)
+        (input.isSeeing, input.thinksHard, input.isOnTheWeb, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.isOnTheWeb, now.mustAnswer)
         if now.mustAnswer { input.text += "\n\n" + Self.inWords }
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, isGoingOn: !now.rounds.isEmpty) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))

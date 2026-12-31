@@ -766,7 +766,28 @@ A check of her result by the quick model of the AI was tried first, in two round
 | 4 of `--set hard`, twice each, on a Claude plan | 7 of 8, 80 s | 8 of 8, 72 s | 8 of 8, 94 s |
 | The same with DeepSeek | 8 of 8, 31 s | 8 of 8, 36 s | 8 of 8, 34 s |
 
-At Low she was as fast as with thinking off, and got all of them right. In the misses with thinking off she named a pick although she said herself that more of the list was closed, or she took back what she had read correctly. On real websites the levels haven't been compared yet.
+At Low she was as fast as with thinking off, and got all of them right. In the misses with thinking off she named a pick although she said herself that more of the list was closed, or she took back what she had read correctly. So with thinking off, she thinks at Low from her third step on a website on, until the request is done. With a model on this Mac she doesn't, because there it wasn't measured.
+
+| Right without a push, thinking off | Before | With it |
+|---|---|---|
+| `--set morning`, on a Claude plan | 3 of 6 | 8 of 8 |
+| `--set morning`, with DeepSeek | 12 of 12 | 8 of 8 |
+| `--set morning-unseen`, scored once, on a Claude plan | 7 of 12, 43 s, also without the wording about a part of the day | 12 of 12, 34 s |
+| The same with DeepSeek | 6 of 12, 19 s | 11 of 12, 18 s. In the other she first asked for a price limit |
+
+On real websites, `errands --set real`, right by the same rule as above. Two rounds on a Claude plan and one with DeepSeek, 2027-01-01, before she asked where to deliver and before the wording about a part of the day. The average time is split into what the AI needs to decide, the look at each step, and doing the steps with the waiting for pages:
+
+| Errand | Off | Low | Time, off | Time, low |
+|---|---|---|---|---|
+| A morning train, Claude | 4 of 6 | 6 of 6 | 158 s: 84, 17 and 57 | 110 s: 48, 10 and 52 |
+| A morning train, DeepSeek | 1 of 3. Once she didn't ask for the day, once she gave up on the form | 3 of 3 | 85 s: 27, 5 and 54 | 118 s: 48, 6 and 65 |
+| The cheapest flight with hand luggage, Claude | 3 of 6 | 4 of 6. Once a needless card stopped her, once the bag wasn't priced | 106 s: 64, 9 and 33 | 279 s: 137, 25 and 117 |
+| The same, DeepSeek | 3 of 3 | 3 of 3 | 74 s: 27, 6 and 40 | 235 s: 120, 12 and 102 |
+| A hotel, Claude | 4 of 4 | 4 of 4 | 218 s: 127, 14 and 77 | 286 s: 186, 18 and 81 |
+| A hotel, DeepSeek | 2 of 2 | 2 of 2 | 220 s: 105, 12 and 103 | 202 s: 103, 10 and 88 |
+| A desk lamp | 1 of 3 | 0 of 3. She never asked where to, and took a shop in another country | 97 s | 56 s |
+
+Flights take longer at Low because she compares more sites and opens the pages of the bags.
 
 ### Working on as long as she gets somewhere
 
