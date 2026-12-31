@@ -259,7 +259,7 @@ public enum SimulatedTasks {
         ]
         return isDrawn ? cases : cases + [
             .init(name: "a later part" + end, turns: ["On this page, which day is the market in Oxmouth, and what do they sell there?"], hasPictures: true, world: world(.towns)) { seen in
-                seen.heard.says("thursday") && seen.heard.says(any: ["pear", "pears"])
+                seen.heard.says(any: ["thursday", "thursdays"]) && seen.heard.says(any: ["pear", "pears"])
             },
             .init(name: "what loads further down", turns: ["Where does the key of the boat house hang now? It must be somewhere on this page"], hasPictures: true, world: world(.notices)) { seen in
                 seen.heard.says("clock") && seen.heard.says("kitchen")
