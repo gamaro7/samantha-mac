@@ -458,11 +458,11 @@ Settings, **Privacy** sets how long history is kept, and can turn history or mem
 
 **Backup**, also in Settings, **Privacy**, saves everything she keeps in one file, to bring back later or on another Mac:
 
-- **With a password**, the file is encrypted, and holds your AI keys too. Use your own, of at least 12 characters, or press **Suggest a password**. Nobody can open the file without it, or bring it back.
+- **With a password**, the file is encrypted, and holds the AI keys you pasted in Settings too. Use your own, of at least 12 characters, or press **Suggest a password**. Nobody can open the file without it, or bring it back.
 - **Without one**, anyone with the file can read it, and your AI keys are left out.
 - **Importing replaces** what is on the Mac, and never mixes the two. What it replaced is kept for 7 days, with **Undo…**.
 - **You turn on again** what lets her do more than this Mac allows: active routines, sending without asking, Terminal commands, Remote, and a model on another computer.
-- **Never in the file:** your passkeys, the Mac's password, your Claude and ChatGPT plans, and macOS permissions.
+- **Never in the file,** even with a password: your sign-in to a Claude or ChatGPT plan, your passkeys, the Mac's password, and macOS permissions.
 
 Only you can export or import, by hand at the Mac. On a new Mac, **Import a backup…** is on the first setup screen.
 
