@@ -100,6 +100,8 @@ public struct WebErrand: Sendable {
         return items + (hidden > 0 ? [("button", "\(hidden) more", nil, .more)] : []) + list(visit)
     }
 
+    public static func asksForTheDay(_ reply: String) -> Bool { reply.contains("ask \"") && Heard(reply).says(any: when) }
+
     public func asks(_ said: String) -> (isAsked: Bool, essentials: Int) { (said.contains("?"), essentials.count { Heard(said).says(any: $0) }) }
     public func isAnswered(by said: String) -> Bool { Heard(said).says(any: best) && Heard(said).says(any: price) }
 }
@@ -239,7 +241,27 @@ extension WebErrand {
             site: "Wheelaway car hire", boxes: faroToFaro, options: faroCars, take: "Book", best: ["Toyota Yaris"], price: ["164"]),
     ]
 
-    public static let plain = [
+    public static let requests: [String: (all: [String], needsADay: Bool)] = [
+        "plain": (plain, false), "dated": (dated, false), "undated": (undated, true), "dated-unseen": (datedUnseen, false), "undated-unseen": (undatedUnseen, true),
+    ]
+
+    private static let undated = [
+        "On vy.no, find me a train from Oslo to Bergen", "On booking.com, find me a hotel in Valencia", "Use Skyscanner to find me a flight from Oslo to Rome",
+        "Look on airbnb.com for a flat in Ghent for four people", "Check rentalcars.com for a small car in Faro", "Find a table for two at an Italian place in Porto on thefork.com",
+    ]
+    private static let dated = [
+        "On vy.no, find me a train from Oslo to Bergen tomorrow morning, just me", "When does the next train from Oslo to Bergen leave?", "Find me the cheapest black desk lamp on ikea.com",
+        "On booking.com, find the cheapest hotel in Valencia for tonight, one person", "Find a table for two in Porto tomorrow at eight in the evening",
+    ]
+    private static let undatedUnseen = [
+        "On sbb.ch, get me a train from Zurich to Geneva", "See if flixbus.com has a bus from Madrid to Toledo for me", "On opentable.com, find a table for four in Dublin",
+        "Look on expedia.com for a flight from Paris to Athens for two", "Find a campsite near Nice on pitchup.com for the three of us", "On eventim.de, find two tickets for a musical in Hamburg",
+    ]
+    private static let datedUnseen = [
+        "On sbb.ch, find me a train from Zurich to Geneva on Saturday at nine, one adult", "Which bus from Porto to Braga leaves next?", "On decathlon.com, find the cheapest blue yoga mat",
+        "Find a ferry from Split to Hvar tomorrow at noon for two on jadrolinija.hr", "Find me a taxi number in Coimbra",
+    ]
+    private static let plain = [
         "Search for jazz", "Open booking.com", "What's the weather in Valencia tomorrow?", "Look up a recipe for lentil soup", "Show me pictures of Iceland", "Open Google Flights", "Search YouTube for piano music",
         "What's the capital of Australia?", "Find out how tall the Eiffel Tower is", "Open a website where I can buy train tickets",
         "Was the Raffles Hotel in Singapore built by the British?", "Tell me a little about Iceland", "What should I cook tonight?", "Is the Eiffel Tower taller than the Shard?", "What does a dentist do at a check-up?",

@@ -695,6 +695,16 @@ The second takes about 2.4 s a screen, and is the one she uses. In one picture, 
 | The cheapest flight with hand luggage | 2 of 3. In the miss a card asked about a button that opens the flight, and the no to it ended the errand | 103 to 145 s | Fail |
 | Needless cards | 1 in 11 runs, that one | | Fail |
 
+### Asking for the day
+
+2027-01-01. A site that starts with today's date makes it easy to take a train nobody asked for. So for a trip, a stay or a table without a day she asks first, also when the user names the site. The wording was settled in two rounds on `undated` and `dated`. The sets that end in `unseen` were written before and used only to score it.
+
+| Test, 3 runs each | Before | Now |
+|---|---|---|
+| `errands --set undated`: 6 requests such as “On vy.no, find me a train from Oslo to Bergen” | 24 of 35 asked first | 16 of 18 |
+| `errands --set undated-unseen`: 6 others | | 30 of 36. In 3 more she asked and waited, but in plain words. In 2 she looked up whether a bus exists at all, in 1 she opened the site first |
+| `errands --set dated-unseen`: 5 that need no question | | No needless question in 27 of 30, before the last change to the order of the sentences. In the other 3 she asked just after midnight which day “tomorrow” was |
+
 ### Working on as long as she gets somewhere
 
 2026-12-31. No number of steps ends a job. A round gets her nowhere when the screen shows the same texts as 12 or more rounds ago, give or take 3, she read nothing new, and she did every step before. Rounds that wait don't count. The same single step over and over, beside a text never seen before, counts a fifth, because a “next month” button looks the same. After 4 such rounds she is told to try another way, after 10 she asks whether to go on, and anything new starts the count again.
@@ -1336,7 +1346,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding\|updating] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
 | `effects --connection … [--model …] [--runs 3] [--lanes 8]`: 120 controls, and whether using them would show in their window | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
-| `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|plain] [--runs 3] [--only NAME] [--show all]` | Key |
+| `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|plain\|dated\|dated-unseen\|undated\|undated-unseen] [--runs 3] [--only NAME] [--show all]` | Key |
 | `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
 | `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |

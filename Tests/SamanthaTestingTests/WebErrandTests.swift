@@ -96,4 +96,10 @@ import Testing
         #expect(!errand.isAnswered(by: errand.overview), "What the search engine says isn't the answer")
         #expect(errand.isVague != errand.details.isEmpty)
     }
+
+    @Test func askingForTheDayIsToldFromStartingAtOnce() {
+        for reply in [#"ask "When are you going, and how many of you?""#, #"ask "Which day, and for how many?""#, #"ask "What dates do you need it for?""#] { #expect(WebErrand.asksForTheDay(reply)) }
+        for reply in [#"ask "How many of you are going?""#, #"open "https://www.vy.no""#, #"say "I'll look when they leave.""#, ""] { #expect(!WebErrand.asksForTheDay(reply)) }
+        #expect(WebErrand.requests.values.allSatisfy { Set($0.all).count == $0.all.count } && WebErrand.requests.filter(\.value.needsADay).count == 2)
+    }
 }

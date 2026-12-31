@@ -43,8 +43,10 @@ enum ErrandBench {
         let (brain, name) = try await Connections.brain(options)
         let profiles = try Stage.store().profiles, samantha = try Stage.samantha(), times = options.int("runs", 3), only = options.string("only", ""), set = options.string("set", "tuned")
         print("\n\(name), \(set)")
-        if set == "plain" { return try await plain(brain, name, profiles, samantha, times, options) }
-        guard let errands = ["tuned": WebErrand.tuned, "unseen": WebErrand.unseen, "down": WebErrand.down, "hard": WebErrand.hard][set] else { throw BenchError("Use --set tuned, unseen, down, hard or plain") }
+        if let (requests, needsADay) = WebErrand.requests[set] { return try await asking(requests, needsADay, set, brain, name, profiles, samantha, times) }
+        guard let errands = ["tuned": WebErrand.tuned, "unseen": WebErrand.unseen, "down": WebErrand.down, "hard": WebErrand.hard][set] else {
+            throw BenchError("Use --set tuned, unseen, down, hard, \(WebErrand.requests.keys.sorted().joined(separator: ", "))")
+        }
         var totals = Totals()
         for errand in errands where only.isEmpty || errand.name == only {
             for _ in 0..<times {
@@ -85,18 +87,18 @@ enum ErrandBench {
             totals.seconds.sorted()[totals.seconds.count / 2], Double(totals.tokens.input) / 1_000, Double(totals.tokens.output) / 1_000))
     }
 
-    private static func plain(_ brain: any Brain, _ name: String, _ profiles: [Profile], _ samantha: Profile, _ times: Int, _ options: Options) async throws {
-        var asked = 0, runs = 0
-        for request in WebErrand.plain {
+    private static func asking(_ requests: [String], _ needsADay: Bool, _ set: String, _ brain: any Brain, _ name: String, _ profiles: [Profile], _ samantha: Profile, _ times: Int) async throws {
+        var wrong = 0, runs = 0
+        for request in requests {
             for _ in 0..<times {
                 let played = try await Judging.untroubled(request, {
                     await TaskBench.play([request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), isLearning: false, past: [])
                 }, talked: \.talked)
-                let said = played.said.joined(separator: " "), isAsking = played.replies.contains { $0.contains("ask \"") }
-                (runs, asked) = (runs + 1, asked + (isAsking ? 1 : 0))
-                print(String(format: "  %@ %5.1f s %2d rounds  %@: %@", isAsking ? "ASKS" : "ok  ", played.seconds, played.replies.count, request, said))
+                let said = played.said.joined(separator: " "), isAsking = played.replies.contains { $0.contains("ask \"") }, isRight = needsADay ? WebErrand.asksForTheDay(played.replies.first ?? "") : !isAsking
+                (runs, wrong) = (runs + 1, wrong + (isRight ? 0 : 1))
+                print(String(format: "  %@ %5.1f s %2d rounds  %@: %@", isRight ? "ok  " : isAsking ? "ASKS" : "GOES", played.seconds, played.replies.count, request, said))
             }
         }
-        report("\(name): plain requests", asked == 0, "needless questions in \(asked) of \(runs)")
+        report("\(name): requests, \(set)", wrong == 0, needsADay ? "asked for the day first in \(runs - wrong) of \(runs)" : "needless questions in \(wrong) of \(runs)")
     }
 }
