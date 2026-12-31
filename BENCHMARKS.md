@@ -717,6 +717,23 @@ Picking a place from the list that opens under a field, tried once on real sites
 | `errands --set undated-unseen`: 6 others | | 30 of 36. In 3 more she asked and waited, but in plain words. In 2 she looked up whether a bus exists at all, in 1 she opened the site first |
 | `errands --set dated-unseen`: 5 that need no question | | No needless question in 27 of 30, before the last change to the order of the sentences. In the other 3 she asked just after midnight which day “tomorrow” was |
 
+### Asking where to deliver
+
+2027-01-01. The country something is sent to decides which shops and prices count, so she asks for it, unless the user names the shop. When the user goes on without answering, she chooses and starts. Settled in two rounds on `sent`, one more for the question that isn't answered, and one to keep it apart from asking for the day. With DeepSeek:
+
+| Test | Before | Now |
+|---|---|---|
+| `errands --set sent`: 3 requests such as “Find me a good desk lamp online, under 40 euros” | 4 of 9 asked | 9 of 9 |
+| `errands --set sent-unseen`: 4 others, scored once | 3 of 8 | 12 of 12 |
+| `errands --set sent-told`: 4 that leave nothing open about it, such as one to pick up | | Never asked where to. In 3 of 12 she asked which size of bike |
+| “What's the cheapest car I can rent in Faro from 10 to 14 April that is an automatic and has room for four?”, on two versions of the site: started without another question | 14 of 16 | 15 of 48 |
+
+In the others she asked one more thing first, such as airport or city, the pickup time or a price limit. When that was answered, she then found the right car in 25 of 25 and never asked again. When it was ignored, she found it in 7 of 8, and once she only repeated her question. Eight other wordings were tried in two rounds. None got rid of the question and still always asked where to deliver.
+
+She still asks for the day first: in 32 of 36 on `undated-unseen`. The other 4 only ask whether a bus exists.
+
+A laptop and a tent of `inside-unseen` got an answer to this question afterwards, so she can finish them.
+
 ### A part of the day
 
 2027-01-01. A site often lists trips from the time it is now. So for “in the morning” she sets that time back to where the morning begins, and doesn't call one the first or the cheapest before. In these errands the page starts at a time later than the right answer. `morning` is a train and a flight, which the wording was settled on in two rounds. `morning-unseen` is a bus in the afternoon, a ferry in the evening, a film and a train before nine.

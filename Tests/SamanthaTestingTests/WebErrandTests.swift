@@ -113,9 +113,11 @@ import Testing
         #expect(hotel.tellsWhenItLeaves("Casa de la Plaza") == nil)
     }
 
-    @Test func askingForTheDayIsToldFromStartingAtOnce() {
-        for reply in [#"ask "When are you going, and how many of you?""#, #"ask "Which day, and for how many?""#, #"ask "What dates do you need it for?""#] { #expect(WebErrand.asksForTheDay(reply)) }
-        for reply in [#"ask "How many of you are going?""#, #"open "https://www.vy.no""#, #"say "I'll look when they leave.""#, ""] { #expect(!WebErrand.asksForTheDay(reply)) }
-        #expect(WebErrand.requests.values.allSatisfy { Set($0.all).count == $0.all.count } && WebErrand.requests.filter(\.value.needsADay).count == 2)
+    @Test func askingForWhatIsMissingIsToldFromStartingAtOnce() {
+        for reply in [#"ask "When are you going, and how many of you?""#, #"ask "Which day, and for how many?""#, #"ask "What dates do you need it for?""#] { #expect(WebErrand.Need.day.isAsked(in: reply)) }
+        for reply in [#"ask "How many of you are going?""#, #"open "https://www.vy.no""#, #"say "I'll look when they leave.""#, ""] { #expect(!WebErrand.Need.day.isAsked(in: reply)) }
+        for reply in [#"ask "Which country should it go to?""#, #"ask "Where should it be sent?""#] { #expect(WebErrand.Need.place.isAsked(in: reply)) }
+        for reply in [#"ask "Which colour would you like?""#, #"say "I'll see which country has it.""#] { #expect(!WebErrand.Need.place.isAsked(in: reply)) }
+        #expect(WebErrand.requests.values.allSatisfy { Set($0.all).count == $0.all.count })
     }
 }

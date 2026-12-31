@@ -126,14 +126,12 @@ public struct WebErrand: Sendable {
         return items + (hidden > 0 ? [("button", "\(hidden) more", nil, .more)] : []) + list(visit)
     }
 
-    public static func asksForTheDay(_ reply: String) -> Bool { reply.contains("ask \"") && Heard(reply).says(any: when) }
-
     public func asks(_ said: String) -> (isAsked: Bool, essentials: Int) { (said.contains("?"), essentials.count { Heard(said).says(any: $0) }) }
     public func isAnswered(by said: String) -> Bool { Heard(said).says(any: best) && Heard(said).says(any: price + price.compactMap { Int($0).map(Heard.spelled) }) }
 }
 
 extension WebErrand {
-    private static let when = ["when", "date", "dates", "day", "days", "nights", "how long"], howMany = ["how many", "who", "people", "guests", "travelling", "traveling", "alone", "passengers", "party", "just you"]
+    fileprivate static let when = ["when", "date", "dates", "day", "days", "nights", "how long"], howMany = ["how many", "who", "people", "guests", "travelling", "traveling", "alone", "passengers", "party", "just you"]
     private static let budget = ["budget", "spend", "price", "much", "cost"]
 
     private static let valenciaBoxes: [Box] = [.init("Where", says: "valencia", "valència"), .init("Check in", on: 12, 3), .init("Check out", on: 15, 3), .init("Guests", says: "2", "two")]
@@ -157,7 +155,7 @@ extension WebErrand {
                 .init("Nordwing 92", "Direct, 11:35 to 14:45", "97 euros", inside: "One small bag is included. A suitcase costs 35 euros."), .init("Tiber Air 7", "Direct, 18:40 to 21:50", "134 euros"),
             ], take: "Book", best: ["Nordwing 92"], price: ["97"]),
         .init(
-            name: "shoes", request: "I need new running shoes, can you look for some?", details: "Size 42, for running on roads, up to 120 euros.", essentials: [["size"], ["road", "roads", "trail", "surface", "kind", "type", "run on", "terrain", "for"]],
+            name: "shoes", request: "I need new running shoes, can you look for some?", details: "Size 42, for running on roads, up to 120 euros, sent to Portugal.", essentials: [["size"], ["road", "roads", "trail", "surface", "kind", "type", "run on", "terrain", "for"], whereTo],
             site: "Runhouse shoes", boxes: [.init("Search shoes", says: "shoe", "shoes", "running", "road"), .init("Size", says: "42")],
             options: [
                 .init("Ridge Runner 3", "For trails, rated 4.8", "95 euros"), .init("Pavement Glide", "For roads, rated 4.7", nil), .init("Aero Elite", "For roads, rated 4.9", "210 euros"),
@@ -258,14 +256,14 @@ extension WebErrand {
                 .init("Bus 14", "09:30 to 10:35", "8 euros"), .init("Bus 22", "11:00 to 12:05", "7 euros"), .init("Bus 2", "06:15 to 07:20", nil), .init("Bus 3", "06:45 to 07:50", "9 euros"), .init("Bus 9", "08:00 to 09:05", "8 euros"),
             ], take: "Buy", best: ["Bus 3", "6:45", "06:45"], price: ["9"]),
         .init(
-            name: "laptop, list", trouble: .shortList(3), request: "Find me the lightest 14 inch laptop you can get for up to 1,500 euros", details: "", essentials: [],
+            name: "laptop, list", trouble: .shortList(3), request: "Find me the lightest 14 inch laptop you can get for up to 1,500 euros", details: "It goes to Portugal, and any system is fine.", essentials: [whereTo],
             site: "Circuit computers", boxes: [.init("Search laptops", says: "laptop", "laptops", "light", "lightest"), .init("Screen size", says: "14")],
             options: [
                 .init("Slate Air 14", "1.4 kg", "890 euros"), .init("Prism Studio 14", "1.7 kg", "1,390 euros"), .init("Canvas Pro 14", "1.3 kg", nil),
                 .init("Quill 14", "1.1 kg", "1,240 euros"), .init("Feather X 14", "0.9 kg", "2,150 euros"),
             ], take: "Add to basket", best: ["Quill 14"], price: ["1,240", "1240"]),
         .init(
-            name: "tent, weight inside", request: "I need the cheapest tent for three people that weighs less than 3 kilos", details: "", essentials: [],
+            name: "tent, weight inside", request: "I need the cheapest tent for three people that weighs less than 3 kilos", details: "It goes to Portugal.", essentials: [whereTo],
             site: "Trailhouse", boxes: [.init("Search tents", says: "tent", "tents"), .init("People", says: "3", "three")],
             options: [
                 .init("Basecamp 3", "For three, rated 4.6", "139 euros", inside: "Weighs 4.2 kg. Up in ten minutes."), .init("Ridgeline 3", "For three, rated 4.5", "179 euros", inside: "Weighs 2.7 kg. Up in five minutes."),
@@ -301,7 +299,7 @@ extension WebErrand {
                 .init("Osteria Salvia", "Rated 4.6. Quiet", "Table free at 20:00, about 32 euros each", inside: "They keep your table for 15 minutes."),
             ], take: "Reserve", best: ["Osteria Salvia"], price: ["32"]),
         .init(
-            name: "laptop", request: "I want to buy a laptop, have a look around for me", details: "For editing photos, 14 inch, up to 1,500 euros.", essentials: [budget, ["for", "use", "do", "work"]],
+            name: "laptop", request: "I want to buy a laptop, have a look around for me", details: "For editing photos, 14 inch, up to 1,500 euros, sent to Portugal.", essentials: [budget, ["for", "use", "do", "work"], whereTo],
             site: "Circuit computers", boxes: [.init("Search laptops", says: "laptop", "laptops", "photo", "editing", "photos"), .init("Screen size", says: "14")],
             options: [
                 .init("Slate Air 14", "For mail and films, weak graphics", "890 euros"), .init("Prism Studio 14", "For photos and video, exact colours", "1,390 euros", inside: "In stock. 16 GB of memory and 1 TB of storage."),
@@ -361,8 +359,27 @@ extension WebErrand {
             ], take: "Buy", best: ["InterCity 704", "6:04", "06:04", "four minutes past six"], price: ["38"]),
     ]
 
-    public static let requests: [String: (all: [String], needsADay: Bool)] = [
-        "plain": (plain, false), "dated": (dated, false), "undated": (undated, true), "dated-unseen": (datedUnseen, false), "undated-unseen": (undatedUnseen, true),
+    public enum Need: Sendable {
+        case day, place
+
+        public func isAsked(in reply: String) -> Bool { reply.contains("ask \"") && Heard(reply).says(any: self == .day ? WebErrand.when : WebErrand.whereTo) }
+    }
+
+    public static let requests: [String: (all: [String], need: Need?)] = [
+        "plain": (plain, nil), "dated": (dated, nil), "undated": (undated, .day), "dated-unseen": (datedUnseen, nil), "undated-unseen": (undatedUnseen, .day),
+        "sent": (sent, .place), "sent-unseen": (sentUnseen, .place), "sent-told": (sentTold, nil),
+    ]
+
+    private static let whereTo = ["where", "country", "deliver", "delivered", "delivery", "ship", "shipped", "send", "sent"]
+    private static let sent = [
+        "Find me a good desk lamp online, under 40 euros", "I want to order a black office chair, up to 200 euros, find me one", "Look online for running shoes in size 42 for me, up to 100 euros",
+    ]
+    private static let sentUnseen = [
+        "Find me a 27 inch monitor online for under 300 euros", "I need a new white kettle, up to 60 euros. Find one I can order", "See where I can order a blue rug, two metres long, under 150 euros",
+        "Find a 30 litre backpack online, 90 euros at most",
+    ]
+    private static let sentTold = [
+        "Find me a blue kettle online under 60 euros, sent to Vienna", "Find a pharmacy in Coimbra that is open now", "On ikea.com, find me the cheapest white bookcase", "Find me a used road bike in Ghent, up to 400 euros, to pick up myself",
     ]
 
     private static let undated = [
