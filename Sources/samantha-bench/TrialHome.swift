@@ -24,15 +24,20 @@ struct TrialHome {
 
     func forgetSettings() { settings.removePersistentDomain(forName: Self.identifier) }
 
-    func use(_ connection: Connection) throws {
+    private func link(_ file: URL, as name: String) throws {
+        let place = home.appending(path: name)
+        try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: place, withDestinationURL: file)
+    }
+
+    func use(_ connection: Connection) async throws {
         settings.set(try JSONEncoder().encode(connection), forKey: "connection")
         switch connection.provider {
         case .local: break
-        case .claudePlan:
-            guard let program = ClaudeCode.find() else { throw BenchError("Install Claude Code and sign in to it with a plan") }
-            let programs = home.appending(path: ".local/bin")
-            try FileManager.default.createDirectory(at: programs, withIntermediateDirectories: true)
-            try FileManager.default.createSymbolicLink(at: programs.appending(path: program.lastPathComponent), withDestinationURL: program)
+        case .claudePlan, .grokPlan:
+            let program = try await Connections.signedIn(connection.provider).file
+            try link(program, as: ".local/bin/\(program.lastPathComponent)")
+            if connection.provider == .grokPlan { try link(.homeDirectory.appending(path: ".grok/auth.json"), as: ".grok/auth.json") }
         default: try SavedKeys(settings: settings, folder: data).save(try Connections.savedKey(connection.provider), for: connection)
         }
     }

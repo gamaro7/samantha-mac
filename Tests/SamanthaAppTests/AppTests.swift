@@ -75,7 +75,7 @@ private let builtIn = BuiltInProfiles.folder
 
 @MainActor @Test func everyPageADeviceOpensLeadsOnAndNothingLeadsToANewDevice() async throws {
     let own = Folder(), preferences = Preferences(MemorySettings())
-    let ai = AISettings(picture: Connection(.claudePlan), connected: [.claude, .claudePlan, .openAI], draft: nil, problem: nil, localModels: ["qwen3.5:9b"], claudeCode: .usesPlan)
+    let ai = AISettings(picture: Connection(.claudePlan), connected: [.claude, .claudePlan, .openAI], draft: nil, problem: nil, localModels: ["qwen3.5:9b"], programs: [.claude: .usesPlan, .grok: .usesPlan])
     let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), preferences, own: .temporary, ai: ai)
     try await model.history.add(Moment(.you, "Order my usual coffee"))
     try await model.history.add(Moment(.failed, "Pressed Order"))
@@ -106,12 +106,12 @@ private let builtIn = BuiltInProfiles.folder
     }
     let kinds = Set(opened.compactMap { PhonePage($0) }.map { "\($0.pane.rawValue)/\($0.kind)" })
     #expect(kinds == ["Characters/new", "Characters/edit", "AI/claude", "AI/openAI", "AI/connect", "Control/apps", "Learned/new", "Learned/edit", "Learned/teach", "Privacy/history", "Privacy/memories", "Privacy/sent"], "\(kinds.sorted())")
-    #expect(links > 5 && asked == ["Connect", "Remove Key", "Stop Using It", "Reset", "Clear", "Delete and quit"], "\(asked.sorted())")
+    #expect(links > 5 && asked == ["Connect", "Use this plan", "Remove Key", "Stop Using It", "Reset", "Clear", "Delete and quit"], "\(asked.sorted())")
     #expect(await model.settings(on: PhonePage("Characters/edit/nobody")).title == nil && PhonePage("") == nil && PhonePage("Nowhere/new") == nil)
 }
 
 @MainActor @Test func aDeviceHasTheSameChoicesForAnAIAsTheMac() async throws {
-    let ai = AISettings(picture: Connection(.claudePlan), connected: [.claude, .claudePlan, .openAI], draft: nil, problem: nil, claudeCode: .usesPlan)
+    let ai = AISettings(picture: Connection(.claudePlan), connected: [.claude, .claudePlan, .openAI], draft: nil, problem: nil, programs: [.claude: .usesPlan, .grok: .usesPlan])
     let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
     func labels(_ page: String) async -> [String] {
         let page = PhonePage(page)
@@ -121,6 +121,7 @@ private let builtIn = BuiltInProfiles.folder
     #expect(await labels("AI/openAI") == ["Connect your ChatGPT plan…", "Change key…", "Billing", "Remove key…"])
     for page in ["AI/connect/claude", "AI/connect/deepSeek", "AI/connect/venice"] { #expect(await labels(page) == ["API key", ""]) }
     #expect(await labels("AI/connect/chatGPTPlan") == ["Your ChatGPT plan"])
+    for page in ["AI/connect/grok", "AI/connect/grokPlan"] { #expect(await labels(page) == ["Your Grok plan", "Or an API key", ""]) }
     #expect(await labels("AI/chatgpt").isEmpty)
     let rows = await model.settings(on: PhonePage("AI/claude")).rows
     #expect(rows.first { $0.shown.label == "Remove key…" }?.asks["Remove key…"]?.yes == "Remove Key")
@@ -245,7 +246,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     let root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
     let lines = ["Your own AI at home.", "A voice assistant that lives on your Mac, uses your apps and answers you on any device.",
                  "With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.", "If your Mac can't run one, we recommend Venice.", "Its private models keep nothing you say, and the others never see your account.",
-                 "Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.",
+                 "Or use your ChatGPT, Claude or Grok plan, or your own key for Claude, DeepSeek, Grok or OpenAI.",
                  "A free, open-source alternative to OpenAI's Skydive.", "asks before anything risky", "Tell Amy on WhatsApp I'm running ten minutes late."]
     for (page, start) in [("README.md", "<h1"), ("docs/index.html", "<body")] {
         let text = try String(contentsOf: root.appending(path: page), encoding: .utf8)
@@ -402,8 +403,8 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     let claude = try #require(PhoneSetting.model(AISettings(picture: Connection(.claude), connected: [.claude])))
     #expect(try shown(opus).tags == ["Anonymized"] && claude.tags == nil && claude.kind == .choice)
     #expect(try PhoneSetting.model(AISettings(picture: Connection(.venice), connected: [.venice]))?.note == shown(nil).note)
-    #expect([.claude, .openAI, .venice].map { ModelChoice.automatic.inFull(Connection($0)) } == [
-        "Automatic: Haiku 5.5, and Sonnet 5.6 when thinking", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek V4.1 Flash 1214 Unrestricted",
+    #expect([.claude, .grok, .openAI, .venice].map { ModelChoice.automatic.inFull(Connection($0)) } == [
+        "Automatic: Haiku 5.5, and Sonnet 5.6 when thinking", "Automatic: Grok 4.7", "Automatic: GPT-6 Luna, and GPT-6.1 Terra when thinking", "Automatic: DeepSeek V4.1 Flash 1214 Unrestricted",
     ])
     #expect(ModelChoice.cloud(opus).refused(BrainError.keyRejected) == "Your key can’t use Claude Opus 5.6.")
 
@@ -521,7 +522,7 @@ private func offered(_ newest: CloudModel..., older: CloudModel...) -> Offered {
         return try await AppModel(ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai).settings(on: nil).rows.map(\.shown).filter { $0.pane == "AI" }
     }
     let claude = try await rows(Connection(.claudePlan))
-    #expect(claude.filter { $0.kind != .note }.map(\.label) == ["Your own model", "Claude", "Model", "Thinking", "DeepSeek", "OpenAI", "Venice", "Using Claude plan", "Used today", "Daily limit"])
+    #expect(claude.filter { $0.kind != .note }.map(\.label) == ["Your own model", "Claude", "Model", "Thinking", "DeepSeek", "Grok", "OpenAI", "Venice", "Using Claude plan", "Used today", "Daily limit"])
     #expect(claude.compactMap(\.section) == ["On your Mac", "Cloud", "Usage"] && claude.filter { $0.isUnder == true }.map(\.label) == ["Model", "Thinking"])
     let mine = try await rows(Connection(.local, local: own))
     #expect(mine.prefix(3).map(\.label) == ["Your own model", "Model", "Thinking"] && mine.prefix(2).map(\.note) == ["At localhost:11434", "Found on your server, quick for chat and simple steps"])

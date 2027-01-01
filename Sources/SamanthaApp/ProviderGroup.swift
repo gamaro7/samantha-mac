@@ -39,19 +39,19 @@ struct ProviderGroup {
         return isInUse ? place.prefix(1).uppercased() + place.dropFirst() : "\(local.name), \(place)"
     }
 
-    func detail(of provider: Connection.Provider) -> String { provider == .claudePlan ? "through Claude Code" : provider == .chatGPT ? ai.planAccount ?? "" : "Key saved on this Mac" }
+    func detail(of provider: Connection.Provider) -> String { provider.plan?.program.map { "through \($0.name)" } ?? (provider == .chatGPT ? ai.planAccount ?? "" : "Key saved on this Mac") }
 
     func aboutPlan(_ plan: Plan) -> String {
-        guard plan == .claude else { return "No key needed" }
-        return switch ai.claudeCode {
-        case .usesPlan: "Through Claude Code, signed in on this Mac"
-        case .signedOut: "Sign in to Claude Code first: run claude in Terminal, then come back"
-        case .usesKey: "Claude Code uses an API key on this Mac, so this would be billed. Sign in to it with your plan first"
-        case .missing: "To use it, install the latest Claude Code for Mac"
+        guard let program = plan.program else { return "No key needed" }
+        return switch ai.programs[plan] {
+        case .usesPlan: "Through \(program.name), signed in on this Mac"
+        case .signedOut: "Sign in to \(program.name) first: run \(program.command) in Terminal, then come back"
+        case .usesKey: "\(program.name) uses an API key on this Mac, so this would be billed. Sign in to it with your plan first"
+        case .missing: "To use it, install the latest \(program.name) for Mac"
+        case .otherBuild: "This is \(program.name)’s unified build, which can’t use your plan here. Run \(program.command) update --legacy-stable in Terminal, then come back"
+        case nil: "Looking for \(program.name) on this Mac"
         }
     }
-
-    static let installingClaudeCode = URL(string: "https://code.claude.com/docs/en/setup#install-claude-code")!
 
     var welcome: (title: String, words: String) {
         let name = planned?.name ?? "plan"
@@ -84,5 +84,15 @@ struct ProviderGroup {
         guard ai.connection?.provider == provider else { return gone + "." }
         if let other = ai.next(after: provider) { return "\(gone), and Samantha switches to \(other == .local ? other.company : other.name)." }
         return "\(gone).\nUntil you \(isLocal || provider.plan != nil ? "choose an AI" : "add a key"), only instant commands work."
+    }
+}
+
+extension Plan {
+    var program: (name: String, command: String, installing: URL?)? {
+        switch self {
+        case .claude: ("Claude Code", "claude", URL(string: "https://code.claude.com/docs/en/setup#install-claude-code"))
+        case .grok: ("Grok Build", "grok", Updates.repository.flatMap { URL(string: "https://github.com/\($0)#your-grok-plan") })
+        case .chatGPT: nil
+        }
     }
 }

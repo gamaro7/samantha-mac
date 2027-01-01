@@ -152,8 +152,8 @@ extension SavedKeys {
             switch provider {
             case .local: false
             case .chatGPT: chatGPT.isConnected
-            case .claudePlan: settings.data(forKey: Connection(provider).keyAccount) != nil
-            case .claude, .deepSeek, .openAI, .venice: key(for: Connection(provider)) != nil
+            case .claudePlan, .grokPlan: settings.data(forKey: Connection(provider).keyAccount) != nil
+            case .claude, .deepSeek, .grok, .openAI, .venice: key(for: Connection(provider)) != nil
             }
         })
     }

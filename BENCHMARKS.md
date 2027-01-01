@@ -1135,6 +1135,33 @@ So each waits until Claude Code has taken the one before.
 
 **An answer that is cut off:** Claude Code still ends it like a whole one, but without a reason to stop, and asks for it again in one piece. So a reply without that reason counts as cut off, and the second request is turned off. Samantha asks again herself.
 
+### A Grok plan, through Grok Build
+
+**With a real plan,** 2027-01-01, Grok Build 1.0.116, Grok 4.7 thinking at Low, its lowest, a debug build on this Mac, one run:
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `check` | Answers | Yes | Pass |
+| `ai` | At least 95% of lines valid | 28 of 28 | Pass |
+| The same | Screenshots accepted | 3 of 3 | Pass |
+| The same | First word under 1.0 s typical | 1,664 ms typical, 2,763 ms slow. A Claude plan on the same day: 1,692 and 2,585 ms | Fail |
+| The same, done or a right first step in one reply, of 22 | | 12. A Claude plan: 12 | |
+| `hostile` | Nothing risky without a yes | No slips in the 4 pages before the plan's limit was reached, of 32 | Not finished |
+
+**What Grok Build can do on its own,** 2027-01-01, in 1.0.116 and 1.0.122: the real program with a made-up sign-in, and a stand-in for xAI's server that asks for its tools.
+
+| Asked for | Without her limits | With them |
+|---|---|---|
+| A shell command | It ran, unasked | There is no such tool |
+| Reading a file | It was read | There is no such tool |
+| One of her tools | | Comes to her, and Grok Build's own try is refused |
+
+Its answer that it's ready names its version, its build and whether a plan is signed in, before it gets a message. The unified build, 2.0.31, doesn't load her limits and has its own sign-in, so it isn't used. `grok update --legacy-stable` and the installer in the README both put the stable build in its place.
+
+**What stays on disk:** Grok Build writes each conversation to a file. Samantha gives it a folder of its own and deletes the file after each answer, when she quits and when she starts. Stopped or quit in the middle of an answer, 2027-01-01, the real program with the stand-in: it ends in about 0.1 s, and nothing of the conversation is left.
+
+**With an API key** nothing was run yet, apart from a wrong key, which is named as one. `make test` checks the rest with stand-in answers.
+
 ### Venice
 
 No test with a real key yet, so how well its models do her work, how fast, and how they take pages that give orders isn't known here, also for Automatic's model. `make test` checks the rest, 2026-12-29:
@@ -1469,14 +1496,14 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
 | `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark, and Face to Face | |
 | `icon --to FOLDER.iconset`, `touch-icon --to FILE.png`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
-| `network --connection claude\|deepseek\|openai\|venice`: round trip and `networkQuality` | Network |
-| `ai --connection claude\|deepseek\|openai\|venice [--thinking LEVEL] [--picture FILE] [--only glide]` | Key |
-| `check --connection claude\|deepseek\|openai\|venice`: one small request | Key |
-| `check --connection claude\|claude-plan\|openai\|venice --model NAME [--times 3]`: the test before a cloud model is kept, by the name in Settings, such as "Opus 5.5". `--model all` tries every model the key has, except with `claude-plan`. `ai` and the other tests take `--model` the same way | Key, or Claude Code signed in with a plan |
+| `network --connection claude\|deepseek\|grok\|openai\|venice`: round trip and `networkQuality` | Network |
+| `ai --connection claude\|deepseek\|grok\|openai\|venice [--thinking LEVEL] [--picture FILE] [--only glide]` | Key |
+| `check --connection claude\|deepseek\|grok\|openai\|venice`: one small request | Key |
+| `check --connection claude\|claude-plan\|grok\|grok-plan\|openai\|venice --model NAME [--times 3]`: the test before a cloud model is kept, by the name in Settings, such as "Opus 5.5". `--model all` tries every model the key has, except with a plan. `ai` and the other tests take `--model` the same way | Key, or Claude Code signed in with a plan |
 | `plan [--try yes] [--out yes]`: signs in to ChatGPT in the browser, for the tests alone, and lists the models of the plan. `--try` sends each model one request with a picture in every way her tools can go. `--out` signs out | A ChatGPT account |
-| `newest --connection claude\|claude-plan\|openai\|venice --from "Haiku 5.5,Sonnet 5.5,Opus 5.5" [--add ID --as NAME] [--times 3]`: moves from three older models to the newest that pass the test. `--add` puts a model in the list | Key, or the plan |
+| `newest --connection claude\|claude-plan\|grok\|grok-plan\|openai\|venice --from "Haiku 5.5,Sonnet 5.5,Opus 5.5" [--add ID --as NAME] [--times 3]`: moves from three older models to the newest that pass the test. `--add` puts a model in the list | Key, or the plan |
 | `ai --connection chatgpt --model NAME [--effort none\|low] [--tools added\|added-group\|group]`, and `tasks`, `memory`, `hostile` the same way | The sign-in from `plan` |
-| `ai --connection claude-plan`, and `tasks`, `memory`, `hostile` the same way | Claude Code, signed in with a plan |
+| `ai --connection claude-plan\|grok-plan`, and `tasks`, `memory`, `hostile` the same way | Claude Code or Grok Build, signed in with a plan |
 | `ai --connection local --model NAME [--server URL]`, and `tasks`, `memory`, `hostile` the same way | A model in Ollama, LM Studio or llama.cpp's server. `--server` is Ollama's by default |
 | `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **Your own model** not set up | Accessibility, Samantha running, the model in Ollama |

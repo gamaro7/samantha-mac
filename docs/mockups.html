@@ -111,6 +111,7 @@
       <div class="lr"><span>Or an API key</span><span class="inp" style="flex:1;max-width:58%;color:var(--soft)">Paste your Claude key</span></div>
       <div class="lr"><a class="lnk" href="https://platform.claude.com/settings/keys">Get a key</a><button class="b" disabled>Connect</button></div></div>
     <div><span>DeepSeek<small>Not connected</small></span><button class="b">Add key</button></div>
+    <div><span>Grok<small>Your plan or an API key</small></span><button class="b">Connect</button></div>
     <div><span>OpenAI<small>Your plan or an API key</small></span><button class="b">Connect</button></div>
     <div><span>Venice<small>Not connected</small></span><button class="b">Add key</button></div></div>
     <p class="sub">What you say goes there as text, and the screen when a request needs it.<br>Keys and sign-ins stay on this Mac.</p>
@@ -191,13 +192,13 @@
 <p class="lead">Settings, AI has two places to choose from: your own model, and the cloud. The AI in use shows its Model and Thinking right under its name. The list has the newest model of each kind the account can use, if it reads pictures and uses tools. Automatic stays the start, and moves to newer models by itself. A chosen model does everything, and is kept only once it passes the same test as a model on this Mac.</p>
 <div class="two" id="modelrows"></div>
 <h2 style="margin-top:72px">Venice, with only the newest models</h2>
-<p class="lead">Venice is the fourth cloud AI, with a key. Its models and their labels come from Venice each time Settings opens, from A to Z: the newest of each kind that reads pictures and uses tools. Every model is Anonymized, Private or TEE, and some are also Uncensored. The list says what each label means, and the row under Venice says it for the model in use. Automatic moves to a newer model, and a chosen model is kept only once it passes the same test as every other.</p>
+<p class="lead">Venice takes a key. Its models and their labels come from Venice each time Settings opens, from A to Z: the newest of each kind that reads pictures and uses tools. Every model is Anonymized, Private or TEE, and some are also Uncensored. The list says what each label means, and the row under Venice says it for the model in use. Automatic moves to a newer model, and a chosen model is kept only once it passes the same test as every other.</p>
 <div class="two" id="venice"></div>
 </div></section>
 
 <section class="band" style="padding-top:0" id="plans"><div class="in">
 <h2>A plan instead of a key</h2>
-<p class="lead">Claude and OpenAI each keep one row, and Connect always offers both: the plan, or an API key. ChatGPT’s plan needs nothing installed. Claude’s works through Claude Code, and the row says so when it’s missing. Someone with both chooses in ⋯, and a full plan never moves on to the paid key by itself.</p>
+<p class="lead">Claude, Grok and OpenAI each keep one row, and Connect always offers both: the plan, or an API key. ChatGPT’s plan needs nothing installed. Claude’s works through Claude Code and Grok’s through Grok Build, and the row says what is missing. Someone with both chooses in ⋯, and a full plan never moves on to the paid key by itself.</p>
 <div class="two" id="planrows"></div>
 <h3 style="margin-top:34px">When a plan can’t answer</h3>
 <p class="lead">The words drop from the icon, with the fix as the button. Instant commands still work.</p>
@@ -350,7 +351,7 @@ function drawBackup(){const n=P[who].n,[s,o]=she(),S1=cap(s);
  const secret=(name,value,isShown)=>`<label class="fld"><span>${name}</span><input class="inp" type="${isShown?'text':'password'}" autocomplete="off" value="${value}"${isShown?' style="font-family:ui-monospace,monospace"':''}></label>`;
  const contents=keys=>g(r('Settings and characters','',ok('In')),r('History','30 days of conversations and actions',ok('In')),r('Memories, and what was learned','',ok('In')),r('Schedule','3 reminders and 4 routines',ok('In')),r('AI keys',keys?'DeepSeek and OpenAI':'Only with a password',keys?ok('In'):val('Left out')));
  const locked=on=>r('Password','Locks the file',sw(on,'Lock the file with a password'));
- const leftOut=note('Not in the file: your passkeys, this Mac’s password, your Claude and ChatGPT plans, and what macOS allows.');
+ const leftOut=note('Not in the file: your passkeys, this Mac’s password, your Claude, Grok and ChatGPT plans, and what macOS allows.');
  const replaced=(history,schedule)=>sh('In the backup')+g(r('Settings and characters','',ok('In')),r('History',`This Mac has 3 days`,val(history)),r('Memories, and what was learned','This Mac has 1',val('7')),r('Schedule','This Mac has nothing planned',val(schedule)),r('AI keys','This Mac has none',val('DeepSeek and OpenAI')));
  const asks=sh('Only if you turn them on')+g(r('3 routines','My day, Empty the Trash and Plans with Amy. Off, they come back paused.',sw(false,'Turn on 3 routines')),r('Send to Amy in Messages',`Without asking you. Off, ${s} asks each time.`,sw(false,'Send to Amy in Messages without asking')),r('Terminal commands',`${S1} shows each one and asks first.`,sw(false,'Terminal commands')));
  const found=(...rows)=>`<p class="sub">Made on ${MADE}, with version ${NOW}</p>`+rows.join('');
@@ -415,7 +416,7 @@ function drawVenice(){const own=ownModel(),used=r('Venice','Key saved on this Ma
  const adding=`<div class="local"><div class="lr"><span>Venice<small>Not connected</small></span>${btn('Cancel')}</div><div class="lr"><span class="inp" style="flex:1;color:var(--soft)">Paste your Venice key</span></div><div class="lr"><a class="lnk" href="https://venice.ai/settings/api">Get a key</a><button class="b go" disabled>Connect</button></div></div>`;
  const chooser=`<section class="chooser"><span class="inp" style="color:var(--soft)">Search names and labels</span><div class="models">${modelList(0).join('')}</div>${labels()}</section>`;
  $('#venice').innerHTML=[
-  aiWindow('Four cloud AIs, A to Z',own+clouds()+usage()),
+  aiWindow('Every cloud AI, A to Z',own+clouds()+usage()),
   aiWindow('Adding the key',own+clouds({venice:adding})+usage()),
   aiWindow('Choosing a model, A to Z',inPlace(VENICES+meaning('Private','Uncensored'),picked('Automatic','Private','Uncensored'),THINKING,chooser)),
   aiWindow('A model in a TEE',inPlace(meaning('TEE'),picked('GLM 5.3 Flash','TEE'))),
@@ -445,7 +446,7 @@ function drawPlans(){
   <div class="lr"><a class="lnk" href="${page}">Get a key</a><button class="b" disabled>Connect</button></div>${problem&&`<span style="color:var(--warn)">${problem}</span>`}</div>`;
  const chatGPT='<button class="b" style="background:#000;color:#fff">Continue with ChatGPT</button>',claude='<button class="b go">Use this plan</button>';
  const pane=rows=>ownModel()+clouds(rows),chatGPTInUse=r('OpenAI','ChatGPT plan, amy@example.com',inUse('OpenAI')),claudeInUse=r('Claude','Claude plan, through Claude Code',inUse('Claude'));
- const keys='https://platform.claude.com/settings/keys',openAIKeys='https://platform.openai.com/api-keys',openAI=problem=>open('OpenAI',chatGPT,'Your ChatGPT plan<small>No key needed</small>',openAIKeys,problem);
+ const keys='https://platform.claude.com/settings/keys',openAIKeys='https://platform.openai.com/api-keys',grokKeys='https://console.x.ai/team/default/api-keys',openAI=problem=>open('OpenAI',chatGPT,'Your ChatGPT plan<small>No key needed</small>',openAIKeys,problem);
  $('#planrows').innerHTML=[
   aiWindow('Before connecting',pane()),
   aiWindow('OpenAI, after Connect',pane({open:openAI()})),
@@ -455,6 +456,8 @@ function drawPlans(){
   aiWindow('Claude, after Connect',pane({claude:open('Claude',claude,'Your Claude plan<small>Through Claude Code, signed in on this Mac</small>',keys)})),
   aiWindow('Claude Code, not signed in',pane({claude:open('Claude',btn('Open Terminal'),'Your Claude plan<small>Sign in to Claude Code first: run claude in Terminal, then come back</small>',keys)})),
   aiWindow('Claude, without Claude Code',pane({claude:open('Claude','<a class="lnk" style="flex:none" href="https://code.claude.com/docs/en/setup#install-claude-code">How to install</a>','Your Claude plan<small>To use it, install the latest Claude Code for Mac</small>',keys)})),
+  aiWindow('Grok, after Connect',pane({grok:open('Grok',claude,'Your Grok plan<small>Through Grok Build, signed in on this Mac</small>',grokKeys)})),
+  aiWindow('Grok, with the other Grok Build',pane({grok:open('Grok',btn('Open Terminal'),'Your Grok plan<small>This is Grok Build’s unified build, which can’t use your plan here. Run grok update --legacy-stable in Terminal, then come back</small>',grokKeys)})),
   aiWindow('A ChatGPT account without a plan that works',pane({open:openAI('This account has no plan Samantha can use. Try another account, or add a key.')})),
   aiWindow('Claude’s ⋯, with a plan and a key',pane({claude:claudeInUse+menuUnder('Claude plan','Claude plan','API key','','Manage usage','Change key…','Billing','','Stop using the plan…','Remove key…')+modelRows(AUTOMATIC,pop('Automatic')),open:r('OpenAI','ChatGPT plan, amy@example.com',two(btn('Use'),btn('⋯',' aria-label="More for OpenAI"')))}))].join('');
  const drop=(isSmall,words,small,fix)=>`<div class="pill${isSmall?' small':''}"><div class="top"><canvas data-l="problem" aria-hidden="true"></canvas><div class="txt">${words}<small>${small}</small></div>${b(fix)}</div></div>`;

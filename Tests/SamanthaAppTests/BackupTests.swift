@@ -281,11 +281,11 @@ private let builtIn = BuiltInProfiles.folder
         }.joined()
         let names = Set(code.matches(of: try Regex(#"(?:forKey: |[a-z]+Key = )"([a-z][A-Za-z-]+)"#, as: (Substring, Substring).self)).map { String($0.1) }), accounts = Set(Connection.Provider.allCases.map { Connection($0).keyAccount })
         let settingsThatStay: Set = [
-            "asked", "checkedForUpdates", "greeted", "isMuted", "isSetUp", "setupStep", "spentDay", "spentTokens", "knows-plan", "lastBackup", "importedBackups", "follows", "claude-plan", "chatgpt-plan", "local-api-key",
+            "asked", "checkedForUpdates", "greeted", "isMuted", "isSetUp", "setupStep", "spentDay", "spentTokens", "knows-plan", "lastBackup", "importedBackups", "follows", "claude-plan", "grok-plan", "chatgpt-plan", "local-api-key",
         ]
         #expect(names.count > 12 && names.union(accounts) == Set(OwnData.settings).union(settingsThatStay), "\(names.union(accounts).symmetricDifference(Set(OwnData.settings).union(settingsThatStay)))")
         let files = Set(code.matches(of: try Regex(#"(?:folder|root|Directory|deletingLastPathComponent\(\))\.appending\(path: "([A-Z][A-Za-z .]+)""#, as: (Substring, Substring).self)).map { String($0.1) })
-        let filesThatStay: Set = ["Models", "Seal", "Devices.json", "MacPassword", "ChatGPT plan", "Samantha", "Applications"], within: Set = ["SetAside.json"]
+        let filesThatStay: Set = ["Models", "Seal", "Devices.json", "MacPassword", "ChatGPT plan", "Grok Build", "Samantha", "Applications"], within: Set = ["SetAside.json"]
         #expect(files.isSuperset(of: OwnData.temporary.stores) && files.subtracting(OwnData.temporary.stores).subtracting(within).isSubset(of: filesThatStay), "\(files.sorted())")
     }
 

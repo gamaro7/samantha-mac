@@ -23,7 +23,7 @@ enum FaceTalkBench {
             try? FileManager.default.removeItem(at: folder)
         }
         own.use(#"{"isRemoteOn":false,"hasChimes":false,"wakesByName":true,"faceAfter":300}"#)
-        try own.use(Connections.hers(options))
+        try await own.use(Connections.hers(options))
         let app = try await FaceBench.launch(Calculator.bundle), about = options.string("talk", "")
         defer { app.terminate() }
         let window = try await FaceBench.shown(app)

@@ -25,25 +25,45 @@ public struct LocalModel: Codable, Equatable, Sendable {
 
 public struct Connection: Codable, Equatable, Sendable {
     public enum Provider: String, Codable, CaseIterable, Sendable {
-        case local, claude, claudePlan, deepSeek, openAI, chatGPT = "chatGPTPlan", venice
+        case local, claude, claudePlan, deepSeek, grok, grokPlan, openAI, chatGPT = "chatGPTPlan", venice
 
-        public static let cloud: [[Provider]] = [[.claude, .claudePlan], [.deepSeek], [.openAI, .chatGPT], [.venice]]
+        public static let cloud: [[Provider]] = [[.claude, .claudePlan], [.deepSeek], [.grok, .grokPlan], [.openAI, .chatGPT], [.venice]]
         public static let rows = [[.local]] + cloud
 
         public var plan: Plan? {
             switch self {
             case .claudePlan: .claude
             case .chatGPT: .chatGPT
-            case .local, .claude, .deepSeek, .openAI, .venice: nil
+            case .grokPlan: .grok
+            case .local, .claude, .deepSeek, .grok, .openAI, .venice: nil
             }
         }
 
         package var start: Lineup? {
             switch self {
             case .claude, .claudePlan: ClaudeBrain.start
+            case .grok, .grokPlan: Grok.start
             case .openAI, .chatGPT: OpenAIBrain.start
             case .venice: Venice.start
             case .local, .deepSeek: nil
+            }
+        }
+
+        package func program(in folder: URL, home: URL = .homeDirectory) -> PlanProgram? {
+            let file: URL? = switch self {
+            case .claudePlan: ClaudeCode.find(in: home)
+            case .grokPlan: GrokBuild.find(in: home)
+            case .local, .claude, .deepSeek, .grok, .openAI, .chatGPT, .venice: nil
+            }
+            return file.map { PlanProgram(file: $0, folder: folder) }
+        }
+
+        package func programState(in folder: URL) async -> PlanProgram.State? {
+            let program = program(in: folder)
+            return switch self {
+            case .claudePlan: await ClaudeCode.state(of: program?.file)
+            case .grokPlan: await GrokBuild.state(of: program)
+            case .local, .claude, .deepSeek, .grok, .openAI, .chatGPT, .venice: nil
             }
         }
 
@@ -89,6 +109,8 @@ public struct Connection: Codable, Equatable, Sendable {
         case .claude: "claude-api-key"
         case .claudePlan: "claude-plan"
         case .deepSeek: "deepseek-api-key"
+        case .grok: "grok-api-key"
+        case .grokPlan: "grok-plan"
         case .openAI: "openai-api-key"
         case .chatGPT: "chatgpt-plan"
         case .venice: "venice-api-key"
@@ -100,16 +122,19 @@ public struct Connection: Codable, Equatable, Sendable {
         switch provider {
         case .claude, .claudePlan: ClaudeBrain.endpoint
         case .deepSeek: CompatibleBrain.Server.deepSeek.base
+        case .grok, .grokPlan: Grok.base
         case .openAI, .chatGPT: OpenAIBrain.base
         case .venice: Venice.base
         case .local: (local ?? LocalModel(name: "")).server
         }
     }
 
-    package func offered(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil) async throws -> Offered {
+    package func offered(key: String?, chatGPT: ChatGPTPlan? = nil, program: PlanProgram? = nil) async throws -> Offered {
         switch provider {
         case .claude: try await ClaudeBrain(key: key).offered()
-        case .claudePlan: ClaudeBrain.newest(try await ClaudeCode.models(of: claudeCode) + (lineup?.all ?? []) + ClaudeBrain.start.all)
+        case .claudePlan: ClaudeBrain.newest(try await ClaudeCode.models(of: program?.file) + (lineup?.all ?? []) + ClaudeBrain.start.all)
+        case .grok: try await OpenAIBrain(access: .grok(key)).offered()
+        case .grokPlan: Grok.newest(try await GrokBuild.models(of: program) + (lineup?.all ?? []) + Grok.start.all)
         case .openAI: try await OpenAIBrain(lineup: lineup, access: .key(key)).offered()
         case .chatGPT: try await chatGPT?.offered(knowing: lineup?.all ?? []) ?? Offered()
         case .venice: try await Venice.offered(key: key)
@@ -117,10 +142,12 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
-    package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, claudeCode: URL? = nil, temperature: Double? = nil) -> any Brain {
+    package func brain(key: String?, chatGPT: ChatGPTPlan? = nil, program: PlanProgram? = nil, temperature: Double? = nil) -> any Brain {
         switch provider {
         case .claude: ClaudeBrain(level: level, lineup: used ?? ClaudeBrain.start, key: key)
-        case .claudePlan: ClaudeCodeBrain(level: level, lineup: used ?? ClaudeBrain.start, program: claudeCode)
+        case .claudePlan: ClaudeCodeBrain(level: level, lineup: used ?? ClaudeBrain.start, program: program?.file)
+        case .grok: OpenAIBrain(level: level, lineup: used, access: .grok(key))
+        case .grokPlan: GrokBuildBrain(level: level, lineup: used ?? Grok.start, program: program)
         case .deepSeek: CompatibleBrain(.deepSeek, level: level, key: key, temperature: temperature)
         case .openAI: OpenAIBrain(level: level, lineup: used, access: .key(key))
         case .chatGPT: chatGPT?.brain(level: level, lineup: model.map(Lineup.init) ?? lineup) ?? NoAI()

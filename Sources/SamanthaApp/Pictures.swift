@@ -61,7 +61,7 @@ package enum Pictures {
         return [
             ("busy", AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.openAI), problem: AISettings.describe(BrainError.keyRejected))),
             ("plan", AISettings(picture: Connection(.chatGPT), connected: [.openAI, .chatGPT], planAccount: "amy@example.com")),
-            ("claude", AISettings(picture: nil, connected: [], draft: Connection(.claude), claudeCode: .usesPlan)),
+            ("claude", AISettings(picture: nil, connected: [], draft: Connection(.claude), programs: [.claude: .usesPlan])),
             ("local", AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.local), localModels: ["qwen3.5:9b", "gemma4:e4b"])),
             ("own", AISettings(picture: Connection(.local, local: own), connected: [.local], offered: [.own(own.name)])),
             ("trying", AISettings(picture: inUse, connected: connected, offered: offered, trying: opus)),

@@ -88,6 +88,7 @@ public enum Thought: Equatable, Sendable {
     case words(String, field: String)
     case claude(String)
     case openAI(String)
+    case grok(String)
 }
 
 public enum BrainEvent: Equatable, Sendable {
@@ -99,7 +100,7 @@ public enum BrainEvent: Equatable, Sendable {
 }
 
 public enum Plan: String, Codable, Sendable {
-    case claude = "Claude", chatGPT = "ChatGPT"
+    case claude = "Claude", chatGPT = "ChatGPT", grok = "Grok"
 }
 
 public enum BrainError: Error, Equatable, Sendable {

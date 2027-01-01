@@ -4,7 +4,6 @@ enum Venice {
     static let base = URL(string: "https://api.venice.ai/api/v1")!
     static let start = Lineup(CloudModel(id: "deepseek-v4-1-flash-1214-unrestricted", name: "DeepSeek V4.1 Flash 1214 Unrestricted", levels: ["low", "high", "max"], alwaysThinks: false, marks: [.isPrivate, .isUncensored]))
     private static let plain = "DeepSeek Flash"
-    private static let efforts = ["minimal", "low", "medium", "high", "xhigh", "max"]
 
     static func offered(key: String?, events: EventStream = EventStream()) async throws -> Offered {
         guard key != nil else { throw BrainError.notConnected }
@@ -36,7 +35,7 @@ enum Venice {
             about["availableContextTokens"] as? Int ?? 0 >= LocalModel.leastContext
         else { return nil }
 
-        let name = (about["name"] as? String ?? id).replacing(" E2EE", with: ""), offered = can["reasoningEffortOptions"] as? [String] ?? [], levels = efforts.filter(offered.contains)
+        let name = (about["name"] as? String ?? id).replacing(" E2EE", with: ""), offered = can["reasoningEffortOptions"] as? [String] ?? [], levels = CloudModel.efforts.filter(offered.contains)
         let privacy: CloudModel.Mark = about["privacy"] as? String != "private" ? .isAnonymized : has("supportsTeeAttestation", in: can) || has("supportsE2EE", in: can) ? .isSealed : .isPrivate
         let isUncensored = has("uncensored", in: about) || name.contains(/uncensored|unrestricted|abliterat|obliterat|heretic/.ignoresCase())
         return CloudModel(

@@ -157,7 +157,7 @@ struct ProviderRow: View {
     @ViewBuilder private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let planned, let plan = planned.plan, group.connected.isEmpty || ai.draft?.provider == planned {
-                planField(plan)
+                planField(planned, plan)
                 if group.connected.isEmpty { Divider() }
             }
             if group.connected.isEmpty || ai.draft?.provider == keyed {
@@ -175,21 +175,22 @@ struct ProviderRow: View {
         }
     }
 
-    private func planField(_ plan: Plan) -> some View {
+    private func planField(_ provider: Connection.Provider, _ plan: Plan) -> some View {
         LabeledContent {
-            switch (plan, ai.claudeCode) {
-            case (.chatGPT, _): Button("Continue with ChatGPT") { ai.signIn() }.buttonStyle(.borderedProminent).tint(.black).disabled(ai.isChecking)
-            case (.claude, .usesPlan): Button("Use this plan") { ai.useClaudePlan() }.buttonStyle(.borderedProminent).disabled(ai.isChecking)
-            case (.claude, .signedOut): Button("Open Terminal") { NSWorkspace.shared.open(URL(filePath: "/System/Applications/Utilities/Terminal.app")) }
-            case (.claude, .missing): Link("How to install", destination: ProviderGroup.installingClaudeCode)
-            case (.claude, .usesKey): EmptyView()
-            }
+            if let program = plan.program {
+                switch ai.programs[plan] {
+                case .usesPlan: Button("Use this plan") { ai.usePlan(provider) }.buttonStyle(.borderedProminent).disabled(ai.isChecking)
+                case .signedOut, .otherBuild: Button("Open Terminal") { NSWorkspace.shared.open(URL(filePath: "/System/Applications/Utilities/Terminal.app")) }
+                case .missing: if let page = program.installing { Link("How to install", destination: page) }
+                case .usesKey, nil: EmptyView()
+                }
+            } else { Button("Continue with ChatGPT") { ai.signIn() }.buttonStyle(.borderedProminent).tint(.black).disabled(ai.isChecking) }
         } label: {
             Text("Your \(plan.rawValue) plan")
             Text(group.aboutPlan(plan)).fixedSize(horizontal: false, vertical: true)
         }
-        .task { await ai.findClaudeCode() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await ai.findClaudeCode() } }
+        .task { await ai.findProgram(of: provider) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await ai.findProgram(of: provider) } }
     }
 
     private var keyField: some View {

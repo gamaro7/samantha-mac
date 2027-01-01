@@ -180,7 +180,7 @@ private let done = "data: [DONE]\n\n"
 
     @Test func withoutAKeyNothingIsSent() async {
         for provider in Connection.Provider.allCases {
-            #expect(await collect(CurrentBrain(Connection(provider).brain(key: nil))).error == (provider == .claudePlan ? .signedOut(.claude) : .notConnected), "\(provider)")
+            #expect(await collect(CurrentBrain(Connection(provider).brain(key: nil))).error == ([.claudePlan, .grokPlan].contains(provider) ? provider.plan.map(BrainError.signedOut) : .notConnected), "\(provider)")
         }
     }
 

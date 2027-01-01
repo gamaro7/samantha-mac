@@ -20,12 +20,14 @@ package struct PlanRequest: Codable, Equatable, Sendable {
 
 struct OpenAIBrain: Brain {
     enum Access: Sendable {
-        case key(String?), plan(ChatGPTPlan, PlanRequest)
+        case key(String?), plan(ChatGPTPlan, PlanRequest), grok(String?)
+
+        var base: URL { if case .grok = self { Grok.base } else { OpenAIBrain.base } }
 
         func bearer() async throws -> String {
             switch self {
-            case .key(nil): throw BrainError.notConnected
-            case .key(let key?): return key
+            case .key(nil), .grok(nil): throw BrainError.notConnected
+            case .key(let key?), .grok(let key?): return key
             case .plan(let plan, _): return try await Self.asked { try await plan.bearer() }
             }
         }
@@ -57,16 +59,28 @@ struct OpenAIBrain: Brain {
 
     init(level: String? = nil, lineup: Lineup? = nil, events: EventStream, access: Access) {
         (self.level, self.events, self.access) = (level, events, access)
-        self.lineup = if let lineup { lineup } else if case .plan(_, let request) = access { request.lineup } else { Self.start }
+        self.lineup = lineup ?? {
+            switch access {
+            case .key: Self.start
+            case .plan(_, let request): request.lineup
+            case .grok: Grok.start
+            }
+        }()
     }
 
     private var request: PlanRequest? { if case .plan(_, let request) = access { request } else { nil } }
+    private var isGrok: Bool { access.base == Grok.base }
 
     func prepare(instructions: String, tools: Toolset?) async throws { _ = try await listed() }
 
-    private func listed() async throws -> Data { try await events.check(EventStream.request(Self.base.appending(path: "models"), key: access.bearer()), failure: CompatibleBrain.failure) }
+    private func listed() async throws -> Data { try await events.check(EventStream.request(access.base.appending(path: isGrok ? "language-models" : "models"), key: access.bearer()), failure: failure) }
 
-    func offered() async throws -> Offered { Self.offered(CloudModel.fields(in: try await listed()).compactMap { $0["id"] as? String }, knowing: lineup.all) }
+    private func failure(_ status: Int, _ body: Data, _ response: HTTPURLResponse) -> BrainError { isGrok ? Grok.failure(status, body, response) : CompatibleBrain.failure(status, body, response) }
+
+    func offered() async throws -> Offered {
+        let listed = try await listed()
+        return isGrok ? Grok.offered(in: listed) : Self.offered(CloudModel.fields(in: listed).compactMap { $0["id"] as? String }, knowing: lineup.all)
+    }
 
     private static var named: Regex<(Substring, Substring, Substring)> { /gpt-(\d+(?:\.\d+)?)-([a-z]+)/ }
 
@@ -87,7 +101,7 @@ struct OpenAIBrain: Brain {
             var reply = Tools.Reply(usesTools: input.tools != nil), letters = 0
             let mostLetters = request.map { _ in 4 * longest(input) } ?? .max
             defer { continuation.yield(reply.pause()) }
-            try await send(EventStream.request(Self.base.appending(path: "responses"), body(input), key: nil)) { event in
+            try await send(EventStream.request(access.base.appending(path: "responses"), body(input), key: nil)) { event in
                 let item = event["item"] as? [String: Any] ?? [:], response = event["response"] as? [String: Any] ?? [:]
                 if let spent = response["usage"] as? [String: Any] {
                     continuation.yield(reply.pause())
@@ -102,7 +116,7 @@ struct OpenAIBrain: Brain {
                     guard let words = event["delta"] as? String, !words.isEmpty else { break }
                     continuation.yield(reply.speak(words))
                 case "response.output_item.done":
-                    if item["type"] as? String == "reasoning" { continuation.yield(.thought(.openAI(Tools.json(item)))) }
+                    if item["type"] as? String == "reasoning" { continuation.yield(.thought(isGrok ? .grok(Tools.json(item)) : .openAI(Tools.json(item)))) }
                     let isWholeCall = item["type"] as? String == "function_call" && item["status"] as? String != "incomplete"
                     let call = Tools.Call(name: item["name"] as? String ?? "", arguments: item["arguments"] as? String ?? "")
                     continuation.yield(isWholeCall ? reply.act(call) : reply.pause())
@@ -140,9 +154,9 @@ struct OpenAIBrain: Brain {
         }
         let bearer = try await access.bearer()
         do {
-            try await events.run(signed(bearer), failure: CompatibleBrain.failure, handle: handle)
+            try await events.run(signed(bearer), failure: failure, handle: handle)
         } catch BrainError.keyRejected {
-            try await events.run(signed(access.bearer(replacing: bearer)), failure: CompatibleBrain.failure, handle: handle)
+            try await events.run(signed(access.bearer(replacing: bearer)), failure: failure, handle: handle)
         }
     }
 
@@ -152,7 +166,7 @@ struct OpenAIBrain: Brain {
 
     func body(_ asked: TurnInput) -> [String: Any] {
         let (model, level) = lineup.choice(asked, chosen: level), tools = asked.tools.map(Tools.openAI)
-        var input: [[String: Any]] = [["role": "developer", "content": asked.instructions]], listed = tools
+        var input: [[String: Any]] = [["role": isGrok ? "system" : "developer", "content": asked.instructions]], listed = tools
         if let tools, let place = request?.tools {
             let group: [String: Any] = ["type": "namespace", "name": "functions", "description": "What you can do on this Mac", "tools": tools]
             listed = place == .group ? [group] : nil
@@ -161,7 +175,12 @@ struct OpenAIBrain: Brain {
         for turn in Tools.turns(asked) {
             switch turn {
             case .assistant(let spoken, let uses, let thoughts):
-                input += thoughts.compactMap { if case .openAI(let item) = $0 { Tools.fields(item) } else { nil } }
+                input += thoughts.compactMap { thought in
+                    switch thought {
+                    case .openAI(let item) where !isGrok, .grok(let item) where isGrok: Tools.fields(item)
+                    default: nil
+                    }
+                }
                 if !spoken.isEmpty { input.append(["role": "assistant", "content": spoken]) }
                 input += uses.map { ["type": "function_call", "call_id": $0.id, "name": $0.name, "arguments": Tools.json($0.input)] }
             case .user(let text, let answers, let screenshot):
@@ -175,6 +194,7 @@ struct OpenAIBrain: Brain {
             "reasoning": ["effort": level ?? request?.effort ?? "none"],
         ]
         if request == nil { body["max_output_tokens"] = longest(asked) }
+        if isGrok { body["include"] = ["reasoning.encrypted_content"] }
         if let listed { body["tools"] = listed }
         if asked.mustAnswer { body["tool_choice"] = "none" }
         return body

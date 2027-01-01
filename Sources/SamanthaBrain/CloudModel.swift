@@ -13,10 +13,16 @@ public struct CloudModel: Codable, Hashable, Sendable {
 
     package var title: String { ([name] + (marks ?? []).map(\.rawValue)).joined(separator: " · ") }
 
+    static let efforts = ["minimal", "low", "medium", "high", "xhigh", "max"]
+    private static let early: Set<Substring> = ["Preview", "Beta"]
+
     private var words: [Substring] { name.split { " -()".contains($0) } }
+    private var released: String { words.filter { !Self.early.contains($0) }.joined(separator: " ") }
+
+    var isEarly: Bool { words.contains(where: Self.early.contains) }
 
     var kind: String {
-        let kept = words.filter { !["Preview", "Beta"].contains($0) && $0.wholeMatch(of: /[A-Za-z]?\d+(\.\d+)*/) == nil }
+        let kept = words.filter { !Self.early.contains($0) && $0.wholeMatch(of: /[A-Za-z]?\d+(\.\d+)*/) == nil }
         return kept.map { $0.replacing(/^([A-Za-z]{2,})\d+(\.\d+)*$/) { String($0.output.1) } }.joined(separator: " ")
     }
 
@@ -33,7 +39,10 @@ public struct CloudModel: Codable, Hashable, Sendable {
 
     static func fields(in listed: Data) -> [[String: Any]] { (try? JSONSerialization.jsonObject(with: listed) as? [String: Any])?["data"] as? [[String: Any]] ?? [] }
 
-    func isBefore(_ other: CloudModel) -> Bool { name.compare(other.name, options: .numeric) == .orderedAscending }
+    func isBefore(_ other: CloudModel) -> Bool {
+        let order = released.compare(other.released, options: .numeric)
+        return order == .orderedSame ? isEarly && !other.isEarly : order == .orderedAscending
+    }
 
     static func newestOfEachKind(_ all: [CloudModel], isOlder: (CloudModel, CloudModel) -> Bool = { $0.isBefore($1) }) -> [CloudModel] {
         Array(Dictionary(all.map { ([$0.kind, $0.marks?.contains(.isSealed) == true ? "TEE" : ""], $0) }) { isOlder($0, $1) ? $1 : $0 }.values)

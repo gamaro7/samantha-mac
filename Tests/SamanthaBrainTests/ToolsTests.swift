@@ -131,19 +131,21 @@ import Testing
     }
 
     @Test func whatSheThoughtGoesBackWithHerStepToTheAIThatThoughtIt() throws {
-        let block = #"{"signature":"c2ln","thinking":"hm","type":"thinking"}"#, item = #"{"encrypted_content":"ZW5j","id":"rs_1","summary":[],"type":"reasoning"}"#
+        let block = #"{"signature":"c2ln","thinking":"hm","type":"thinking"}"#, item = #"{"encrypted_content":"ZW5j","id":"rs_1","summary":[],"type":"reasoning"}"#, own = item.replacing("rs_1", with: "rs_2")
         func body(_ brain: (TurnInput) -> [String: Any], _ thoughts: Thought...) -> [[String: Any]] {
             let input = TurnInput(instructions: "fixed", history: [.init(.user, "a"), .init(.assistant, "press #3", thoughts: thoughts)], text: "now", tools: .mac), body = brain(input)
             return (body["messages"] ?? body["input"]) as? [[String: Any]] ?? []
         }
-        let all: [Thought] = [.words("first", field: "reasoning_content"), .claude(block), .openAI(item)]
-        let deepSeek = body(CompatibleBrain(.deepSeek, key: nil).body, all[0], all[1], all[2])[2]
+        let all: [Thought] = [.words("first", field: "reasoning_content"), .claude(block), .openAI(item), .grok(own)]
+        let deepSeek = body(CompatibleBrain(.deepSeek, key: nil).body, all[0], all[1], all[2], all[3])[2]
         #expect(deepSeek["reasoning_content"] as? String == "first" && deepSeek["tool_calls"] != nil)
         #expect(body(CompatibleBrain(.deepSeek, key: nil).body, .words("one", field: "reasoning"), .words("two", field: "reasoning"))[2]["reasoning"] as? String == "onetwo")
-        let claude = try #require(body(ClaudeBrain(level: "low", key: nil).body, all[0], all[1], all[2])[1]["content"] as? [[String: Any]])
+        let claude = try #require(body(ClaudeBrain(level: "low", key: nil).body, all[0], all[1], all[2], all[3])[1]["content"] as? [[String: Any]])
         #expect(claude.map { $0["type"] as? String } == ["thinking", "tool_use"] && Tools.json(claude[0]) == block)
-        let openAI = body(OpenAIBrain(access: .key(nil)).body, all[0], all[1], all[2])
-        #expect(openAI.map { $0["type"] as? String } == [nil, nil, "reasoning", "function_call", "function_call_output", nil] && Tools.json(openAI[2]) == item)
+        for (access, kept) in [(OpenAIBrain.Access.key(nil), item), (.grok(nil), own)] {
+            let sent = body(OpenAIBrain(access: access).body, all[0], all[1], all[2], all[3])
+            #expect(sent.map { $0["type"] as? String } == [nil, nil, "reasoning", "function_call", "function_call_output", nil] && Tools.json(sent[2]) == kept)
+        }
     }
 
     @Test(arguments: [

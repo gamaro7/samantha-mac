@@ -129,7 +129,7 @@ struct BackupExport: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let forgotten = "Without this password nobody can open the backup, and nobody can bring the password back."
-    private static let leftOut = "Not in the file: your passkeys, this Mac’s password, your Claude and ChatGPT plans, and what macOS allows."
+    private static let leftOut = "Not in the file: your passkeys, this Mac’s password, your Claude, Grok and ChatGPT plans, and what macOS allows."
 
     var body: some View {
         BackupSheet(title: "Export a backup", isBusy: keeper.isBusy) {

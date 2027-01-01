@@ -40,7 +40,7 @@ Keep Samantha on a Mac that stays on, like a Mac mini. Talk to her in the room, 
 
 With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.
 
-If your Mac can't run one, we recommend [Venice](https://venice.ai). Its private models keep nothing you say, and the others never see your account. Or use your ChatGPT or Claude plan, or your own key for Claude, DeepSeek or OpenAI.
+If your Mac can't run one, we recommend [Venice](https://venice.ai). Its private models keep nothing you say, and the others never see your account. Or use your ChatGPT, Claude or Grok plan, or your own key for Claude, DeepSeek, Grok or OpenAI.
 
 <p align="center">
   <img src="docs/images/own-ai-at-home.webp" width="100%" alt="With your passkey, a phone, a tablet and another computer reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
@@ -91,7 +91,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 1. **Character.** Samantha, Jarvis or Alfred, and your name.
 2. **Permissions.** Microphone, Accessibility and Screen Recording. She works only with all three allowed, and Screen Recording may need her reopened. **Notifications** are optional, for reminders while the Mac is locked. On macOS 27, Accessibility is called **Device Control and Data Access**. From 27.3 it's **System & App Protection Override**: click **+**, choose Samantha, then **Override System Protections**. **Open at login** is here too.
 3. **Ears and voice.** About 920 MB, once. The first start takes a few minutes.
-4. **Your AI.** A model on your Mac, your ChatGPT or Claude plan, an API key, or skip: instant commands work without it.
+4. **Your AI.** A model on your Mac, your ChatGPT, Claude or Grok plan, an API key, or skip: instant commands work without it.
 5. **Remote.** Optional, on macOS 26 or later. Add a passkey to use her from a browser. See [Remote](#remote).
 6. **How to talk to her.** A short guide, kept under **Help**.
 
@@ -120,10 +120,11 @@ In Settings, **AI**, your own model is under **On this Mac**, and the others are
 | Your own model | | | Any on your server that passes the test | The ones it has | No key. [ollama.com](https://ollama.com/download) |
 | Claude | The newest Haiku | The newest Sonnet | The newest Haiku, Sonnet, Opus and Fable your account has | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | DeepSeek | DeepSeek Flash | DeepSeek Flash | None, as only this one reads pictures | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| Grok | The newest Grok | The same | Every Grok your account has that reads pictures and can think | Low, Medium, High, Extra high | [console.x.ai](https://console.x.ai/team/default/api-keys) |
 | OpenAI | The newest Luna | The newest Terra | The newest Luna, Terra, Sol, Astra and other kinds of the newest GPT your account has | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
 | Venice | The newest DeepSeek Flash Unrestricted | The same | The newest of each kind that reads pictures and uses tools, from A to Z | The ones the model has | [venice.ai](https://venice.ai/settings/api) |
 
-Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatGPT plan that doesn't list one of these models gets the first one it lists.
+Claude, Grok and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatGPT plan that doesn't list one of these models gets the first one it lists.
 
 **Venice.** [Venice](https://venice.ai) runs models of many makers. The list and the labels come from Venice each time you open Settings, without older versions and models it is about to retire:
 
@@ -136,9 +137,9 @@ Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatG
 
 **Model.** **Automatic** suits most people, and always moves to the newest models by itself, without an update of Samantha. While she runs, she asks your AI for its list once an hour. A newer model gets a short test first: typing a code word from a made-up screenshot into a search field. If it doesn't pass, the one before stays in use, and she tries again a day later. The test uses a little of your plan or credit.
 
-A model you choose does everything, with thinking on or off, once it passes the same test. It stays yours when a newer one comes out, and the list then shows the newest beside it. A Claude plan follows the models your Claude Code knows, so keep that up to date.
+A model you choose does everything, with thinking on or off, once it passes the same test. It stays yours when a newer one comes out, and the list then shows the newest beside it. A Claude or Grok plan follows the models your Claude Code or Grok Build knows, so keep that up to date.
 
-**Thinking.** Off is fastest and suits most requests. If the model can think, she still turns it on, at Low, from the third step of a task until it is done, or already before she asks you something in it or wants your yes. A model on your own Mac only does after two failed steps. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus and GPT Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
+**Thinking.** Off is fastest and suits most requests. If the model can think, she still turns it on, at Low, from the third step of a task until it is done, or already before she asks you something in it or wants your yes. A model on your own Mac only does after two failed steps. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus, GPT Sol and Grok. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
 
 **Your ChatGPT plan**
 
@@ -149,6 +150,17 @@ In Settings, **AI**, choose **Connect** next to **OpenAI**, then **Continue with
 It works through [Claude Code](https://code.claude.com/docs/en/setup#install-claude-code), installed on this Mac and signed in with your plan. Then choose **Connect** next to **Claude**, and **Use this plan**. Samantha starts Claude Code without its own tools and gives it everything as plain text, so it opens no files and can only suggest steps, and each passes the safety gate. It has to be version 2.1.296 or later. If it is signed in with an API key instead, she doesn't use it as a plan.
 
 Claude Code and its use with other apps follow [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance), which can change.
+
+<a id="your-grok-plan"></a>**Your Grok plan**
+
+It works through the stable build of [Grok Build](https://docs.x.ai/build/overview), version 1.0.116 or later, installed on this Mac and signed in with your plan:
+
+```bash
+curl -fsSL https://x.ai/cli/install.sh | bash
+grok
+```
+
+Then choose **Connect** next to **Grok**, and **Use this plan**. If yours is the unified build, `grok update --legacy-stable` switches to the stable one. Samantha starts Grok Build without its own tools, away from your own sessions and settings, so it opens no files and can only suggest steps, and each passes the safety gate. Its copy of what you ask is deleted after each answer.
 
 **A model on your Mac**
 
@@ -462,7 +474,7 @@ Settings, **Privacy** sets how long history is kept, and can turn history or mem
 - **Without one**, anyone with the file can read it, and your AI keys are left out.
 - **Importing replaces** what is on the Mac, and never mixes the two. What it replaced is kept for 7 days, with **Undo…**.
 - **You turn on again** what lets her do more than this Mac allows: active routines, sending without asking, Terminal commands, Remote, and a model on another computer.
-- **Never in the file,** even with a password: your sign-in to a Claude or ChatGPT plan, your passkeys, the Mac's password, and macOS permissions.
+- **Never in the file,** even with a password: your sign-in to a Claude, Grok or ChatGPT plan, your passkeys, the Mac's password, and macOS permissions.
 
 Only you can export or import, by hand at the Mac. On a new Mac, **Import a backup…** is on the first setup screen.
 
@@ -509,7 +521,7 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 She hears, speaks and thinks on your Mac, with your own model.
 
 <p align="center">
-  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, and then what goes to your AI leaves your Mac: Venice, whose private models keep nothing you say, or Claude, DeepSeek or OpenAI, with your plan or key.">
+  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, and then what goes to your AI leaves your Mac: Venice, whose private models keep nothing you say, or Claude, DeepSeek, Grok or OpenAI, with your plan or key.">
 </p>
 
 <details>
@@ -519,7 +531,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 - Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or Remote is connected.
 - What is in password fields, password managers and apps you exclude.
-- Your API keys and your ChatGPT sign-in, sealed by this Mac's security chip. Each goes only to its own AI. For a Claude plan, Claude Code keeps the sign-in, and Samantha never sees it.
+- Your API keys and your ChatGPT sign-in, sealed by this Mac's security chip. Each goes only to its own AI. For a Claude or Grok plan, Claude Code or Grok Build keeps the sign-in, and Samantha never sees it.
 - Your history, notes, schedule, what she learned and settings, apart from the parts below. A backup is written only where you save it.
 - With a model on your Mac, everything a cloud AI would get, except for one of Ollama's cloud models, or a server you name on another computer.
 

@@ -19,12 +19,16 @@ enum Connections {
         return model
     }
 
-    private static let providers: [String: Connection.Provider] = ["claude": .claude, "claude-plan": .claudePlan, "deepseek": .deepSeek, "openai": .openAI, "chatgpt": .chatGPT, "venice": .venice]
+    private static let providers: [String: Connection.Provider] = ["claude": .claude, "claude-plan": .claudePlan, "deepseek": .deepSeek, "grok": .grok, "grok-plan": .grokPlan, "openai": .openAI, "chatgpt": .chatGPT, "venice": .venice]
 
-    static let plan: ChatGPTPlan = {
-        let folder = URL.applicationSupportDirectory.appending(path: "Samantha Bench", directoryHint: .isDirectory)
-        return ChatGPTPlan(store: .sealed(in: folder.appending(path: "ChatGPT plan"), by: Sealer(folder: folder)))
-    }()
+    private static let folder = URL.applicationSupportDirectory.appending(path: "Samantha Bench", directoryHint: .isDirectory)
+
+    static func signedIn(_ provider: Connection.Provider) async throws -> PlanProgram {
+        guard let program = provider.program(in: folder), await provider.programState(in: folder) == .usesPlan else { throw BenchError("Connect your \(provider.name) in Samantha's AI settings first, to see what it needs") }
+        return program
+    }
+
+    static let plan = ChatGPTPlan(store: .sealed(in: folder.appending(path: "ChatGPT plan"), by: Sealer(folder: folder)))
 
     static func server(_ options: Options) -> URL? { providers[options.string("connection", "")].map { Connection($0).server } }
 
@@ -43,21 +47,21 @@ enum Connections {
         return (plan.brain(PlanRequest(quick: model, thinking: model, effort: effort, tools: tools), level: level), "ChatGPT plan, \(model), effort \(level ?? effort), tools \(place)")
     }
 
-    private static func cloudModel(_ options: Options, of connection: Connection, key: String? = nil, claudeCode: URL? = nil) async throws -> CloudModel? {
+    private static func cloudModel(_ options: Options, of connection: Connection, key: String? = nil, program: PlanProgram? = nil) async throws -> CloudModel? {
         let name = options.string("model", "")
         guard !name.isEmpty else { return nil }
-        let offered = try await connection.offered(key: key, claudeCode: claudeCode)
+        let offered = try await connection.offered(key: key, program: program)
         guard let model = (offered.newest + offered.all).first(where: { [$0.name, $0.title, $0.id].contains(name) }) else { throw BenchError("Use --model with \(offered.newest.map(\.name).joined(separator: ", "))") }
         return model
     }
 
-    static func cloud(_ options: Options) async throws -> (connection: Connection, key: String?, claudeCode: URL?) {
-        guard let provider = providers[options.string("connection", "")], provider.start != nil, provider != .chatGPT else { throw BenchError("Use --connection claude, claude-plan, openai or venice") }
-        return provider == .claudePlan ? (Connection(provider), nil, ClaudeCode.find()) : (Connection(provider), try savedKey(provider), nil)
+    static func cloud(_ options: Options) async throws -> (connection: Connection, key: String?, program: PlanProgram?) {
+        guard let provider = providers[options.string("connection", "")], provider.start != nil, provider != .chatGPT else { throw BenchError("Use --connection claude, claude-plan, grok, grok-plan, openai or venice") }
+        return provider.plan == nil ? (Connection(provider), try savedKey(provider), nil) : (Connection(provider), nil, provider.program(in: folder))
     }
 
     static func all(_ options: Options) async throws -> [(any Brain, name: String)] {
-        guard let provider = providers[options.string("connection", "")], provider.plan == nil else { throw BenchError("Use --model all with --connection claude, openai or venice") }
+        guard let provider = providers[options.string("connection", "")], provider.plan == nil else { throw BenchError("Use --model all with --connection claude, grok, openai or venice") }
         let key = try savedKey(provider)
         return try await Connection(provider).offered(key: key).newest.map { model in
             let connection = Connection(provider, model: model)
@@ -72,14 +76,13 @@ enum Connections {
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
         }
         if chosen == "chatgpt" { return try planBrain(options, level: level) }
-        if chosen == "claude-plan" {
-            guard let program = ClaudeCode.find(), await ClaudeCode.state(of: program) == .usesPlan else { throw BenchError("Install Claude Code and sign in to it with a plan") }
-            let connection = Connection(.claudePlan, level: level, model: try await cloudModel(options, of: Connection(.claudePlan), claudeCode: program))
-            return (connection.brain(key: nil, claudeCode: program), "Claude plan, \(connection.model?.name ?? "automatic"), thinking \(connection.level ?? "off")")
+        if let provider = providers[chosen], provider.plan != nil {
+            let program = try await signedIn(provider), connection = Connection(provider, level: level, model: try await cloudModel(options, of: Connection(provider), program: program))
+            return (connection.brain(key: nil, program: program), "\(provider.name), \(connection.model?.name ?? "automatic"), thinking \(connection.level ?? "off")")
         }
         var local = chosen == "local" ? try localModel(options) : nil
         if let model = local { local?.levels = await LocalTrial.levels(of: model) }
-        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, claude-plan, deepseek, openai, venice, chatgpt, local or fake") }
+        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, claude-plan, deepseek, grok, grok-plan, openai, venice, chatgpt, local or fake") }
         let key = provider == .local ? nil : try savedKey(provider)
         let connection = Connection(provider, level: level, local: local, model: provider == .local ? nil : try await cloudModel(options, of: Connection(provider), key: key))
         guard level == nil || connection.level == level else { throw BenchError("Use --thinking with \((["off"] + connection.levels).joined(separator: ", "))") }

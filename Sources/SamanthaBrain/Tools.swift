@@ -188,7 +188,11 @@ enum Tools {
     }
 
     static func mcp(_ tools: Toolset) -> [[String: Any]] {
-        offered(tools).map { ["name": $0.name, "description": $0.about, "inputSchema": schema($0), "_meta": ["anthropic/alwaysLoad": true]] }
+        listed(tools).map { $0.merging(["_meta": ["anthropic/alwaysLoad": true]]) { $1 } }
+    }
+
+    static func listed(_ tools: Toolset) -> [[String: Any]] {
+        offered(tools).map { ["name": $0.name, "description": $0.about, "inputSchema": schema($0)] }
     }
 
     static func json(_ value: [String: Any]) -> String {

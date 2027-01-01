@@ -18,7 +18,7 @@ enum ReminderBench {
             try? FileManager.default.removeItem(at: folder)
         }
         own.use(#"{"isRemoteOn":false,"hasFace":false,"wakesByName":true}"#)
-        if only.isEmpty || ["voice", "routine"].contains(only) { try own.use(Connections.hers(options)) }
+        if only.isEmpty || ["voice", "routine"].contains(only) { try await own.use(Connections.hers(options)) }
         for part in ["voice", "routine"] where only.isEmpty || only == part { try await launch(part, own, folder) }
         if only == "missing" { try await launch(only, own, folder) }
         guard !["voice", "routine", "missing"].contains(only), try await mayShow() else { return }

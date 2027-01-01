@@ -13,7 +13,7 @@ final class AISettings {
     private(set) var problem: String?
     private(set) var isChecking = false
     private(set) var planAccount: String?
-    private(set) var claudeCode = ClaudeCode.State.missing
+    private(set) var programs: [Plan: PlanProgram.State] = [:]
     private(set) var signInPage: URL?
     private(set) var trying: ModelChoice?
     private(set) var modelProblem: String?
@@ -35,23 +35,26 @@ final class AISettings {
 
     init(
         picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection? = nil, problem: String? = nil, localModels: [String] = [], planAccount: String? = nil,
-        claudeCode: ClaudeCode.State = .missing, offered: [ModelChoice] = [], trying: ModelChoice? = nil, modelProblem: String? = nil
+        programs: [Plan: PlanProgram.State] = [:], offered: [ModelChoice] = [], trying: ModelChoice? = nil, modelProblem: String? = nil
     ) {
         settings = UserDefaults()
         keys = SavedKeys(settings: settings, folder: .temporaryDirectory)
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
-        (self.localModels, self.planAccount, self.claudeCode, local) = (localModels, planAccount, claudeCode, connection?.local)
+        (self.localModels, self.planAccount, self.programs, local) = (localModels, planAccount, programs, connection?.local)
         (self.offered, offeredBy, self.trying, self.modelProblem) = (offered, source, trying, modelProblem)
     }
 
     init(settings: UserDefaults = .standard, folder: URL) {
         let keys = SavedKeys(settings: settings, folder: folder)
         (self.settings, self.keys) = (settings, keys)
+        GrokBuild.tidy(in: folder)
         let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }.flatMap { $0.provider != .local || $0.local?.context != nil ? $0 : nil }
         connection = saved
         local = settings.data(forKey: Self.localKey).flatMap { try? JSONDecoder().decode(LocalModel.self, from: $0) }
         brain = CurrentBrain(saved.map { keys.brain(for: $0) } ?? NoAI())
     }
+
+    func quit() { GrokBuild.quit(in: keys.folder) }
 
     var quickBrain: (any Brain)? { connection.map { keys.brain(for: $0.thinking(nil)) } }
 
@@ -64,14 +67,17 @@ final class AISettings {
         planAccount = connected.contains(.chatGPT) ? keys.chatGPT.email : nil
     }
 
-    func findClaudeCode() async { claudeCode = await ClaudeCode.state() }
+    func findProgram(of provider: Connection.Provider) async {
+        guard let plan = provider.plan else { return }
+        programs[plan] = await provider.programState(in: keys.folder)
+    }
 
     private func has(_ provider: Connection.Provider) -> Bool {
         switch provider {
         case .local: local?.context != nil
         case .chatGPT: leaving == nil && keys.chatGPT.isConnected
-        case .claudePlan: settings.data(forKey: with(.claudePlan).keyAccount) != nil
-        case .claude, .deepSeek, .openAI, .venice: keys.key(for: with(provider)) != nil
+        case .claudePlan, .grokPlan: settings.data(forKey: with(provider).keyAccount) != nil
+        case .claude, .deepSeek, .grok, .openAI, .venice: keys.key(for: with(provider)) != nil
         }
     }
 
@@ -306,12 +312,12 @@ final class AISettings {
         throw Problem(why)
     }
 
-    func useClaudePlan() {
-        edit(.claudePlan)
+    func usePlan(_ provider: Connection.Provider) {
+        edit(provider)
         start { [self] in
-            await findClaudeCode()
-            guard claudeCode == .usesPlan else { return }
-            var plan = with(.claudePlan)
+            await findProgram(of: provider)
+            guard provider.plan.flatMap({ programs[$0] }) == .usesPlan else { return }
+            var plan = with(provider)
             plan.lineup = await newest(for: plan, of: try await keys.offered(for: plan)) { keys.brain(for: $0) }
             try await keys.brain(for: plan).check(tools: .mac)
             try Task.checkCancellation()
@@ -390,7 +396,7 @@ final class AISettings {
             settings.removeObject(forKey: Self.localKey)
             local = nil
         case .chatGPT: leavePlan()
-        case .claude, .claudePlan, .deepSeek, .openAI, .venice: keys.forget(with(provider))
+        case .claude, .claudePlan, .deepSeek, .grok, .grokPlan, .openAI, .venice: keys.forget(with(provider))
         }
         connected.remove(provider)
         if connection?.provider == provider, let other = next(after: provider) {
@@ -519,6 +525,8 @@ extension Connection.Provider {
         case .claude: "Claude"
         case .claudePlan: "Claude plan"
         case .deepSeek: "DeepSeek"
+        case .grok: "Grok"
+        case .grokPlan: "Grok plan"
         case .openAI: "OpenAI"
         case .chatGPT: "ChatGPT plan"
         case .venice: "Venice"
@@ -530,6 +538,7 @@ extension Connection.Provider {
         switch self {
         case .claude, .claudePlan: "Anthropic"
         case .deepSeek: "DeepSeek"
+        case .grok, .grokPlan: "SpaceXSI"
         case .openAI, .chatGPT: "OpenAI"
         case .venice: "Venice"
         case .local: "the model on this Mac"
@@ -540,6 +549,7 @@ extension Connection.Provider {
         switch self {
         case .claude, .claudePlan: URL(string: "https://platform.claude.com/settings/keys")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")!
+        case .grok, .grokPlan: URL(string: "https://console.x.ai/team/default/api-keys")!
         case .openAI, .chatGPT: URL(string: "https://platform.openai.com/api-keys")!
         case .venice: URL(string: "https://venice.ai/settings/api")!
         case .local: URL(string: "https://ollama.com/download")!
@@ -551,6 +561,8 @@ extension Connection.Provider {
         case .claude: URL(string: "https://platform.claude.com/settings/billing")!
         case .claudePlan: URL(string: "https://claude.ai/settings/usage")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/top_up")!
+        case .grok: URL(string: "https://console.x.ai/team/default/billing")!
+        case .grokPlan: URL(string: "https://grok.com/?_s=usage")!
         case .openAI: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
         case .chatGPT: URL(string: "https://chatgpt.com/settings/usage")!
         case .venice: keyPage

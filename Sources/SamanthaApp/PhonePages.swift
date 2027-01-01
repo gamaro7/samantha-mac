@@ -65,7 +65,7 @@ extension AppModel {
     func prepare(_ page: PhonePage) async -> PhonePage {
         guard page.pane == .ai, page.kind == "connect", let provider = Connection.Provider(rawValue: page.item) else { return page }
         if provider != .local {
-            await ai.findClaudeCode()
+            if let planned = group(of: page.item)?.planned { await ai.findProgram(of: planned) }
             return page
         }
         var page = page
@@ -229,17 +229,19 @@ extension AppModel {
 
     private func planRow(of planned: Connection.Provider, _ group: ProviderGroup) -> SettingRow? {
         guard let plan = planned.plan else { return nil }
-        let presses: [SettingRow.Press] = switch (plan, ai.claudeCode) {
-        case (.chatGPT, _): [.act("Continue with ChatGPT", next: "chatgpt") { [ai] in try await ai.signInFromADevice() }]
-        case (.claude, .usesPlan):
-            [.init(button: .init("Use this plan", next: "", isMain: true), asks: .connecting("your \(planned.name)", yes: "Use this plan")) { [ai] _ in
-                ai.useClaudePlan()
-                try await ai.finish()
-                return nil
-            }]
-        case (.claude, .missing): [.link("How to install", ProviderGroup.installingClaudeCode)]
-        case (.claude, .signedOut), (.claude, .usesKey): []
-        }
+        let presses: [SettingRow.Press]
+        if let program = plan.program {
+            presses = switch ai.programs[plan] {
+            case .usesPlan:
+                [.init(button: .init("Use this plan", next: "", isMain: true), asks: .connecting("your \(planned.name)", yes: "Use this plan")) { [ai] _ in
+                    ai.usePlan(planned)
+                    try await ai.finish()
+                    return nil
+                }]
+            case .missing: program.installing.map { [.link("How to install", $0)] } ?? []
+            case .otherBuild, .signedOut, .usesKey, nil: []
+            }
+        } else { presses = [.act("Continue with ChatGPT", next: "chatgpt") { [ai] in try await ai.signInFromADevice() }] }
         return SettingRow(PhoneSetting(.ai, "Your \(plan.rawValue) plan", note: group.aboutPlan(plan), .info), presses)
     }
 
