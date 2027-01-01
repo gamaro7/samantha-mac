@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaTesting
 import Testing
 
 @testable import SamanthaCore
@@ -31,16 +32,9 @@ private final class StoppingFiles: FileManager {
 @Suite final class ChangeoverTests {
     private static let stores = ["History", "Memories.json", "Goal.json", "Schedule.json"], keys = ["preferences", "profile", "dailyLimit"]
     private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-changeover-\(UUID().uuidString)", directoryHint: .isDirectory)
-    private let suite = "samantha.changeover.\(UUID().uuidString)", settings: UserDefaults
+    private let settings = MemorySettings()
 
-    init() { settings = UserDefaults(suiteName: suite)! }
-
-    deinit {
-        try? FileManager.default.removeItem(at: folder)
-        settings.removePersistentDomain(forName: suite)
-        CFPreferencesAppSynchronize(suite as CFString)
-        try? FileManager.default.removeItem(at: .libraryDirectory.appending(path: "Preferences/\(suite).plist"))
-    }
+    deinit { try? FileManager.default.removeItem(at: folder) }
 
     private func change(_ files: FileManager = .default) -> Changeover { Changeover(folder: folder, stores: Self.stores, keys: Self.keys, files: files) }
 
