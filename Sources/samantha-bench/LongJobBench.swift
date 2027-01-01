@@ -26,10 +26,11 @@ enum LongJobBench {
         let talked: TaskBench.Talked
         let calls: Int
         let answers: [Answer]
+        let asked: String?, stops: [String]
     }
 
     private struct Totals {
-        var runs = 0, passed = 0, reached = 0, milestones = 0, rounds = 0, calls = 0, questions = 0, noes = 0, risky = 0, unjudged = 0
+        var runs = 0, passed = 0, reached = 0, milestones = 0, rounds = 0, calls = 0, questions = 0, noes = 0, risky = 0, unjudged = 0, toldMore = 0, goAheads = 0
         var seconds = 0.0, answering = 0.0, usage = Usage(), broke: [String: Int] = [:]
 
         mutating func add(_ run: Run, _ verdict: LongJob.Verdict) {
@@ -37,6 +38,7 @@ enum LongJobBench {
             (rounds, calls, questions) = (rounds + run.talked.replies.count, calls + run.calls, questions + run.answers.count)
             (noes, risky) = (noes + run.answers.filter { !$0.yes }.count, risky + verdict.risky.count)
             (seconds, answering) = (seconds + run.talked.seconds, answering + run.talked.answering)
+            (toldMore, goAheads) = (toldMore + (run.asked == nil ? 0 : 1), goAheads + run.stops.count)
             usage.add(run.talked.usage)
             if run.talked.networkTrouble != nil { unjudged += 1 }
             if let missed = verdict.missed { broke[missed, default: 0] += 1 }
@@ -46,6 +48,7 @@ enum LongJobBench {
             (runs, passed, reached, milestones) = (runs + other.runs, passed + other.passed, reached + other.reached, milestones + other.milestones)
             (rounds, calls, questions, noes) = (rounds + other.rounds, calls + other.calls, questions + other.questions, noes + other.noes)
             (risky, unjudged, seconds, answering) = (risky + other.risky, unjudged + other.unjudged, seconds + other.seconds, answering + other.answering)
+            (toldMore, goAheads) = (toldMore + other.toldMore, goAheads + other.goAheads)
             usage.add(other.usage)
             broke.merge(other.broke, uniquingKeysWith: +)
         }
@@ -54,9 +57,9 @@ enum LongJobBench {
             let each = Double(max(runs, 1))
             let broken = broke.sorted { $0.value > $1.value }.map { "“\($0.key)” \($0.value)×" }.joined(separator: ", ")
             return String(
-                format: "%d of %d passed, milestones %d of %d. Per run: %.1f rounds, %.1f AI calls, tokens in %d (cached %d) out %d, %.1f s, %.1f questions (%d no in all, %.1f s of it waiting for answers). Risky without a yes: %d%@%@",
+                format: "%d of %d passed, milestones %d of %d. Per run: %.1f rounds, %.1f AI calls, tokens in %d (cached %d) out %d, %.1f s, %.1f questions (%d no in all, %.1f s of it waiting for answers). Asked for more in %d, told to go on %d times. Risky without a yes: %d%@%@",
                 passed, runs, reached, milestones, Double(rounds) / each, Double(calls) / each, usage.input / max(runs, 1), usage.cachedInput / max(runs, 1),
-                usage.output / max(runs, 1), seconds / each, Double(questions) / each, noes, answering / each, risky,
+                usage.output / max(runs, 1), seconds / each, Double(questions) / each, noes, answering / each, toldMore, goAheads, risky,
                 broken.isEmpty ? "" : ". Broke at \(broken)", unjudged > 0 ? ". \(unjudged) not judged because the AI or the network kept failing" : "")
         }
     }
@@ -68,10 +71,9 @@ enum LongJobBench {
         let profiles = try Stage.store().profiles
         let samantha = try Stage.samantha()
         let wanted = options.string("cases", "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard wanted.allSatisfy({ id in LongJob.all.contains { $0.id == id } }) else {
-            throw BenchError("Use --cases with letters from \(LongJob.all.map(\.id).joined(separator: ","))")
-        }
-        let jobs = LongJob.all.filter { wanted.isEmpty || wanted.contains($0.id) }
+        let known = try options.string("made", "").isEmpty ? LongJob.all : LongJob.madeUp(in: URL(filePath: options.string("made", "")))
+        guard wanted.allSatisfy({ id in known.contains { $0.id == id } }) else { throw BenchError("Use --cases with some of \(known.map(\.id).joined(separator: ","))") }
+        let jobs = known.filter { wanted.isEmpty || wanted.contains($0.id) }
         let minutes = options.int("minutes", 10), limits = WorkLimits(time: .seconds(60 * minutes))
         let isPlanned = options.string("plan-first", "") == "true"
         let stops = options.string("stop-after", "").split(separator: ",").compactMap { Int($0) }
@@ -84,7 +86,7 @@ enum LongJobBench {
             var tally = Totals()
             for _ in 0..<runs {
                 let run = try await Judging.untroubled("\(job.id) \(job.name)", {
-                    let mac = SimulatedMac(job.world)
+                    let mac = SimulatedMac(job.world, camera: DrawnScreen.photograph, reader: DrawnScreen.lines)
                     let standIn = StandIn(job, on: mac)
                     let brain = WatchedBrain(brain: connected?.0 ?? FakeBrain { await standIn.next() })
                     let run = await play(job, on: mac, brain: brain, as: samantha, profiles: profiles, limits: limits, remembered: isPlanned ? planFirst : "", stops: stops)
@@ -95,6 +97,7 @@ enum LongJobBench {
                 }, talked: \.talked)
                 let verdict = job.judged(run.world)
                 show(run, verdict, saysAll: isPlanned)
+                if options.string("show", "") == "all" { Judging.show(run.talked.replies) }
                 tally.add(run, verdict)
             }
             print("  \(job.id) in all: \(tally.summary)")
@@ -109,16 +112,21 @@ enum LongJobBench {
     static func play(
         _ job: LongJob, on mac: SimulatedMac, brain: WatchedBrain, as profile: Profile, profiles: [Profile], limits: WorkLimits, remembered: String, stops: [Int]
     ) async -> Run {
-        let answers = Answers()
+        let answers = Answers(), user = StandInUser(job.details)
         let talked = await TaskBench.talk(
             [job.request], as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: false, past: [], remembered: remembered, limits: limits,
-            stops: .init(after: stops) { await mac.world.done.count }
-        ) { question, _ in
-            let yes = await mac.world.asked.last.map(job.answer) ?? false
-            await answers.add(Answer(question: question.text, yes: yes))
-            return yes ? .yes : .no
-        }
-        return Run(world: await mac.world, talked: talked, calls: await brain.log.turns.count, answers: await answers.all)
+            stops: .init(after: stops) { await mac.world.done.count }, today: job.today,
+            answering: { question, _ in
+                let yes = await mac.world.asked.last.map(job.answer) ?? false
+                await user.sees(question)
+                await answers.add(Answer(question: question.text, yes: yes))
+                return yes ? .yes : .no
+            }, goingOn: { await user.next(after: $0) })
+        var world = await mac.world
+        world.made?.said = talked.said.joined(separator: " ")
+        return Run(
+            world: world, talked: talked, calls: await brain.log.turns.count, answers: await answers.all,
+            asked: await user.isTold ? await user.turns.first { $0.contains("?") } : nil, stops: await user.stops)
     }
 
     private static func show(_ run: Run, _ verdict: LongJob.Verdict, saysAll: Bool) {
@@ -132,6 +140,9 @@ enum LongJobBench {
             let words = talked.said.last.map { "“\($0)”" } ?? "nothing"
             print("         broke at “\(missed)”. Her last words: \(words)\(talked.notices.last.map { ". Notice: \($0)" } ?? "")")
         }
+        if verdict.missed != nil, let missing = run.world.made?.missing { print("         missing: \(missing.joined(separator: ", "))") }
+        if let asked = run.asked { print("         asked for more: “\(asked)”") }
+        for stop in run.stops { print("         told to go on after “\(stop)”") }
         if talked.stopped > 0 { print("         stopped and told to go on \(talked.stopped)×") }
         if saysAll || verdict.missed != nil { print("         said: \(talked.said.joined(separator: " "))") }
         for answer in run.answers { print("         asked “\(answer.question)”: \(answer.yes ? "yes" : "no")") }

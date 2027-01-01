@@ -16,34 +16,6 @@ enum RealErrandBench {
         Errand(name: "train", request: "On vy.no, find me a train from Oslo to Bergen", details: "One way on Friday the 12th of February 2027, in the morning, one adult"),
     ]
 
-    private actor User {
-        private static let mostGoAheads = 2
-        private let errand: Errand
-        private(set) var turns: [String] = [], cards: [String] = [], goAheads = 0
-        private var isTold = false
-
-        init(_ errand: Errand) { self.errand = errand }
-
-        func refuses(_ card: Question) -> TaskBench.Reply {
-            if !card.isOffer { cards.append(card.text) }
-            print("         card: \(card.text)")
-            return .no
-        }
-
-        func next(after said: [String]) -> String? {
-            let said = said.joined(separator: " ")
-            turns.append(said)
-            print("         she: \(said)")
-            if said.contains("Shall I go on?"), goAheads < Self.mostGoAheads {
-                goAheads += 1
-                return "Yes, go on"
-            }
-            guard said.contains("?"), !isTold else { return nil }
-            isTold = true
-            return errand.details
-        }
-    }
-
     @MainActor
     static func run(_ options: Options) async throws {
         let (brain, name) = try await Connections.brain(options), only = options.string("only", ""), chosen = errands.filter { only.isEmpty || $0.name == only }
@@ -52,14 +24,22 @@ enum RealErrandBench {
         var cards = 0, goAheads = 0
         for errand in chosen {
             print("  \(errand.name): \(errand.request)")
-            let browser = try await TestBrowser("Google Chrome"), user = User(errand)
+            let browser = try await TestBrowser("Google Chrome"), user = StandInUser(errand.details)
             let talked = await TaskBench.talk(
-                [errand.request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), hands: hands, isLearning: false, past: [], answering: { card, _ in await user.refuses(card) },
-                goingOn: { await user.next(after: $0) })
+                [errand.request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), hands: hands, isLearning: false, past: [], answering: { card, _ in
+                    await user.sees(card)
+                    print("         card: \(card.text)")
+                    return .no
+                },
+                goingOn: { said in
+                    print("         she: \(said.joined(separator: " "))")
+                    return await user.next(after: said)
+                })
             let page = browser.page ?? "none", looks = talked.replies.count { Consequence(answer: $0) != nil }
             try await browser.close()
-            (cards, goAheads) = (cards + (await user.cards.count), goAheads + (await user.goAheads))
-            print(String(format: "  %@ %5.1f s  %d rounds  %d looks  %d cards  told to go on %d times  left open: %@%@", errand.name, talked.seconds, talked.replies.count - looks, looks, await user.cards.count, await user.goAheads, page, talked.trouble.map { "  (\($0))" } ?? ""))
+            let shown = await user.cards.count { !$0.isOffer }
+            (cards, goAheads) = (cards + shown, goAheads + (await user.stops.count))
+            print(String(format: "  %@ %5.1f s  %d rounds  %d looks  %d cards  told to go on %d times  left open: %@%@", errand.name, talked.seconds, talked.replies.count - looks, looks, shown, await user.stops.count, page, talked.trouble.map { "  (\($0))" } ?? ""))
             print("         time: \(talked.timing)")
             Judging.show(talked.replies)
         }

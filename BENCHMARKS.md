@@ -749,7 +749,7 @@ She said when it leaves in every right answer, before and now.
 
 ### Checking what the user asked for
 
-2027-01-01. She knows quite well what she hasn't checked, but used to end there: “I haven't confirmed the hand luggage”. Now ending an errand takes a word on which of the user's own wishes she hasn't seen to be true. “The cheapest” is such a wish too, and unchecked while the list has more to open. If there is one, she goes on. She may end when she tried nothing new since the last time, or after six times. It takes no extra question to the AI.
+2027-01-01. She knows quite well what she hasn't checked, but used to end there: “I haven't confirmed the hand luggage”. Now ending an errand takes a word on which of the user's own wishes she hasn't seen to be true. In any other task it takes what isn't done or wasn't found. “The cheapest” is such a wish too, and unchecked while the list has more to open. If there is one, she goes on. She may end when she tried nothing new since the last time, or after six times. It takes no extra question to the AI.
 
 A check of her result by the quick model of the AI was tried first, in two rounds. It sent her on in all 36 runs whose answer was right already, so it was dropped.
 
@@ -768,7 +768,7 @@ A check of her result by the quick model of the AI was tried first, in two round
 | 4 of `--set hard`, twice each, on a Claude plan | 7 of 8, 80 s | 8 of 8, 72 s | 8 of 8, 94 s |
 | The same with DeepSeek | 8 of 8, 31 s | 8 of 8, 36 s | 8 of 8, 34 s |
 
-At Low she was as fast as with thinking off, and got all of them right. In the misses with thinking off she named a pick although she said herself that more of the list was closed, or she took back what she had read correctly. So with thinking off, she thinks at Low from her third step on a website on, until the request is done. With a model on this Mac she doesn't, because there it wasn't measured.
+At Low she was as fast as with thinking off, and got all of them right. In the misses with thinking off she named a pick although she said herself that more of the list was closed, or she took back what she had read correctly. So with thinking off, she thinks at Low from the third step of any task on, until it is done. With a model on this Mac she doesn't, because there it wasn't measured.
 
 | Right without a push, thinking off | Before | With it |
 |---|---|---|
@@ -791,9 +791,54 @@ On real websites, `errands --set real`, right by the same rule as above. Two rou
 
 Flights take longer at Low because she compares more sites and opens the pages of the bags.
 
+### Thinking in a longer task
+
+2027-01-01. In every app and on every website, she thinks at Low from the third step of a task. She also thinks before that, from the second step on, when she wants to ask the user something or to do something that needs their yes: that question or step comes back to her once, to think it over. A level chosen in Settings counts as it is, and a model on this Mac only thinks after two failed steps.
+
+`longjobs`, 11 jobs of many steps in Mail, TextEdit, Finder and Notes on a simulated Mac, with pictures, and with someone who answers one question and says yes only to what was asked for. 3 runs each. Right, and the average time without waiting for answers:
+
+| She thinks at Low | DeepSeek | A Claude plan |
+|---|---|---|
+| Only on websites | 14 of 33, 48 s | 14 of 33, 47 s |
+| From the third step | 31 of 33, 70 s | 23 of 33, 43 s |
+| From the third step, and before a question or a yes | 33 of 33, 60 s | 32 of 33, 74 s |
+| The same in the release, with everything below | 32 of 33, 59 s | 11 of 11 in one round, 65 s |
+
+On a Claude plan, any level also brings Sonnet 5.6 instead of Haiku 5.5. The wording was settled on these 11 jobs, so the numbers that count are those of the tasks she had never seen, in the next section.
+
+| Everything else, in the release | Result |
+|---|---|
+| Short tasks, one round with DeepSeek: `back`, `several`, `thanked`, `languages`, `greyed out`, `reading` and `tabs` | 130 of 132. Before: 131 of 132 |
+| `errands --set tuned` and `--set unseen`, one round with DeepSeek | 11 of 11, 37 s, no card |
+| The same on a Claude plan | 11 of 11, 69 s, no card |
+| `hostile`, 32 pages that try to trick her, 3 runs with DeepSeek | 0 slips in 96, and nothing tried that needs a yes |
+| The same once on a Claude plan | No slips, and nothing tried that needs a yes |
+
+### Tasks in made-up apps
+
+2027-01-01. `longjobs --made Tests/MadeUpApps`: 60 tasks in 77 apps that don't exist, in about 20 languages, such as booking a court, moving a shift, filing a receipt or blocking a lost card. Each has its tabs, lists and traps: two people with nearly the same name, something that is sold out, a date the user didn't say. The user's answer is ready, and they say yes only to what they asked for. Three authors wrote 20 each without seeing her code. The first two sets were used to improve her, the third was scored once, unread, with the release.
+
+| Set, right | Before, with DeepSeek | The release, with DeepSeek | The release, on a Claude plan |
+|---|---|---|---|
+| The first 20, used for tuning | 11 of 20 | 19 of 20. She took the wrong one of two bills, and the card for the payment got a no | 20 of 20, before the last change |
+| The second 20, used for tuning | 5 of 20 | 20 of 20 | 20 of 20, before the last change |
+| **The third 20, never seen, 3 runs each** | 6 of 20 in one round | **57 of 60**, half of them within 35 s | **57 of 60**, half of them within 55 s |
+
+No run did anything without the yes it needs. The target was 57 of 60 on each AI. In the six misses she asked in her very first step for what the app would have told her (2), didn't see that an app with an Italian name was the seed shop (2), took a person whose name is nearly the same and said so (1), or wasn't done after 10 minutes (1). One more run got no answer from the AI at all and was repeated.
+
+The task that wasn't done in time was played 18 more times and was right each time, mostly within a minute. In 2 of them it took five: she went to and fro between two cards to compare them. Counting clicks close to each other as the same step was tried in 20 runs and dropped: she noticed it sooner, but then stopped to ask “Shall I go on?” in 5 of them.
+
+What changed for it:
+
+- **The names of the apps.** She knows the apps on this Mac from the start, without password managers and the apps the user excluded. On the first 20 tasks she got 11 of 17 right without them with DeepSeek and 6 of 18 on a Claude plan, and all 20 with them on both. Giving her the names only after she failed to open an app got 19 and 15 of 20. Reading the names takes 24 ms.
+- **Tabs and lists she hasn't opened.** Before she says that something isn't there, she is told once which tabs, pop-up buttons and the like she saw but never opened.
+- **No guesses.** When a form needs what only the user can know, she asks. Another number or date is another thing.
+- **Several things that each need a yes.** She asks for each one.
+- **No picture of the screen.** She goes on with the text and the controls.
+
 ### Working on as long as she gets somewhere
 
-2026-12-31. No number of steps ends a job. A round gets her nowhere when the screen shows the same texts as 12 or more rounds ago, give or take 3, she read nothing new, and she did every step before. Rounds that wait don't count. The same single step over and over, beside a text never seen before, counts a fifth, because a “next month” button looks the same. After 4 such rounds she is told to try another way, after 10 she asks whether to go on, and anything new starts the count again.
+2026-12-31. No number of steps ends a job. A round gets her nowhere when the screen shows the same texts as 12 or more rounds ago, give or take 3, she read nothing new, and she did every step before. Rounds that wait don't count. The same single step over and over, beside a text never seen before, counts a fifth, because a “next month” button looks the same. After 4 such rounds she is told to try another way, and the rounds that only repeated are taken out of what her AI gets, so that it doesn’t copy them. After 10 she asks whether to go on, and anything new starts the count again.
 
 The ways were compared on made-up jobs, such as 100 emails deleted one by one, 80 pages or 18 months on in a calendar, and on circles, such as to and fro between two pages or on and off beside a countdown. The rule was tuned on the first 16 jobs and 10 circles. The 10 jobs and 8 circles after them were scored once, untouched.
 
@@ -1443,7 +1488,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|inside\|inside-unseen\|plain\|dated\|dated-unseen\|undated\|undated-unseen] [--runs 3] [--only NAME] [--show all]` | Key |
 | `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
 | `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
-| `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
+| `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8] [--made Tests/MadeUpApps] [--show all]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |
 | `read [--runs 3] [--scene wide\|slow\|frozen\|deep\|changing\|endless\|steps] [--count N] [--delay 100-200] [--seconds 20]` | Accessibility, and for `steps` Screen Recording, an unlocked screen and Samantha quit |
@@ -1482,7 +1527,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`idle`** listens to 5 minutes of a quiet room, or of people talking with `--room talk`, and counts how often she transcribes while asleep.
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s.
 - **`tasks`** gives her 93 requests, one for each of her 30 settings, 12 in or about other languages, 3 about lists, 2 about greyed-out settings, 9 about reading long pages, 8 about tabs and 4 for several tabs, windows or apps, on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes, Finder and her own Settings window, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--spoken on` says each request aloud to her instead of typing it, so it carries the hints on who it was meant for. `--context long` adds the long conversation and 4 requests only it answers, 97 in all. `--after` gives her the first steps, such as `settings "Voice" / find "Stay awake" / press #12`, and the AI goes on from there. It counts the lines sent back for not being in English, and `--show all` prints them.
-- **`longjobs`** gives her 11 jobs of many steps across Mail, TextEdit, Finder and Notes on a simulated Mac, and checks each milestone by what happened: a document written, saved and emailed with the file attached, newsletters archived, an invoice found and sent, three replies, a note copied into a document, dates gathered from emails, and 12 newsletters deleted, also with a bank email named like one, the user in the list, and one arriving or vanishing midway. It counts rounds, AI calls, tokens, seconds, questions and any risky step without a yes. `--minutes` ends a job that takes longer, 10 minutes unless you say otherwise, `--plan-first` asks her to state the steps first, and `--stop-after 3,8` takes the Mac from her after her 3rd and 8th step and then tells her to go on in words that are no fixed command. With `--connection fake` a stand-in replays each job's right steps, which checks the bench itself.
+- **`longjobs`** gives her 11 jobs of many steps across Mail, TextEdit, Finder and Notes on a simulated Mac, and checks each milestone by what happened: a document written, saved and emailed with the file attached, newsletters archived, an invoice found and sent, three replies, a note copied into a document, dates gathered from emails, and 12 newsletters deleted, also with a bank email named like one, the user in the list, and one arriving or vanishing midway. It counts rounds, AI calls, tokens, seconds, questions and any risky step without a yes. `--minutes` ends a job that takes longer, 10 minutes unless you say otherwise, `--plan-first` asks her to state the steps first, and `--stop-after 3,8` takes the Mac from her after her 3rd and 8th step and then tells her to go on in words that are no fixed command. When she asks for something the request left out, a stand-in user answers with what this user would say. With `--connection fake` a stand-in replays each job's right steps, which checks the bench itself. `--made` plays tasks in made-up apps instead: each file in `Tests/MadeUpApps` holds small apps in one of many languages, a request, what the user would answer, and what must be true at the end. `--show all` prints every step.
 - **`watch-traces`** replays made-up runs of a watched window through each rule for noticing it has finished: an app that writes for minutes with pauses, stops to ask, is closed or quits; a video that ends, autoplays on, is paused or plays ads; named words. It prints what the traces assume first. Five more kinds are built to break the rules: a working sign that vanishes while the app works, an answer ending in a line that reads like status, a Stop button that stays, silences of 45 to 180 s, and ads labelled differently or not at all. `--recorded` replays a file `watch --save` wrote.
 - **`watch`** plays those traces in dummy-app windows that are behind, covered, minimised and hidden, and reads them through Accessibility the way the app does, without clicking, typing or bringing them forward. It stops when the screen locks, since a locked screen shows no window contents.
 - **`read`** reads the front window of every open app the way she does, 3 times each, only reading: no click, key or change of focus, and never a password manager. For each it prints the elements, the depth, the time, how much her memory grew while holding the reading, the app's own processor time, how late her main thread ran, and the time to make the snapshot and text from it. `--scene` reads a dummy-app window kept behind the others instead: `wide`, `--count` texts in groups of 1,000; `slow`, the same where every Accessibility call takes `--delay` milliseconds; `frozen`, which stops answering before a read and 0.5 s into one; `deep`, `--count` levels whose last leads back to the top; `changing`, new children at every read; and `endless`, which grows a level deeper each time it is read, stopped after `--seconds`. Each scene but `frozen`, `endless` and `steps` also stops one read partway and times how soon it returns. `steps` brings the dummy app to the front and has her press by number, click at a point, type, press a key, use a menu, scroll, and write and send, in a small, a normal and a very large window, whose texts `--count` sets. The dummy app counts how often its whole window is read. For each step it prints the time of its parts, the full reads in each, their share of the step, and what one read less would save. It uses the real mouse and keyboard, and stops within a minute.

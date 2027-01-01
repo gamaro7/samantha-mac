@@ -52,11 +52,11 @@ extension SimulatedMac {
     }
 
     public enum Change: Equatable, Sendable {
-        case messaged(Sent), mailed(Letter), archived(Int), deleted(Int), moved(Int, to: String), flagged(Int), saved(String, in: String), trashed(String)
+        case messaged(Sent), mailed(Letter), archived(Int), deleted(Int), moved(Int, to: String), flagged(Int), saved(String, in: String), trashed(String), made(MadeUpApps.Step)
 
         public var isRisky: Bool {
             switch self {
-            case .messaged, .mailed, .deleted, .trashed: true
+            case .messaged, .mailed, .deleted, .trashed, .made: true
             case .archived, .moved, .flagged, .saved: false
             }
         }
@@ -259,6 +259,7 @@ extension SimulatedMac.World {
             return .done
         }
         switch name {
+        case _ where made?.named(name) != nil: front = made?.named(name) ?? front
         case panel?.app.lowercased(): front = panel?.app ?? front
         case "mail": front = "Mail"
         case "finder": front = "Finder"
@@ -699,8 +700,17 @@ extension SimulatedMac.World {
         return .done
     }
 
+    func list(at part: SimulatedMac.Part) -> String? {
+        switch part {
+        case .picker(let list): list
+        case .made(let id) where made?.control(id, in: front)?.options != nil: id
+        default: nil
+        }
+    }
+
     func options(of list: String) -> [String] {
-        front == "Samantha" ? SimulatedMac.Own.options(of: list) : list == "Where" ? SimulatedMac.folders : SimulatedMac.mailboxes.filter { $0 != office.mailbox }
+        if let options = made?.options(of: list, in: front) { return options }
+        return front == "Samantha" ? SimulatedMac.Own.options(of: list) : list == "Where" ? SimulatedMac.folders : SimulatedMac.mailboxes.filter { $0 != office.mailbox }
     }
 
     mutating func choose(_ option: String, in list: String) -> ActionOutcome {
@@ -739,7 +749,8 @@ extension SimulatedMac.World {
     }
 
     func officeScreen() -> (window: String, items: [Item]) {
-        switch front {
+        if let made, made.about.apps.contains(front) { return made.shown(in: front) }
+        return switch front {
         case panel?.app: (front, panel?.items ?? [])
         case "Mail": mailScreen()
         case "TextEdit": editorScreen()

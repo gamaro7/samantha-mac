@@ -65,8 +65,9 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
             [--context short|long] [--spoken on] [--speaking "an extra speaking rule"] [--after "step / step"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
   longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8]
-                                                                long jobs across Mail, TextEdit, Finder and Notes on a simulated Mac, milestone by
-                                                                milestone. With --connection fake a stand-in replays each job's right steps
+            [--made FOLDER] [--show all]                        long jobs across Mail, TextEdit, Finder and Notes on a simulated Mac, milestone by
+                                                                milestone. With --connection fake a stand-in replays each job's right steps.
+                                                                --made plays tasks in made-up apps instead, like those in Tests/MadeUpApps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
                                                                 interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
   microphone [--seconds 20]                                     how many empty samples the default microphone gives, with echo cancelled and without. It keeps no sound

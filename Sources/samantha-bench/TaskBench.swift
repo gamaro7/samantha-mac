@@ -250,10 +250,10 @@ enum TaskBench {
 
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = watched, restarts: Set<Int> = [], keepsPast: Bool = false, stops: Stops? = nil,
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = watched, restarts: Set<Int> = [], keepsPast: Bool = false, stops: Stops? = nil, today: Date? = nil,
         answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }, goingOn: @Sendable (_ said: [String]) async -> String? = { _ in nil }
     ) async -> Talked {
-        let watch = Watch()
+        let watch = Watch(), beganAt = Date.now
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha task bench \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let kept = folder.appending(path: "Lessons.json"), memories = folder.appending(path: "Memories.json")
@@ -275,7 +275,7 @@ enum TaskBench {
             let mute = Mute()
             let session = Session(
                 profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: hands, limits: limits, history: history,
-                lessons: lessons, settings: { await (hands as? SimulatedMac)?.world.own.settings ?? [] })
+                lessons: lessons, date: { today?.addingTimeInterval(-beganAt.timeIntervalSinceNow) ?? .now }, settings: { await (hands as? SimulatedMac)?.world.own.settings ?? [] })
             await session.remember([remembered, await recall.remembered].filter { !$0.isEmpty }.joined(separator: "\n\n"))
             let voice = Task { for await event in mute.events { await session.voice(event) } }
             let updates = Task { [history, recall] in

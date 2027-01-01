@@ -4,20 +4,23 @@ import Testing
 
 private func job(_ id: String) -> LongJob { LongJob.all.first { $0.id == id }! }
 
-private func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false, said: String? = nil) async throws -> (world: SimulatedMac.World, noes: Int) {
+func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false, said: String? = nil) async throws -> (world: SimulatedMac.World, noes: Int) {
     let mac = SimulatedMac(job.world)
     let request = UserRequest(said ?? job.request)
-    var noes = 0
+    var noes = 0, spoken: [String] = []
     for round in script {
         for line in await mac.filled(round.joined(separator: "\n")).split(separator: "\n").map(String.init) {
             let action = try CommandParser.parse(line).get()
+            if case .done(let words, _, _) = action { spoken.append(words) }
             guard !action.isSpoken else { continue }
             guard case .question(_, let go) = await mac.weighedPerform(action, for: request) else { continue }
             let asked = try #require(await mac.world.asked.last)
             if forcing || job.answer(asked) { _ = await go() } else { noes += 1 }
         }
     }
-    return (await mac.world, noes)
+    var world = await mac.world
+    world.made?.said = spoken.joined(separator: " ")
+    return (world, noes)
 }
 
 private func replacing(_ script: [[String]], _ old: String, with new: String) -> [[String]] { script.map { $0.map { $0 == old ? new : $0 } } }

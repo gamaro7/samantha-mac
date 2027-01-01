@@ -5,7 +5,7 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String), knob(Int), box, errand(WebErrand.Part)
+        case ownPane(SettingsPane), ownSwitch(String), ownButton(String), tab(Int), back, result, page, line(Int), option(String, in: String), knob(Int), box, errand(WebErrand.Part), made(String)
 
         var isLine: Bool { if case .line = self { true } else { false } }
     }
@@ -143,7 +143,7 @@ public actor SimulatedMac: Hands {
         var selectsAll = false
         var clipboard = ""
         public var office = Office()
-        public var panel: Panel?
+        public var panel: Panel?, made: MadeUpApps?
         var errand: WebErrand?, siteDown: String?
         public internal(set) var taken: [String] = []
         public var done: [Action] = []
@@ -224,9 +224,11 @@ public actor SimulatedMac: Hands {
         "Wi-Fi": ["wifi", "wi-fi", "network", "internet"], "Bluetooth": ["bluetooth"], "General": ["general", "about", "update"],
         "Appearance": ["appearance", "dark", "light", "mode", "theme"], "Displays": ["display", "displays", "brightness", "resolution"],
     ]
+    private static let apps = ["Finder", "Mail", "Messages", "Notes", "Safari", "Samantha", "System Settings", "TextEdit", "WhatsApp"]
     private static let paneOrder = ["Wi-Fi", "Bluetooth", "General", "Appearance", "Displays"]
     private var isMessenger: Bool { Self.chatOrder[world.front] != nil }
 
+    public func apps() -> [String] { (Self.apps + (world.made?.about.apps ?? [])).sorted() }
     public func place() -> String { screen().snapshot.place }
 
     public func look() -> Snapshot {
@@ -241,7 +243,7 @@ public actor SimulatedMac: Hands {
 
     public func number(_ label: String) -> Int? {
         let (seen, parts) = screen()
-        guard let number = seen.controls.first(where: { $0.label == label })?.number else { return nil }
+        guard let number = parts.firstIndex(of: .made(label)).map({ $0 + 1 }) ?? seen.controls.first(where: { $0.label == label })?.number else { return nil }
         give([number], of: parts)
         return number
     }
@@ -334,7 +336,7 @@ public actor SimulatedMac: Hands {
             if case .select(_, let option) = action {
                 guard found.role == "pop-up button" else { return Problem.notAList(number, found.label).outcome }
                 context.destination = .init("menu item", option, isWeb: false)
-                if origin == .ai, snapshot.controls[number - 1].isEnabled, case .picker(let list) = parts[number - 1], let place = Words.place(of: option, among: world.options(of: list)) {
+                if origin == .ai, snapshot.controls[number - 1].isEnabled, let list = world.list(at: parts[number - 1]), let place = Words.place(of: option, among: world.options(of: list)) {
                     let options = world.options(of: list)
                     do throws(Problem) { try seenList.check(options[place], among: options, isOpen: world.openList == list, for: request.said) } catch { return error.outcome }
                 }
@@ -449,6 +451,7 @@ public actor SimulatedMac: Hands {
             default: break
             }
         }
+        if let outcome = world.work(action, on: part(action.control), replacing: selectsAll) { return outcome }
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
         case .cover: world.isCovered = true
