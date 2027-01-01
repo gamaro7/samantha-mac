@@ -105,9 +105,10 @@ function strand(s,t,finer){const sin=Math.sin,PI=Math.PI,T=t===null?.4:t,soft=(f
  if(s==='problem'){const pulse=t===null?1:cycle(t,PROBLEM_PULSE_SECONDS),near=u=>pulse*Math.exp(-(((u-.5)/PROBLEM_BREAK_WIDTH)**2));
   return[[soft(poly([[4,15],[25,15],[30,7],[38,23],[43,15],[64,15]]),STRANDS.problem,0,u=>PROBLEM_REST_BRIGHTNESS+(1-PROBLEM_REST_BRIGHTNESS)*near(u),u=>1+PROBLEM_SWELL*near(u)),false]]}
  return[]}
+const NARROWEST=.92;
 function surface(el,w,h){const cw=el.clientWidth,ch=el.clientHeight,d=devicePixelRatio||1;if(!cw||!ch)return null;
  if(el.width!==Math.round(cw*d)||el.height!==Math.round(ch*d)){el.width=Math.round(cw*d);el.height=Math.round(ch*d)}
- const c=el.getContext('2d'),k=Math.min(cw/w,ch/h);c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,cw,ch);c.translate((cw-w*k)/2,(ch-h*k)/2);c.scale(k,k);c.finer=Math.min(FINEST,Math.max(1,Math.ceil(k)));return c}
+ const c=el.getContext('2d'),k=Math.min(Math.max(cw,NARROWEST*ch)/w,ch/h);c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,cw,ch);c.translate((cw-w*k)/2,(ch-h*k)/2);c.scale(k,k);c.finer=Math.min(FINEST,Math.max(1,Math.ceil(k)));return c}
 const inkOf=el=>(getComputedStyle(el).color.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
 function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=strand(form,still.matches?null:t,c.finer),dy=CENTRE_SHIFT[form]||0;
  c.translate(6,3+dy);paint(c,groups,{ink:inkOf(el)})}
