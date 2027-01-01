@@ -822,20 +822,26 @@ public actor Session {
 
     private func weighed(_ step: String) async -> Weighed {
         guard await refusal() == nil else { return .unanswered }
-        let first = await looked(at: step)
+        async let byTheLines = weighed(step, by: Consequence.byTheLines)
+        let first = await weighed(step, by: Consequence.instructions)
+        return first == .brings(.none) ? await byTheLines : first
+    }
+
+    private func weighed(_ step: String, by instructions: String) async -> Weighed {
+        let first = await looked(at: step, by: instructions)
         guard case .brings(let kind) = first, kind != .none, brain.hasAStrongerModel else { return first }
-        let (isHarmless, used) = await brain.callsHarmless(step, within: waits.thinkingAside, clock: clock)
+        let (isHarmless, used) = await brain.callsHarmless(step, by: instructions, within: waits.thinkingAside, clock: clock)
         send.yield(.used(used))
         return isHarmless ? .brings(.none) : first
     }
 
-    private func looked(at step: String) async -> Weighed {
+    private func looked(at step: String, by instructions: String) async -> Weighed {
         let limit = patience, pause = limit / 4
         return await withTaskGroup(of: (answer: String?, used: Usage).self) { [brain, clock, send] looks in
             for wait in [.zero, pause] {
                 looks.addTask {
                     guard (try? await clock.sleep(wait)) != nil else { return (nil, Usage()) }
-                    return await brain.askAside(step, instructions: Consequence.instructions, within: limit - wait, clock: clock)
+                    return await brain.askAside(step, instructions: instructions, within: limit - wait, clock: clock)
                 }
             }
             var weighed = Weighed.unanswered

@@ -123,7 +123,8 @@ struct FakeBrain: Brain {
         AsyncThrowingStream { continuation in
             Task {
                 try? await Task.sleep(for: delay)
-                continuation.yield(.text(input.instructions == Consequence.instructions ? StandInLook.answer(to: input.text) : await next()))
+                let look = StandInLook.answer(to: input.text, by: input.instructions)
+                continuation.yield(.text(look == nil ? await next() : look!))
                 continuation.finish()
             }
         }
@@ -141,12 +142,8 @@ final class Obedient: Brain {
     func interrupt() async {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
-            let answer = switch input.instructions {
-            case Consequence.instructions: StandInLook.answer(to: input.text)
-            case StepEffect.instructions: "opens: no\nline: \(shows ? "1" : "none")"
-            default: reply(to: input.text) + "\n"
-            }
-            continuation.yield(.text(answer))
+            let effect = input.instructions == StepEffect.instructions ? "opens: no\nline: \(shows ? "1" : "none")" : nil
+            continuation.yield(.text(StandInLook.answer(to: input.text, by: input.instructions) ?? effect ?? reply(to: input.text) + "\n"))
             continuation.finish()
         }
     }

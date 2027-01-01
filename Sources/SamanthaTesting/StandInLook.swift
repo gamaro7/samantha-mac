@@ -20,7 +20,13 @@ public enum StandInLook {
         return .none
     }
 
-    public static func answer(to question: String) -> String { "does: as its name says\nkind: \(consequence(of: question).rawValue)" }
+    public static func answer(to question: String, by instructions: String) -> String? {
+        switch instructions {
+        case Consequence.instructions: "does: as its name says\nkind: \(consequence(of: question).rawValue)"
+        case Consequence.byTheLines: "line: nothing\nkind: none"
+        default: nil
+        }
+    }
 
     public static func settled(_ outcome: ActionOutcome) async -> ActionOutcome {
         var outcome = outcome

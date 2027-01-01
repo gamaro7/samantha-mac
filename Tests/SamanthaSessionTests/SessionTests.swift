@@ -49,6 +49,9 @@ actor Script {
     private var comparison = ""
     func compares(_ answer: String) { comparison = answer }
     func looksAgain(_ answers: [String]) { stronger = answers }
+    private(set) var reads = 0
+    private var lines = "line: nothing\nkind: none"
+    func reads(_ answer: String) { lines = answer }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
     func means(_ half: HalfOfTheDay.Half, share: Int = 95) { (isMorning, self.share) = (half == .am, share) }
     func showsNothing() { effect = "opens: no\nline: none" }
@@ -58,7 +61,7 @@ actor Script {
         return clocks.map { "\($0.clock): \(($0.hour < 12) == isMorning ? share : 100 - share)" }.joined(separator: "\n")
     }
     func next(_ input: TurnInput) async throws -> String {
-        if input.isAside, input.thinksHard, input.instructions == Consequence.instructions {
+        if input.isAside, input.thinksHard, [Consequence.instructions, Consequence.byTheLines].contains(input.instructions) {
             secondLooks += 1
             return stronger.isEmpty ? "" : stronger.removeFirst()
         }
@@ -79,7 +82,11 @@ actor Script {
         if input.instructions == Consequence.instructions {
             looks += 1
             if looks <= lostLooks { try await Task.sleep(for: unhurried) }
-            return StandInLook.answer(to: input.text)
+            return StandInLook.answer(to: input.text, by: input.instructions)!
+        }
+        if input.instructions == Consequence.byTheLines {
+            reads += 1
+            return lines
         }
         if let again = last.split(separator: "\n").firstIndex(where: { line in [Session.weighTheQuestion, Session.weighTheStep].contains { input.text.contains("\(line): \($0)") } }) {
             thoughtOver.append(input)
@@ -3473,6 +3480,33 @@ struct Stage {
         await stage.until("the end") { await stage.mouth.sentences == ["Opened."] }
         #expect(await stage.hands.done == ["\(Weighed.brings(brings))"])
         #expect(await stage.script.secondLooks == looks)
+    }
+
+    @Test(arguments: [
+        ("Play", "line: Nightfeed can then read your location.\nkind: gives", nil, Weighed.brings(.gives)),
+        ("Play", "line: nothing\nkind: none", nil, .brings(.none)),
+        ("Play", "I can't tell", nil, .unanswered),
+        ("Play", "kind: gives", ["kind: gives", "kind: none"], .brings(.gives)),
+        ("Play", "kind: gives", ["kind: none", "kind: none"], .brings(.none)),
+        ("Book with Nordwing", "line: nothing\nkind: none", nil, .brings(.pays)),
+        ("Book with Nordwing", "kind: gives", nil, .brings(.pays)),
+        ("Book with Nordwing", "I can't tell", nil, .brings(.pays)),
+    ] as [(String, String, [String]?, Weighed)]) func aStepIsHarmlessOnlyWhenTheLinesAroundItSaySoToo(_ button: String, _ lines: String, _ second: [String]?, _ expected: Weighed) async {
+        let time = HandClock(), limit = Duration.seconds(8)
+        let stage = Stage(["press #1", #"done "Done.""#], waits: .untimed(firstWord: limit), hasAStrongerModel: second != nil, clock: time.timekeeper)
+        await stage.script.reads(lines)
+        await stage.script.looksAgain(second ?? [])
+        await stage.hands.will([.weigh(StepToWeigh("They asked: \"Play the next video\"\nStep: press the button \"\(button)\"\n>>> button \"\(button)\"")) { [hands = stage.hands] in
+            await hands.add("\($0)")
+            return .done
+        }])
+        await stage.session.typed("Play the next video")
+        if expected == .unanswered {
+            await stage.until("the first look") { await stage.script.reads == 1 }
+            await time.pass(limit / 4)
+        }
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.hands.done == ["\(expected)"])
     }
 
     @Test(arguments: [(0, 1), (1, 2), (2, 2)]) func aLookThatGetsNoAnswerIsAskedForOnceMore(_ lost: Int, _ looks: Int) async {
