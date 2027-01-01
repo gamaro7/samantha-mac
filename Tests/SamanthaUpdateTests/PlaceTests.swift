@@ -3,7 +3,7 @@ import Testing
 @testable import SamanthaCore
 @testable import SamanthaUpdate
 
-@Suite struct PlaceTests {
+@Suite(.fewAtOnce) struct PlaceTests {
     private func onDisk(_ format: String, test: (Sandbox, URL) async throws -> Void) async throws {
         let box = try await Sandbox(), disk = box.folder.appending(path: "disk", directoryHint: .isDirectory), file = box.folder.appending(path: "disk.dmg")
         defer { box.remove() }

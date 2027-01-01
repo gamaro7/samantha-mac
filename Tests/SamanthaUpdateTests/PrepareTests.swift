@@ -7,7 +7,7 @@ import Testing
 @testable import SamanthaCore
 @testable import SamanthaUpdate
 
-@Suite struct PrepareTests {
+@Suite(.fewAtOnce) struct PrepareTests {
     private static let own = "identifier \"\(Sandbox.identifier)\""
 
     private func refused(_ reason: Refusal, as version: String = "2.0.0", demanding requirement: String = own, _ image: (Sandbox) async throws -> Data) async throws {

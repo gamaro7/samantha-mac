@@ -39,15 +39,17 @@ struct Sandbox {
     static func sign(_ code: URL, as identifier: String) async throws { try await run("/usr/bin/codesign", "--force", "--sign", "-", "--identifier", identifier, code.path) }
 
     static func run(_ tool: String, _ arguments: String...) async throws {
-        struct Failed: Error { let command: String }
-        let process = Process()
+        struct Failed: Error { let command: String, status: Int32, said: String }
+        let process = Process(), said = URL.temporaryDirectory.appending(path: "samantha-said-\(UUID().uuidString)")
+        try Data().write(to: said)
+        defer { try? FileManager.default.removeItem(at: said) }
         (process.executableURL, process.arguments) = (URL(filePath: tool), arguments)
-        (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
+        (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, try FileHandle(forWritingTo: said))
         let status: Int32 = try await withCheckedThrowingContinuation { done in
             process.terminationHandler = { done.resume(returning: $0.terminationStatus) }
             do { try process.run() } catch { done.resume(throwing: error) }
         }
-        guard status == 0 else { throw Failed(command: ([tool] + arguments).joined(separator: " ")) }
+        guard status == 0 else { throw Failed(command: ([tool] + arguments).joined(separator: " "), status: status, said: try String(contentsOf: said, encoding: .utf8)) }
     }
 
     func image(version: String = "2.0.0", identifier: String = identifier, beforeSigning: (URL) async throws -> Void = { _ in }, afterSigning: (URL) async throws -> Void = { _ in }) async throws -> Data {

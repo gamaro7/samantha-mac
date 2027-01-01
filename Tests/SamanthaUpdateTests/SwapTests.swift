@@ -5,7 +5,7 @@ import Testing
 @testable import SamanthaCore
 @testable import SamanthaUpdate
 
-@Suite struct SwapTests {
+@Suite(.fewAtOnce) struct SwapTests {
     private struct DidNotOpen: Error {}
 
     private func ready(_ test: (Sandbox, Ready) async throws -> Void) async throws {
