@@ -1406,7 +1406,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 
 `make test-models` runs the app tests, then `queue`, `downloads`, `shortcut`, `commands`, `wake`, `idle`, `switch`, `interrupt` and `talk`, and shows each PASS or FAIL. It needs the network for the first downloads, and no permissions.
 
-`make e2e` builds the tool, runs `e2e` and fails on any FAIL. It needs Accessibility. Touching the mouse or keyboard stops it with "Leave the Mac alone". `e2e --only "icon, blank strip"` runs only the sections whose names hold one of those words, and the checks that have no section.
+`make e2e` builds the tool, runs `e2e` and fails on any FAIL. It needs Accessibility. Touching the mouse or keyboard stops it with "Leave the Mac alone". `e2e --only "icon, blank strip"` runs only the sections whose names hold one of those words, and the checks that have no section. The workflow **Click test** on GitHub runs it on three Macs, one of them with Screen Recording allowed. It only starts by hand.
 
 ### Every test
 

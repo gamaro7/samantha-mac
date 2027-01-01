@@ -1,0 +1,89 @@
+name: Click test
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Only the parts with this in their name. Empty runs the whole test
+        default: ""
+      times:
+        description: How many times in a row
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: click-test-${{ github.sha }}-${{ inputs.only }}
+  cancel-in-progress: true
+
+jobs:
+  click:
+    name: Mac ${{ matrix.mac }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: ["1", "2", "3, with Screen Recording"]
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+            .build/workspace-state.json
+            ~/Library/Caches/org.swift.swiftpm
+          key: packages-${{ hashFiles('Package.swift') }}
+      - run: make bench-app
+      - name: Allow the test app to control this Mac
+        run: |
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceAccessibility', 'app.samantha.bench', 0, 2, 4, 1, 'UNUSED', 0);"
+      - name: Allow it to see the screen
+        if: contains(matrix.mac, 'Screen Recording')
+        run: |
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceScreenCapture', 'app.samantha.bench', 0, 2, 4, 1, 'UNUSED', 0);"
+          python3 - <<'PY'
+          import datetime, os, plistlib
+          folder = os.path.expanduser("~/Library/Group Containers/group.com.apple.replayd"); os.makedirs(folder, exist_ok=True)
+          later = datetime.datetime(2030, 1, 1); app = os.path.abspath("dist/SamanthaBench.app/Contents/MacOS/samantha-bench")
+          facts = {"kScreenCaptureApprovalLastAlerted": later, "kScreenCaptureApprovalLastUsed": later, "kScreenCapturePrivacyHintDate": later, "kScreenCapturePrivacyHintPolicy": 315360000, "kScreenCaptureAlertableUsageCount": 1}
+          plistlib.dump({app: later, "app.samantha.bench": facts}, open(folder + "/ScreenCaptureApprovals.plist", "wb"))
+          PY
+          killall -9 replayd || true
+      - name: Click through the dummy app
+        env:
+          ONLY: ${{ inputs.only }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          for time in $(seq 1 "$TIMES"); do
+            if [ -z "$ONLY" ]; then make e2e || echo failed >> .build/click-failed
+            else
+              open -W -n dist/SamanthaBench.app --args e2e --only "$ONLY" --log "$PWD/.build/e2e.log"; cat .build/e2e.log
+              if grep -q FAIL .build/e2e.log || ! grep -q 'checks passed' .build/e2e.log; then echo failed >> .build/click-failed; fi
+            fi
+            cp .build/e2e.log ".build/click-$time.log"
+          done
+          test ! -e .build/click-failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: log-${{ strategy.job-index }}
+          include-hidden-files: true
+          path: .build/click-*.log
+
+  passed:
+    needs: click
+    if: inputs.only == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "$GITHUB_SHA" > e2e-passed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-passed
+          path: e2e-passed

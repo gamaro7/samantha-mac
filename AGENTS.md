@@ -45,6 +45,8 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 | `make test-models` | Speech, voice and conversation tests on a real Mac, with recorded audio and a stand-in AI |
 | `make cert` | Create a local signing certificate, so macOS keeps permissions between builds |
 | `make e2e` | Scripted tasks in `FixtureApp`, with real clicks and keys. Needs the Accessibility permission for the test app |
+| `gh workflow run click-test.yml` | `make e2e` on three of GitHub's Macs, for what `main` holds there. Add `--ref` for a branch, `-f only="words"` for parts of it and `-f times=10` to repeat it. It never starts by itself |
+| `gh run download <run> -n e2e-passed -D .build` | Count that run as `make e2e` for `make release`. Only there when the whole test passed on all three |
 | `make bench-app` | Build the signed test app. [BENCHMARKS.md](BENCHMARKS.md) shows how to run each test |
 | `make scan` | Look for secrets and personal details. Run it before every push |
 | `make dmg` | Build the disk image into `dist/` |
