@@ -12,7 +12,7 @@ import Testing
         var headway = Headway(), told: Int?
         for (index, round) in rounds.enumerated() {
             headway.came(to: round.texts, after: [round.step])
-            if headway.isTimeToTell(), told == nil { told = index + 1 }
+            if headway.isInCircles, told == nil { told = index + 1 }
             if headway.isStuck { return (told, index + 1) }
         }
         return (told, nil)
@@ -55,11 +55,10 @@ import Testing
         for isRead in [true, false] {
             var headway = Headway()
             for round in 0..<18 { headway.came(to: Self.page(1 + round % 2), after: [Self.press(3 + round % 2)]) }
-            let told = (headway.isTimeToTell(), headway.isTimeToTell())
-            #expect(told == (true, false) && !headway.isStuck, "She's told once")
+            #expect(headway.isInCircles && !headway.isStuck && headway.isRepeating)
             if isRead { headway.got("The office opens at nine") }
             let isAhead = headway.came(to: Self.page(isRead ? 1 : 9), after: [Self.press(3)])
-            #expect(isAhead && !headway.isInCircles)
+            #expect(isAhead && !headway.isInCircles && !headway.isRepeating)
         }
     }
 

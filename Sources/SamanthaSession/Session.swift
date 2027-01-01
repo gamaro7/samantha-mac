@@ -149,7 +149,7 @@ public actor Session {
         var seen: Snapshot?
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = [], lastDone: ContinuousClock.Instant?
-        var asked: [Action] = [], looks = Looks(), lastNew = 0
+        var asked: [Action] = [], looks = Looks(), lastNew = 0, lastAhead = 0
         var unproven: Action?, told: [Action] = [], insisted: [Action] = [], silent: [Action] = [], missed: [Action] = [], isAgreed = false, isToldToAnswer = false
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
         var isLong: Bool { rounds.count >= 2 * Self.roundsOfALongJob }
@@ -197,9 +197,12 @@ public actor Session {
         }
         mutating func forgetLooksInVain() {
             guard looks.inVain > 0 else { return lastNew = rounds.count }
-            guard looks.isTimeToTell, lastNew + 1 < rounds.count - 1 else { return }
-            rounds.removeSubrange(lastNew + 1..<rounds.count - 1)
-            if let left, left > lastNew { self.left = nil }
+            if looks.isTimeToTell { forget(from: lastNew) }
+        }
+        mutating func forget(from first: Int) {
+            guard first + 1 < rounds.count - 1 else { return }
+            rounds.removeSubrange(first + 1..<rounds.count - 1)
+            if let left, left > first { self.left = nil }
         }
         mutating func forgetPictures() { for index in rounds.indices where index != left { rounds[index].screenshot = nil } }
         var thinksHard: Bool { hasUsedTheSchedule || request.routine == nil && RequestKind.isForTheSchedule(allSaid) }
@@ -1337,7 +1340,11 @@ public actor Session {
             let (texts, outline) = (Set(shown?.texts ?? []), picture?.outline ?? [])
             now.looks.came(to: texts, seeing: outline, after: now.asked)
             now.limits.headway.came(to: texts, seeing: outline, after: now.asked)
-            if now.limits.headway.isTimeToTell() { now.results.append(Self.inCircles) }
+            if !now.limits.headway.isRepeating { now.lastAhead = now.rounds.count }
+            if now.limits.headway.isInCircles {
+                now.forget(from: now.lastAhead)
+                now.results.append(Self.inCircles)
+            }
         }
         now.forgetLooksInVain()
         if now.looks.isTimeToTell { now.results.append((now.looks.isOver ? Self.answerNow : Self.nothingNew) + " You tried: \(now.looks.tried).") }
@@ -1714,7 +1721,8 @@ public actor Session {
                 return .again(isLookAsked: false)
             case .problem(let problem, let hint):
                 note(action.line, "failed. \(problem)" + (hint.isEmpty ? "" : " " + hint))
-                if !action.mayShowMore, problem != ActionOutcome.changedMeanwhile { failure = problem }
+                let isHersToSolve = problem == ActionOutcome.changedMeanwhile || problem == action.control.map { Problem.noNumber($0).text }
+                if !action.mayShowMore, !isHersToSolve { failure = problem }
                 return .again(isLookAsked: false)
             case .allowedBefore(let question):
                 work?.toldOnce.insert(question)

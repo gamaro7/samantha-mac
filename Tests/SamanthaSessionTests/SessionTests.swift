@@ -3872,13 +3872,13 @@ struct Stage {
         #expect(await stage.hands.lines.count == 4)
     }
 
-    @Test func aPageThatKeepsChangingIsNoFailure() async {
+    @Test(arguments: [ActionOutcome.changedMeanwhile, Problem.noNumber(1).text]) func whatSheSolvesHerselfIsNoFailure(_ problem: String) async {
         let stage = Stage(Array(repeating: "press #1", count: 6) + [#"done "It's 40 euros.""#])
-        await stage.hands.will(Array(repeating: .problem(ActionOutcome.changedMeanwhile), count: 5))
+        await stage.hands.will(Array(repeating: .problem(problem), count: 5))
         await stage.hear("Hey Samantha, find me the cheapest flight")
         await stage.until("she goes on") { await stage.mouth.sentences == ["It's 40 euros."] }
         let asked = await stage.script.asked
-        #expect(asked.count == 7 && asked[1].text.contains(ActionOutcome.changedMeanwhile) && asked.allSatisfy { !$0.needsThinking })
+        #expect(asked.count == 7 && asked[1].text.contains(problem) && asked.allSatisfy { !$0.needsThinking })
     }
 
     @Test(arguments: [false, true]) func goingRoundInCirclesSheIsToldAndThenAsks(_ goesOn: Bool) async throws {
@@ -3887,7 +3887,8 @@ struct Stage {
         await stage.hear("Hey Samantha, make a new note")
         await stage.until("she asks") { await stage.mouth.sentences == [Session.stuck] }
         let asked = await stage.script.asked, told = asked.indices.filter { asked[$0].text.contains(Session.inCircles) }, first = try #require(told.first)
-        #expect(told.count == 1 && (12..<asked.count - 4).contains(first) && asked.count < 30)
+        #expect(told == Array(first..<asked.count) && (12..<asked.count - 4).contains(first) && asked.count < 30)
+        #expect(asked[first - 1].history.count > 20 && asked[first...].allSatisfy { $0.history.count < 10 }, "She forgets the rounds that only repeated")
         #expect(asked.last?.needsThinking == true && asked[10].needsThinking == false)
         await stage.speakAll(1)
         await stage.state(.paused)
