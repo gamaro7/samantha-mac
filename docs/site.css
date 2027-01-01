@@ -288,6 +288,7 @@ figure{margin:0}
 .barred .glyphs div{text-align:center;align-content:start;display:grid;justify-items:center;gap:6px;background:var(--glass);border:1px solid var(--glassline);border-radius:20px;backdrop-filter:blur(26px) saturate(1.5);padding:16px 26px 12px;font-size:15px}
 .barred .glyphs canvas{width:98px;height:77px}
 .saids .screen{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:30px 14px;min-height:clamp(340px,34vw,440px);margin-top:clamp(32px,4vw,48px)}
+.saids .hills{bottom:-28px;height:calc(58% + 28px)}
 .saids span,.heard{position:relative;background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:24px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 34px #0000003d;padding:12px 22px;font-size:clamp(16px,1.7vw,21px);font-weight:500;white-space:nowrap}
 .saids span:nth-child(3n){top:8px}
 .saids span:nth-child(4n){top:-6px}
