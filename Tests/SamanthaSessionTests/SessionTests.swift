@@ -4021,13 +4021,22 @@ struct Stage {
         await stage.until("the answer") { await stage.log.answers == ["question Really? \(answer) by Samantha"] }
     }
 
-    @Test func lookingAgainWithNoPictureEndsWithWhatIsMissing() async {
+    @Test func aTaskGoesOnWithoutPictures() async {
+        let stage = Stage(["look", "look", "press #1", "look", "press #2", "look", "press #3"] + Array(repeating: #"done "Done.""#, count: 2))
+        await stage.hands.cantPhotograph()
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("There are three blue circles in this window, click on them")
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.hands.lines == ["press #1", "press #2", "press #3"])
+        #expect(await stage.script.asked[1].text.contains("look: no picture. \(Stage.Hands.noPicture) \(Session.withoutAPicture)"))
+    }
+
+    @Test func onlyLookingWithNoPictureStopsWithWhatIsMissing() async {
         let stage = Stage(Array(repeating: "look", count: 12))
         await stage.hands.cantPhotograph()
         await stage.session.typed("There's a blue circle in this window, click on it")
-        await stage.until("she says why") { await stage.mouth.sentences == [Stage.Hands.noPicture] }
-        #expect(await stage.script.asked.count == 2)
-        #expect(await stage.script.asked[1].text.contains("look: no picture. \(Stage.Hands.noPicture)"))
+        await stage.until("she says why") { await stage.mouth.sentences == [Session.keepsFailing(Stage.Hands.noPicture)] }
+        #expect(await stage.script.asked.count == 4)
         #expect(await stage.hands.lines.isEmpty)
     }
 

@@ -140,7 +140,7 @@ public actor Session {
         var did: [String] = []
         var isFailing = false
         var hasActed = false
-        var problem: String?
+        var problem: String?, noPicture: String?
         var isAsking = false
         var isSecret = false
         var screen = "", outline: [UInt8] = []
@@ -1245,13 +1245,13 @@ public actor Session {
 
     private func giveBack(_ id: Int) async {
         guard let work else { return }
-        let isFailing = work.limits.keepsFailing, isStuck = work.limits.headway.isStuck
+        let isFailing = work.limits.keepsFailing, isStuck = work.limits.headway.isStuck, problem = work.problem ?? work.noPicture
         if work.routine != nil {
-            self.work?.trouble = isFailing ? work.problem ?? Self.keptFailing : isStuck ? Self.gotStuck : Self.tookTooLong
+            self.work?.trouble = isFailing ? problem ?? Self.keptFailing : isStuck ? Self.gotStuck : Self.tookTooLong
             return await finish(id)
         }
         await setAside(work, because: Self.gaveBack)
-        await announce(isFailing ? Self.keepsFailing(work.problem) : isStuck ? Self.stuck : Self.tooLong)
+        await announce(isFailing ? Self.keepsFailing(problem) : isStuck ? Self.stuck : Self.tooLong)
     }
 
     private func round(_ id: Int, isLookAsked: Bool) async -> Next {
@@ -1270,19 +1270,13 @@ public actor Session {
         guard reply?.id == id else { return .gone }
         let place = await hands.place()
         var screen = place + "\n" + Snapshot.unread, picture: Photograph?, failure: String?
-        pictured = nil
+        (pictured, now.noPicture) = (nil, nil)
         if now.closing != .asked, isLookAsked || !now.rounds.isEmpty || RequestKind.needsScreen(now.request.said) || now.learned?.isEmpty == false {
             do {
                 do { picture = try await hands.photograph(longEdge: brain.pictureEdge) } catch {
                     if isLookAsked {
-                        guard !now.told.contains(.look) else {
-                            work?.isFailing = true
-                            await say(Self.notice(for: error).text, id)
-                            return .finished
-                        }
-                        now.told.append(.look)
-                        failure = Self.notice(for: error).text
-                        now.results.append("look: no picture. \(Self.notice(for: error).text)")
+                        now.noPicture = Self.notice(for: error).text
+                        now.results.append("look: no picture. \(Self.notice(for: error).text) \(Self.withoutAPicture)")
                     }
                 }
                 pictured = picture.map { ($0.width, $0.height) }
@@ -1408,6 +1402,7 @@ public actor Session {
         work?.lastSeen = seen
         if now.closing == .asked { work?.closing = .over }
         work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"), thoughts: thoughts)]
+        if failure == nil, work?.steps.count == now.steps.count { failure = now.noPicture }
         work?.limits.ended(failure, took: clock.now() - started - waited)
         if !isCutOff { work?.again = 0 }
         if let next { return next }
@@ -1429,6 +1424,7 @@ public actor Session {
     static let inCircles = "You are going round in circles: the screen is as it was before, and your last steps only repeated earlier ones. Do it another way now: another button or menu, an address, another site or app. If only the user can help, call ask and say what you need from them."
     static let nothingNew = "Your last steps only looked, and brought nothing you hadn't seen or read before, so what you look for likely isn't here. "
         + "Don't do them again. Go another way, or tell the user what you found and what isn't there."
+    static let withoutAPicture = "Go on with the controls and the text you get. Only if it can't be done without seeing it, tell the user why."
     static let inWords = "Answer now, in words, without calling a tool."
     static let answerNow = "You have looked at all of this before. Tell the user now what you found, and plainly what isn't there."
     static let worksSilently = "Nothing on the screen changed after that step, which is normal for one like this. Don't do it another way. Go on, and tell the user that you did it but the screen doesn't show whether it worked."
