@@ -59,6 +59,24 @@ import Testing
         #expect(StepToWeigh(.press(control: 1, .left), c, in: tree, at: buttons[0]).question == Consequence.question(about: .press(control: 1, .left), c, in: tree, at: buttons[0]))
     }
 
-    @Test(arguments: [("Delete “Choir”?", "Delete “Choir”?"), ("**Pay €12.00 to Amy?**\n", "Pay €12.00 to Amy?"), ("unclear", nil), ("Delete it.", nil), ("Sure!\nDelete “Choir”?", nil), (nil, nil)])
+    @Test(arguments: [
+        ("line: nothing\nquestion: Delete “Choir”?", "Delete “Choir”?"), ("**question:** Pay €12.00 to Amy?\n", "Pay €12.00 to Amy?"), ("question: **Pay €12.00 to Amy?**", "Pay €12.00 to Amy?"),
+        ("question: Delete “Choir”? It can't be undone.", "Delete “Choir”?"), ("question: Delete “Ready?” from your notes?", "Delete “Ready?” from your notes?"), ("question: Post \"Why not?\" to the group?", "Post \"Why not?\" to the group?"),
+        ("question: unclear", nil), ("question: Delete it.", nil), ("question:", nil), ("Delete “Choir”?", nil), ("question: Delete “Choir”?\nquestion: Delete “Interview”?", nil),
+        ("question: \(String(repeating: "very ", count: 30))long?", nil), (nil, nil),
+    ])
     func onlyOneQuestionCountsAsItsName(_ answer: String?, _ words: String?) { #expect(StepToWeigh.named(by: answer) == words) }
+
+    @Test(arguments: [("says: it deletes the choir\nanswer: yes", true), ("Answer: **Yes**.", true), ("answer: no", false), ("answer: yes\nanswer: no", false), ("yes", false), ("answer: yes, mostly", false), ("", false), (nil, false)])
+    func onlyAPlainYesMeansThatTheSentenceTellsIt(_ answer: String?, _ tells: Bool) { #expect(StepToWeigh.tells(answer) == tells) }
+
+    @Test(arguments: Consequence.allCases) func everyKindHasAMeaningOfItsOwn(_ kind: Consequence) {
+        #expect(kind.meaning.count > 40 && Consequence.instructions.contains("\n\(kind.rawValue): \(kind.meaning)"))
+        #expect(Consequence.allCases.filter { $0.meaning == kind.meaning } == [kind])
+    }
+
+    @Test func theWriterIsToldWhatTheStepDoesForCertain() {
+        let (tree, buttons) = list(["Choir"])
+        #expect(told(tree, at: buttons[0]).hasSuffix("\nWhat this step does for certain: \(Consequence.deletes.meaning)"))
+    }
 }

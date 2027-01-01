@@ -34,7 +34,10 @@ extension Brain {
         guard let words = StepToWeigh.named(by: answer) else { return (nil, used) }
         let heard = await askAside(StepToWeigh.asStep(words), instructions: Consequence.instructions, within: limit, clock: clock)
         used.add(heard.used)
-        return (Consequence(answer: heard.answer) == kind ? words : nil, used)
+        guard Consequence(answer: heard.answer) != kind else { return (words, used) }
+        let told = await askAside(StepToWeigh.asked(words, as: kind), instructions: StepToWeigh.checking, thinksHard: true, within: limit, clock: clock)
+        used.add(told.used)
+        return (StepToWeigh.tells(told.answer) ? words : nil, used)
     }
 
     public func isSame(_ both: String, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (isSame: Bool, used: Usage) {

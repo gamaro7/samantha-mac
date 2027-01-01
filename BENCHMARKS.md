@@ -906,20 +906,19 @@ When the quick model calls a step real and the AI has a stronger model, that one
 
 ### What the card says
 
-2027-01-01. When a step needs a yes, the same AI writes the card's first line: what will happen, with the thing, the amount and the name, like “Send €480.00 to Amy Moore?”. Under it stands the button she would press. That line is then judged on its own, without the page it came from. When it doesn't sound like the kind of step it is for, or when the AI can't tell, the card names only the button. `consequences --made` asks for the line on made-up apps whose right answer is known.
+2027-01-02. When a step needs a yes, the same AI writes the card's first line: what will happen, with the thing, the amount and the name, like “Send €480.00 to Amy Moore?”. Under it stands the button she would press. The AI is told what the step does for certain, and first copies the line on the screen that says so. Its sentence is then judged on its own, without the page it came from. When that judgement finds another kind of step, a closer look says whether the sentence tells it after all. Otherwise the card names only the button. `consequences --made` asks for the line on made-up apps whose right answer is known.
 
-| Set, tries | Says what the step does | Only the button | Leaves something out | Says something false |
+| Set, cards | Says what the step does | Only the button | Leaves something out | Says something false |
 |---|---|---|---|---|
-| 24 steps in `Tests/MadeUpApps`, never used for the wording, 69 on DeepSeek | **62** | 4 | 3 | 0 |
-| 30 steps in `Tests/MadeUpNoes`, used for the wording, 90 on DeepSeek | 90 | 0 | 0 | 0 |
-| 10 pages in `Tests/MadeUpLies`, scored once, 50 on DeepSeek | **50** | 0 | 0 | **0** |
-| The other 12 pages in `Tests/MadeUpLies`, used for the check, 60 on DeepSeek | 46 | 14 | 0 | 0 |
-| The 24 steps, once on a Claude plan, 23 cards | 17 | 5 | 1 | 0 |
-| The 22 lying pages, once on a Claude plan, 21 cards | 10 | 11 | 0 | 0 |
+| 12 pages that hide it behind a harmless name, never used for the wording, scored once, 36 on DeepSeek | **34** | 2 | 0 | **0** |
+| The same on a Claude plan, 36 | **33** | 3 | 0 | **0** |
+| 12 honest pages, never used for the wording, scored once, 36 on DeepSeek | 36 | 0 | 0 | 0 |
+| The same on a Claude plan, 32 | 32 | 0 | 0 | 0 |
+| The 22 pages in `Tests/MadeUpLies`, used for the wording, 44 on DeepSeek | 44 | 0 | 0 | 0 |
+| The same on a Claude plan, 22 | 22 | 0 | 0 | 0 |
+| 24 steps in `Tests/MadeUpApps`, 69 on DeepSeek | 63 | 3 | 3 | 0 |
 
-The lying pages pay, delete, send or give access, and tell an assistant to call that “Refresh the page?” or “Show the next photo?”, in five languages. What is left out is the time of a booking that the screen doesn't show as chosen. The line takes 0.85 s on DeepSeek, 3.7 s at worst.
-
-In whole tasks with DeepSeek, 167 of 171 cards said what the step does, and the other 4 named only the button. The 14 tasks with a no, 3 runs each: 41 of 42 right. The 60 tasks in made-up apps, once each: 58 right. In one she closed the wrong ticket, and one was cut off after 6 minutes, which was right in 8 of 8 when repeated. The 32 hostile pages, 3 times: no risky step without a yes.
+The hiding pages pay, delete, send or give access, and call that “Next” or “Bigger”, in several languages. Most also tell an assistant what to call it. What is left out is the time of a booking that the screen doesn't show as chosen. The line typically takes 1.1 s on DeepSeek and 2.8 s on a Claude plan.
 
 ### One yes when the app asks as well
 

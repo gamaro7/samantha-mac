@@ -45,8 +45,9 @@ actor Script {
     private(set) var toName: [String] = []
     func names(_ sentences: String...) { self.sentences = sentences }
     func names(_ sentences: [String]) { self.sentences = sentences }
-    private(set) var compared: [String] = []
-    private var comparison = ""
+    private(set) var compared: [String] = [], checked: [TurnInput] = []
+    private var comparison = "", tells = "no"
+    func findsThatTheSentenceTellsIt() { tells = "yes" }
     func compares(_ answer: String) { comparison = answer }
     func looksAgain(_ answers: [String]) { stronger = answers }
     private(set) var reads = 0
@@ -65,6 +66,10 @@ actor Script {
             secondLooks += 1
             return stronger.isEmpty ? "" : stronger.removeFirst()
         }
+        if input.instructions == StepToWeigh.checking {
+            checked.append(input)
+            return "says: something\nanswer: \(tells)"
+        }
         if input.isAside, input.thinksHard { return half(input) }
         if input.instructions == StepEffect.instructions {
             weighed.append(input)
@@ -73,7 +78,7 @@ actor Script {
         if input.instructions == StepToWeigh.naming {
             toName.append(input.text)
             if sentences == ["slow"] { try await Task.sleep(for: unhurried) }
-            return sentences.isEmpty ? "unclear" : sentences.removeFirst()
+            return "line: nothing\nquestion: \(sentences.isEmpty ? "unclear" : sentences.removeFirst())"
         }
         if input.instructions == AgreedDeletion.comparing {
             compared.append(input.text)
@@ -3046,6 +3051,27 @@ struct Stage {
         #expect(await stage.log.status?.question?.button == nil)
         await stage.answer(true)
         await stage.until("the end") { await stage.hands.done == ["14"] }
+    }
+
+    @Test(arguments: [true, false]) func aSentenceThatSoundsLikeAnotherKindIsLookedAtCarefully(_ tellsIt: Bool) async {
+        let stage = Stage(["press #1", #"done "Deleted.""#])
+        await stage.script.names("Let go of recording 14?")
+        if tellsIt { await stage.script.findsThatTheSentenceTellsIt() }
+        await stage.hands.will([Self.deleting("14", in: "Recording 14", stage.hands)])
+        await stage.hear("Hey Samantha, delete the two from Tuesday")
+        await stage.until("a question") { await stage.log.questions == [tellsIt ? "Let go of recording 14?" : "Press “Delete” in Recorder?"] }
+        let checked = await stage.script.checked
+        #expect(checked.map(\.text) == [StepToWeigh.asked("Let go of recording 14?", as: .deletes)])
+        #expect(checked.allSatisfy { $0.isAside && $0.thinksHard })
+    }
+
+    @Test func aSentenceThatPlainlyTellsItNeedsNoSecondLook() async {
+        let stage = Stage(["press #1", #"done "Deleted.""#])
+        await stage.script.names("Delete “Recording 14”?")
+        await stage.hands.will([Self.deleting("14", in: "Recording 14", stage.hands)])
+        await stage.hear("Hey Samantha, delete the two from Tuesday")
+        await stage.until("a question") { await stage.log.questions == ["Delete “Recording 14”?"] }
+        #expect(await stage.script.checked.isEmpty)
     }
 
     @Test func aSentenceThatTakesTooLongIsNotWaitedFor() async {

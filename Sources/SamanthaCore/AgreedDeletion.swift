@@ -26,10 +26,7 @@ public struct AgreedDeletion: Sendable {
 
     public static func both(_ first: String, _ second: String) -> String { "First: \(first)\nSecond: \(second)" }
 
-    public static func isSame(_ answer: String?) -> Bool {
-        let answers = (answer ?? "").lowercased().split(whereSeparator: \.isNewline).map { $0.filter { !"*`. \t".contains($0) } }.filter { $0.hasPrefix("answer:") }
-        return answers == ["answer:same"]
-    }
+    public static func isSame(_ answer: String?) -> Bool { ShortAnswer.word(in: answer) == "same" }
 }
 
 extension Question {
