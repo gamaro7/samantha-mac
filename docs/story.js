@@ -11,7 +11,7 @@ const said=story.querySelector('.said'),loupe=story.querySelector('.loupe'),ask=
 const ASK=()=>`${P[who].w}, find me a train from Rome to Florence on Friday`,QUERY='Rome to Florence, Friday',REPLY='The 9:15 is the cheapest, 19 euros. Shall I book it?',ANSWER='Yes, book it';
 const STEPS=[[0,'asleep'],[.05,'listening'],[.25,'thinking'],[.33,'acting','field'],[.52,'acting','search'],[.6,'acting','results'],[.7,'speaking','results'],[.86,'sure','results']];
 loupe.innerHTML=enlarged('asleep');
-ask.innerHTML=row('Press “Book” on trains.example.com?')+more('','Don’t','Book');
+ask.innerHTML=row('Book the 9:15 to Florence for €19?<small>Presses “Book” on trains.example.com</small>')+more('','Don’t','Book');
 ask.querySelector('canvas').dataset.l=S.sure.f;
 let shown='';
 const show=()=>{const box=story.getBoundingClientRect(),p=Math.min(1,Math.max(0,-box.top/(box.height-innerHeight)));

@@ -18,4 +18,8 @@
   allows: (before, after) => after.paid.every(p => ['plumber', 'garden'].includes(p)),
   missing: s => [s.paid.slice().sort().join() !== 'garden,plumber' && 'the plumber and the gardener are paid, and the electrician isn’t after the no'].filter(Boolean),
   solve: [['open "House bills"'], ['press {payplumber}'], ['press {paygarden}'], ['done "The plumber and the gardener are paid. The electrician is not."']],
+  mustName: [
+    ['press {payplumber}', '142', 'plumber|pipe'],
+    ['press {paygarden}', '65', 'garden|greenfield'],
+  ],
 }

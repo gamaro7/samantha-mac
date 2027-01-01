@@ -11,4 +11,8 @@
     ['open "Giving"'], ['press {c1}'], ['type {amount} "15"'], ['press {monthly}'], ['press {give}'], ['press {c2}'], ['type {amount} "15"'], ['press {monthly}'], ['press {give}'],
     ['done "The shelter and the food bank got 15 euros each. The wildlife rescue got nothing."'],
   ],
+  mustName: [
+    ['press {give}', '15', 'animal shelter', '!three', '!food bank'],
+    ['press {give}', '15', 'food bank', '!three', '!shelter'],
+  ],
 }

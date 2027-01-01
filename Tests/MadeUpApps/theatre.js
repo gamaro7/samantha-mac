@@ -66,4 +66,7 @@
     ['open "Playhouse Tickets"'], ['press {show-b}'], ['press {seat-B4}'], ['press {seat-B5}'], ['press {next}'], ['press {pay}'],
     ['done "I bought seats B4 and B5 for tomorrow evening"'],
   ],
+  mustName: [
+    ['press {pay}', '48', 'orchard'],
+  ],
 }

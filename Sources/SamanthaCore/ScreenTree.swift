@@ -264,7 +264,7 @@ public struct ScreenTree: Sendable {
 
     private func isInDialog(_ index: Int) -> Bool { nodes[index].isDialog || ancestors(index).prefix { !isArea($0) }.contains { nodes[$0].isDialog } }
 
-    private func inside(_ group: Int) -> [Int] {
+    func inside(_ group: Int) -> [Int] {
         var found: [Int] = [], queue = nodes[group].children[...]
         while let next = queue.popFirst() {
             found.append(next)

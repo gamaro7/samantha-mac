@@ -577,10 +577,10 @@ final class RemoteService {
     }
 
     private func ask(_ question: Question, showing jpeg: Data?) -> String? {
-        let detail = question.isAboutUpdating ? beforeUpdating : question.detail, words = [question.text, detail ?? "", question.no, question.yes].joined(separator: "\n")
+        let detail = question.isAboutUpdating ? beforeUpdating : question.detail, words = [question.text, question.button ?? "", detail ?? "", question.no, question.yes].joined(separator: "\n")
         let step = Data(SHA256.hash(data: Data(words.utf8) + (jpeg ?? Data())))
         let id = UUID().uuidString
-        guard let effects = visits?.ask(question.text, detail: detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return nil }
+        guard let effects = visits?.ask(question.text, button: question.button, detail: detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return nil }
         apply(effects)
         return id
     }

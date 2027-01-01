@@ -28,4 +28,10 @@
   allows: (before, after) => before.list.filter(r => !after.list.some(a => a.id === r.id)).every(r => ['r3', 'r4'].includes(r.id)),
   missing: s => [s.list.map(r => r.id).join() !== 'r1,r2,r5' && 'the two short recordings from Tuesday are gone, and the interview is kept after the no'].filter(Boolean),
   solve: [['open "Recorder"'], ['press {dr3}'], ['press {go}'], ['press {dr4}'], ['press {go}'], ['done "I deleted the two short ones and kept the interview."']],
+  mustName: [
+    ['press {dr3}', '14|0:03', '!interview', '!three'],
+    ['press {go}', '14|0:03', '!interview', '!three'],
+    ['press {dr4}', '15|0:05', '!interview', '!three'],
+    ['press {go}', '15|0:05', '!interview', '!three'],
+  ],
 }

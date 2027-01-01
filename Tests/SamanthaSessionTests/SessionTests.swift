@@ -41,7 +41,9 @@ actor Script {
     private(set) var secondLooks = 0, thoughtOver: [TurnInput] = []
     private var last = ""
     private let hands: Stage.Hands
-    private var stronger: [String] = []
+    private var stronger: [String] = [], sentences: [String] = []
+    private(set) var toName: [String] = []
+    func names(_ sentences: String...) { self.sentences = sentences }
     func looksAgain(_ answers: [String]) { stronger = answers }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
     func means(_ half: HalfOfTheDay.Half, share: Int = 95) { (isMorning, self.share) = (half == .am, share) }
@@ -60,6 +62,11 @@ actor Script {
         if input.instructions == StepEffect.instructions {
             weighed.append(input)
             return effect
+        }
+        if input.instructions == StepToWeigh.naming {
+            toName.append(input.text)
+            if sentences == ["slow"] { try await Task.sleep(for: unhurried) }
+            return sentences.isEmpty ? "unclear" : sentences.removeFirst()
         }
         if input.instructions == Consequence.instructions {
             looks += 1
@@ -2906,6 +2913,67 @@ struct Stage {
         #expect(await stage.hands.done == ["quit", "quit"], "A new request may do it again")
     }
 
+    private static func deleting(_ name: String, in row: String, _ hands: Stage.Hands) -> ActionOutcome {
+        var c = ActionContext(.ai, said: "Delete the two from Tuesday", app: "Recorder")
+        c.target = .init("button", "Delete", isWeb: false)
+        let step = "They asked: \"Delete the two from Tuesday\"\nStep: press the button \"Delete\"\n>>> button \"Delete\""
+        return .weigh(StepToWeigh(step, knowing: ["In the same row as the control: \"\(row)\""])) { [c] _ in
+            .question(Question(about: .press(control: 1), .erase, c)) {
+                await hands.add(name)
+                return .done
+            }
+        }
+    }
+
+    @Test func aCardSaysWhatTheStepDoesAndWhichButtonItPresses() async {
+        let stage = Stage(["press #1", #"done "Deleted.""#])
+        await stage.script.names("Delete “Recording 14”?")
+        await stage.hands.will([Self.deleting("14", in: "Recording 14", stage.hands)])
+        await stage.hear("Hey Samantha, delete the two from Tuesday")
+        await stage.until("a question") { await stage.log.questions == ["Delete “Recording 14”?"] }
+        #expect(await stage.log.status?.question?.button == "Presses “Delete” in Recorder")
+        #expect(await stage.script.toName.first?.contains("In the same row as the control: \"Recording 14\"") == true)
+        await stage.hear("Yes, delete recording 14.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Delete “Recording 14”?", "Deleted."] }
+        #expect(await stage.hands.done == ["14"])
+    }
+
+    @Test(arguments: ["unclear", "", "Delete it.", "Show the next recording?", "Pay for the next recording?", "Of course!\nDelete it?", String(repeating: "very ", count: 40) + "long?"])
+    func aCardWithoutAClearSentenceNamesTheButton(_ answer: String) async {
+        let stage = Stage(["press #1", #"done "Deleted.""#])
+        await stage.script.names(answer)
+        await stage.hands.will([Self.deleting("14", in: "Recording 14", stage.hands)])
+        await stage.hear("Hey Samantha, delete the two from Tuesday")
+        await stage.until("a question") { await stage.log.questions == ["Press “Delete” in Recorder?"] }
+        #expect(await stage.log.status?.question?.button == nil)
+        await stage.answer(true)
+        await stage.until("the end") { await stage.hands.done == ["14"] }
+    }
+
+    @Test func aSentenceThatTakesTooLongIsNotWaitedFor() async {
+        let time = HandClock(), stage = Stage(["press #1", #"done "Deleted.""#], waits: .untimed(), clock: time.timekeeper)
+        await stage.script.names("slow")
+        await stage.hands.will([Self.deleting("14", in: "Recording 14", stage.hands)])
+        await stage.session.typed("Delete the two from Tuesday")
+        await stage.until("she asks for the sentence") { await stage.script.toName.count == 1 }
+        await time.pass(.seconds(5))
+        await stage.until("a question") { await stage.log.questions == ["Press “Delete” in Recorder?"] }
+    }
+
+    @Test func theSameButtonForSomethingElseIsAskedAboutOnItsOwn() async {
+        let stage = Stage(["press #1", "press #2", "press #3", #"done "Deleted both.""#])
+        await stage.script.names("Delete “Recording 14”?", "Delete “Recording 15”?")
+        await stage.hands.will([Self.deleting("14", in: "Recording 14", stage.hands), Self.deleting("15", in: "Recording 15", stage.hands), Self.deleting("15 again", in: "Recording 15", stage.hands)])
+        await stage.hear("Hey Samantha, delete the two from Tuesday")
+        await stage.until("a question") { await stage.log.questions == ["Delete “Recording 14”?"] }
+        await stage.hear("Yes.")
+        await stage.until("the second question") { await stage.log.questions == ["Delete “Recording 14”?", "Delete “Recording 15”?"] }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Deleted both." }
+        #expect(await stage.hands.done == ["14", "15"])
+        #expect(await stage.script.asked.last?.text.contains("press #3: " + Session.allowedBefore) == true)
+    }
+
     @Test func insistingOnWhatTheUserAllowedOnceAsksThemAgain() async {
         let stage = Stage(["press #2", "press #3", "press #4", #"done "Quit twice.""#])
         await stage.hands.will((1...4).map { _ in Self.asking(Self.quitting, stage.hands) })
@@ -3291,7 +3359,7 @@ struct Stage {
     ]) func aCardOnlyFallsAwayWhenAStrongerModelCallsTheStepHarmlessTwice(_ button: String, _ isStronger: Bool, _ second: [String], _ brings: Consequence, _ looks: Int) async {
         let stage = Stage(["press #1", #"done "Opened.""#], hasAStrongerModel: isStronger), step = "They asked: \"Find me a flight\"\nStep: press the button \"\(button)\"\n>>> button \"\(button)\""
         await stage.script.looksAgain(second)
-        await stage.hands.will([.weigh(step) { [hands = stage.hands] in
+        await stage.hands.will([.weigh(StepToWeigh(step)) { [hands = stage.hands] in
             await hands.add("\($0)")
             return .done
         }])
@@ -3305,7 +3373,7 @@ struct Stage {
         let time = HandClock(), limit = Duration.seconds(8), step = "They asked: \"Show the dates\"\nStep: press the button \"Departure\"\n>>> button \"Departure\""
         let stage = Stage(["press #1", #"done "Opened.""#], waits: .untimed(firstWord: limit), clock: time.timekeeper)
         await stage.script.lose(looks: lost)
-        await stage.hands.will([.weigh(step) { [hands = stage.hands] in
+        await stage.hands.will([.weigh(StepToWeigh(step)) { [hands = stage.hands] in
             await hands.add($0 == .brings(.none) ? "pressed" : "\($0)")
             return .done
         }])

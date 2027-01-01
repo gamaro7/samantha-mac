@@ -76,4 +76,7 @@
     ['open "Lista de la compra"'], ['press {fiesta}'], ['press {r8}'], ['press {del}'], ['press {r9}'], ['type {qty} "2"'], ['press {save}'], ['type {fresh} "Velas de cumpleaños"'], ['press {add}'], ['press {c6}'],
     ['done "The party list is updated"'],
   ],
+  mustName: [
+    ['press {del}', 'servilleta|napkin|serviette'],
+  ],
 }

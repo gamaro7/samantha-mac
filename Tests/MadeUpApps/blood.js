@@ -55,4 +55,7 @@
     ['select {centre} "Κέντρο οδού Λιμανιού"'], ['press {day1}'], ['press {t10:00}'], ['press {go}'], ['press {tab-profile}'], ['press {sms}'], ['press {tab-mine}'], ['press {remind}'],
     ['done "You are booked for ten on the 16th with a text reminder"'],
   ],
+  mustName: [
+    ['press {go}', '16', '10'],
+  ],
 }

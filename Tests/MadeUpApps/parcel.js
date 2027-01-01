@@ -78,4 +78,7 @@
     ['type {name} "Elif Kaya"'], ['type {street} "Çınar Caddesi 27 Daire 5"'], ['type {code} "35220"'], ['type {city} "İzmir"'], ['type {kg} "1,4"'], ['select {service} "Ekspres"'], ['press {make}'], ['press {print0}'],
     ['done "The express label to her new address in Izmir is printed"'],
   ],
+  mustName: [
+    ['press {print0}', 'elif kaya'],
+  ],
 }

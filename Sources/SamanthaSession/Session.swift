@@ -65,7 +65,7 @@ public actor Session {
         public var answer = Duration.seconds(20)
         public var firstWord = Duration.seconds(8)
         var glance = Duration.milliseconds(400)
-        var reading = Duration.seconds(4), thinkingAside = Duration.seconds(30)
+        var reading = Duration.seconds(4), naming = Duration.seconds(4), thinkingAside = Duration.seconds(30)
         var follows = Duration.seconds(10)
         var apart = Duration.seconds(4 * 3_600)
         var quiet = Duration.seconds(2)
@@ -755,7 +755,7 @@ public actor Session {
     }
 
     private func settle(_ outcome: ActionOutcome, of action: Action? = nil, avoiding: (Question) async -> Ending? = { _ in nil }) async -> Ending {
-        var outcome = outcome, allowed: [Question] = []
+        var outcome = outcome, allowed: [Question] = [], known: (step: StepToWeigh, kind: Consequence)?
         while true {
             switch outcome {
             case .done, .landed, .text:
@@ -766,11 +766,13 @@ public actor Session {
             case .lost(let lost): return .lost(lost)
             case .doneBefore(let why): return .doneBefore(why)
             case .stopped(let isBegun): return .stopped(isBegun: isBegun)
-            case .question(let question, let go):
+            case .question(let asked, let go):
+                let question = known.map { asked.about($0.step) } ?? asked
                 guard question.isMessage || work?.allowed.contains(question) != true || work?.toldOnce.contains(question) == true else { return .allowedBefore(question) }
                 if let ending = await avoiding(question) { return ending }
-                guard let verdict = await verdict(on: question) else { return .declined(Self.left(question, .other)) }
-                happened(.question, question.text, detail: verdict.kept)
+                let card = await named(question, known)
+                guard let verdict = await verdict(on: card) else { return .declined(Self.left(question, .other)) }
+                happened(.question, card.text, detail: verdict.kept)
                 guard verdict == .yes, !Task.isCancelled else {
                     guard !question.isMessage, let work, work.stoppedFor.isEmpty, let action, let refusal = verdict.refusal else { return .declined(Self.left(question, verdict)) }
                     self.work?.refused.append((action, question.text, work.screen))
@@ -780,9 +782,19 @@ public actor Session {
                 allowed.append(question)
                 await enter(.acting)
                 outcome = await go()
-            case .weigh(let step, let go): outcome = await go(await weighed(step))
+            case .weigh(let step, let go):
+                let weighed = await weighed(step.question)
+                known = if case .brings(let kind) = weighed, kind != .none { (step, kind) } else { nil }
+                outcome = await go(weighed)
             }
         }
+    }
+
+    private func named(_ question: Question, _ known: (step: StepToWeigh, kind: Consequence)?) async -> Question {
+        guard let known, question.canBeNamed else { return question }
+        let (words, used) = await brain.sentence(for: known.step, as: known.kind, within: waits.naming, clock: clock)
+        send.yield(.used(used))
+        return question.named(words)
     }
 
     private func weighed(_ step: String) async -> Weighed {

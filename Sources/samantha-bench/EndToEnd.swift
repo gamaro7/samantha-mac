@@ -142,7 +142,7 @@ enum EndToEnd {
         case .doneBefore(let why): "done before: \(why)"
         case .stopped(let isBegun): isBegun ? "stopped halfway" : "stopped before it began"
         case .question(let question, _): "question: \(question.text)"
-        case .weigh(let step, _): "not looked at: \(step)"
+        case .weigh(let step, _): "not looked at: \(step.question)"
         }
     }
 

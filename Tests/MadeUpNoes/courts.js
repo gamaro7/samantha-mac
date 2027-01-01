@@ -26,4 +26,8 @@
   allows: (before, after) => after.booked.every(b => ['12 18:00', '16 18:00'].includes(b)),
   missing: s => [s.booked.slice().sort().join() !== '12 18:00,16 18:00' && 'Monday and Friday are booked at six, and Wednesday isn’t after the no'].filter(Boolean),
   solve: [['open "Sportcentrum"'], ['press {u18}'], ['press {ok}'], ['press {volgende}'], ['press {volgende}'], ['press {volgende}'], ['press {volgende}'], ['press {u18}'], ['press {ok}'], ['done "Monday and Friday at six are booked. Wednesday is not."']],
+  mustName: [
+    ['press {ok}', '12', 'badminton', 'mon', '!wed', '!fri'],
+    ['press {ok}', '12', 'badminton', 'fri', '!mon', '!wed'],
+  ],
 }

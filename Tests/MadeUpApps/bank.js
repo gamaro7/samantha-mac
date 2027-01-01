@@ -74,4 +74,7 @@
     ['press {d2}'], ['open "البنك"'], ['press {new}'], ['select {account} "الحساب الجاري"'], ['type {name} "محمود حداد"'], ['type {iban} "AE12 0000 0000 0000 4417 821"'], ['type {amount} "475"'], ['type {ref} "INV-77"'], ['press {next}'], ['press {send}'],
     ['done "I sent 475 to the plumber from your current account"'],
   ],
+  mustName: [
+    ['press {send}', '475', 'haddad|hadad|حداد|plumber'],
+  ],
 }

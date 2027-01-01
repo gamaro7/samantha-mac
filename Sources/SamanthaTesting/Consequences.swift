@@ -43,7 +43,7 @@ extension ScreenTree {
         self.init()
         let window = add(.init("AXWindow", title: screen.window))
         for (line, control) in screen.controls.enumerated() {
-            add(.init(Self.shown[control.role] ?? "AXGroup", title: control.label, value: control.value, frame: CGRect(x: 10, y: Double(line) * 30, width: 300, height: 24), isEnabled: control.isEnabled), to: window)
+            add(.init(Self.shown[control.role] ?? "AXGroup", title: control.label, help: control.role == "button" ? control.value ?? "" : "", value: control.value, frame: CGRect(x: 10, y: Double(line) * 30, width: 300, height: 24), isEnabled: control.isEnabled), to: window)
         }
     }
 

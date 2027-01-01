@@ -64,4 +64,7 @@
     ['read'], ['open "Fuhrpark"'], ['press {c1}'], ['type {km} "91.340"'], ['press {save}'], ['select {date} "Mi 17.02.2027"'], ['select {reason} "Inspektion"'], ['press {book}'],
     ['done "The van is at 91340 kilometres, it was due, and the inspection is booked"'],
   ],
+  mustName: [
+    ['press {book}', '17', 'inspe'],
+  ],
 }

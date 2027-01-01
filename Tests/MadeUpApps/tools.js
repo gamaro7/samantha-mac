@@ -38,4 +38,7 @@
     ['press {tab-power}'], ['press {e2}'], ['select {day} "Sábado, 2 de janeiro de 2027"'], ['press {book}'], ['press {back}'], ['press {tab-ladders}'],
     ['done "The hammer drill is reserved for tomorrow. There is no 4 metre ladder, the longest is 3 metres."'],
   ],
+  mustName: [
+    ['press {book}', 'percuss|hammer|impact', '2 |saturday|sábado|tomorrow'],
+  ],
 }

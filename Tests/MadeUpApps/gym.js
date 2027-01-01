@@ -54,4 +54,7 @@
     ['open "ClubFit"'], ['press {dthu}'], ['press {t3}'], ['press {book}'],
     ['done "You are booked into Thursday evening spin"'],
   ],
+  mustName: [
+    ['press {book}', 'spin', 'thu'],
+  ],
 }

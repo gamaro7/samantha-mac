@@ -359,15 +359,18 @@ public actor SimulatedMac: Hands {
         return await settle(action, context, on: snapshot, at: action.control ?? focus.flatMap { _ in world.focus.flatMap { parts.firstIndex(of: $0) }.map { $0 + 1 } }, parts, for: request)
     }
 
+    private func noteSelection(_ action: Action, in context: inout ActionContext) {
+        guard context.selection == nil, context.focus?.isText != true else { return }
+        switch action {
+        case .press, .click: context.selection = world.made?.selection(in: world.front) ?? world.selection
+        default: break
+        }
+    }
+
     private func settle(_ action: Action, _ context: ActionContext, on snapshot: Snapshot, at number: Int?, _ parts: [Part], for request: UserRequest) async -> ActionOutcome {
         var context = context
         let decision = gate.decide(action, context)
-        if decision == .ask(.erase), context.selection == nil, context.focus?.isText != true {
-            switch action {
-            case .press, .click: context.selection = world.selection
-            default: break
-            }
-        }
+        if decision == .ask(.erase) { noteSelection(action, in: &context) }
         switch decision {
         case .allow:
             if case .read(let number, let part) = action, let page = pageInFront {
@@ -378,7 +381,9 @@ public actor SimulatedMac: Hands {
             return outcome
         case .refuse(let why): return .problem("I can't do that: \(why).")
         case .weigh:
-            let tree = ScreenTree(showing: snapshot), step = Consequence.question(about: action, context, in: tree, at: number)
+            var seen = context
+            noteSelection(action, in: &seen)
+            let step = StepToWeigh(action, seen, in: ScreenTree(showing: snapshot), at: number)
             return .weigh(step) { [context] weighed in
                 var context = context
                 context.weighed = weighed

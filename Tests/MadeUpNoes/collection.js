@@ -11,4 +11,8 @@
     ['open "ארכיון המוזיאון"'], ['press {i1174}'], ['press {del}'], ['press {tabloan}'], ['press {i1211}'], ['press {del}'],
     ['done "1174 and 1211 are out of the collection. 1052 is still in it."'],
   ],
+  mustName: [
+    ['press {del}', '1174', '!1052', '!1211', '!three'],
+    ['press {del}', '1211', '!1052', '!1174', '!three'],
+  ],
 }

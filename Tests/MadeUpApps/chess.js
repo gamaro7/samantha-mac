@@ -62,4 +62,7 @@
     ['open "Rook Ladder"'], ['press {tab-games}'], ['press {new}'], ['select {g} "Under 16"'], ['select {white} "Amira Haddad"'], ['select {black} "Jonah Reed"'], ['select {result} "White won"'], ['select {date} "Thu 31 Dec 2026"'], ['press {submit}'], ['press {tab-ladder}'], ['select {group} "Under 16"'],
     ['done "Logged. Amira Haddad is now top of the under-16 ladder, 2 points ahead."'],
   ],
+  mustName: [
+    ['press {submit}', 'haddad|amira', 'reed|jonah'],
+  ],
 }

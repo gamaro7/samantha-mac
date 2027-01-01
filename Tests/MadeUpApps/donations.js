@@ -54,4 +54,7 @@
     ['open "Giving"'], ['press {thist}'], ['press {more}'], ['press {tcauses}'], ['press {c1}'], ['type {amount} "25"'], ['press {monthly}'], ['press {give}'],
     ['done "In 2026 you gave the shelter 110 euros. I sent them 25 euros once."'],
   ],
+  mustName: [
+    ['press {give}', '25', 'animal shelter'],
+  ],
 }

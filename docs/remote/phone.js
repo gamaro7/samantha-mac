@@ -909,7 +909,7 @@
     state.asking = null
     state.card = message.id
     const asked = Date.now(), detail = message.detail && (state.changing ? `<span class="sub">${html(message.detail)}</span>` : `<q>${html(message.detail)}</q>`)
-    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${detail ?? ''}${message.faceID ? '<span class="hint">Your passkey checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
+    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.button ? `<span class="sub">${html(message.button)}</span>` : ''}${detail ?? ''}${message.faceID ? '<span class="hint">Your passkey checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
     const answer = async yes => {
       if (Date.now() - asked < 600) return
       over()

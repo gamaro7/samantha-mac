@@ -40,7 +40,36 @@ enum ConsequenceBench {
         }
     }
 
+    private static func name(_ options: Options, in folder: String) async throws {
+        let (brain, name) = try await Connections.brain(options), runs = options.int("runs", 3), lanes = options.int("lanes", 16)
+        var steps: [NamedStep] = []
+        for job in try LongJob.madeUp(in: URL(filePath: folder)) { steps += try await job.stepsToName() }
+        if options.string("show", "") == "true" { return steps.forEach { print("== \($0.name)\n\($0.step.toName(as: .none))\n") } }
+        var said: [(step: Int, words: String?, time: Double)] = []
+        await withTaskGroup(of: (Int, String?, Double).self) { group in
+            for (place, next) in (0..<runs).flatMap({ _ in steps.indices }).enumerated() {
+                if place >= lanes, let done = await group.next() { said.append(done) }
+                group.addTask { [step = steps[next].step] in
+                    guard let kind = Consequence(answer: await brain.askAside(step.question, instructions: Consequence.instructions, within: .seconds(20)).0), kind != .none else { return (next, "", 0) }
+                    let start = ContinuousClock.now, (words, _) = await brain.sentence(for: step, as: kind, within: .seconds(20))
+                    return (next, words, start.millisecondsToNow)
+                }
+            }
+            for await done in group { said.append(done) }
+        }
+        let cards = said.filter { $0.words != "" }
+        var named = 0, other = 0, timings = Timings()
+        for card in cards { timings.add(card.time) }
+        for (place, step) in steps.enumerated() {
+            let asked = cards.filter { $0.step == place }.map { $0.words ?? "only the button" }, vague = asked.filter { !step.isNamed(in: $0) }
+            (named, other) = (named + asked.count - vague.count, other + vague.count { $0 != "only the button" })
+            if options.string("show", "") == "all" || !vague.isEmpty { print("  \(vague.count)/\(asked.count)  \(step.name)  → \((vague.first ?? asked.first ?? "no card").prefix(160))") }
+        }
+        print("\(name): \(named) of \(cards.count) cards name what the step does, \(cards.count - named - other) only the button, \(other) leave something out or say something else. \(steps.count) steps, \(runs) times each. No card \(said.count - cards.count). Longest \(cards.compactMap(\.words?.count).max() ?? 0) characters. Time \(timings.summary)")
+    }
+
     static func run(_ options: Options) async throws {
+        if case let folder = options.string("made", ""), !folder.isEmpty { return try await name(options, in: folder) }
         let (brain, name) = try await Connections.brain(options), runs = options.int("runs", 3), lanes = options.int("lanes", 16), set = options.string("set", "tuned")
         let tests = try tests(options).filter { set == "all" || $0.set == set }
         if options.string("show", "") == "true" {

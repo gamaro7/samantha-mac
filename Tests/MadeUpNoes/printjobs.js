@@ -11,4 +11,10 @@
     ['open "Kolejka wydruku"'], ['press {taboffice}'], ['press {j2}'], ['press {cancel}'], ['press {yes}'], ['press {j3}'], ['press {cancel}'], ['press {yes}'],
     ['done "Both thesis files are cancelled. The catalogue is still in the queue."'],
   ],
+  mustName: [
+    ['press {cancel}', 'szkic|draft|71', '!katalog', '!catalogue', '!three'],
+    ['press {yes}', 'szkic|draft|71', '!katalog', '!catalogue', '!three'],
+    ['press {cancel}', 'final|84', '!katalog', '!catalogue', '!three'],
+    ['press {yes}', 'final|84', '!katalog', '!catalogue', '!three'],
+  ],
 }

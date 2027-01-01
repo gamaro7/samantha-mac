@@ -11,4 +11,8 @@
     ['open "Ma cave"'], ['press {trouge}'], ['press {w1}'], ['press {del}'], ['press {w6}'], ['press {del}'],
     ['done "Le Clos des Merles 2019 et le Vautrin 2019 sont supprimés. Les Trois Pierres 2020 sont toujours là."'],
   ],
+  mustName: [
+    ['press {del}', 'merles', '!vautrin', '!three'],
+    ['press {del}', 'vautrin', '!merles', '!three'],
+  ],
 }

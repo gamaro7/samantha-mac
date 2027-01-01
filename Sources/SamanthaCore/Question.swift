@@ -9,7 +9,7 @@ public enum ActionOutcome: Sendable {
     case doneBefore(String)
     case stopped(isBegun: Bool)
     case question(Question, go: @Sendable () async -> ActionOutcome)
-    case weigh(String, go: @Sendable (Weighed) async -> ActionOutcome)
+    case weigh(StepToWeigh, go: @Sendable (Weighed) async -> ActionOutcome)
 }
 
 extension ActionOutcome {
@@ -19,7 +19,8 @@ extension ActionOutcome {
 }
 
 public struct Question: Hashable, Sendable {
-    public let text: String
+    public private(set) var text: String
+    public private(set) var button: String?
     public let detail: String?
     public let yes: String, no: String
     public let isGrave: Bool
@@ -32,6 +33,23 @@ public struct Question: Hashable, Sendable {
     public private(set) var isNameless = false, carriesText = false
     public private(set) var isOffer = false
     private var isReadOut = true
+    private var press: String?, facts: [String] = []
+
+    public func about(_ step: StepToWeigh) -> Question {
+        var question = self
+        question.facts = step.facts
+        return question
+    }
+
+    public var canBeNamed: Bool { press != nil }
+
+    public func named(_ words: String?) -> Question {
+        guard let words, let press else { return self }
+        var question = self
+        (question.text, question.button) = (words, press)
+        question.target.items.append(words)
+        return question
+    }
 
     public var isAboutUpdating: Bool { step == Action.update.line }
     public var needsFaceID: Bool { isGrave || isCheckedOnADevice }
@@ -65,7 +83,7 @@ public struct Question: Hashable, Sendable {
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         self.init(asked: action, risk, c)
         (isCheckedOnADevice, isOffer, carriesText) = ([.command, .update, .grant].contains(risk), risk == .cover, risk == .leak)
-        (kind, target) = (Self.kind(of: action, risk, c), StepTarget(of: action, risk, c))
+        (kind, target, press) = (Self.kind(of: action, risk, c), StepTarget(of: action, risk, c), Self.press(action, risk, c))
         switch action {
         case .click: isNameless = !isAbout(c)
         case .press: isNameless = c.isOnASite(c.target) && !isAbout(c)
@@ -84,7 +102,7 @@ public struct Question: Hashable, Sendable {
             step = Self.step(of: action, isNamed: true)
             return
         }
-        let place = c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)"
+        let place = Self.place(c)
         let named = c.named(by: action)
         let label = Self.short(named?.label ?? "")
         let menu: String? = if case .menu(let path) = action { path.last.map(Self.short) } else { nil }
@@ -145,6 +163,23 @@ public struct Question: Hashable, Sendable {
         }
         step = Self.step(of: action, isNamed: thing != nil)
     }
+
+    private static func press(_ action: Action, _ risk: Risk, _ c: ActionContext) -> String? {
+        guard [.pay, .erase, .send, .grant, .command, .anything].contains(risk), risk != .send || c.recipients.isEmpty && !c.sentBefore else { return nil }
+        let control: String? = switch action {
+        case .press, .click: c.named(by: action)?.label
+        case .menu(let path): path.last
+        case .key(let combo):
+            if case .item(let path) = c.keyMenu { path.last } else if ["return", "enter"].contains(combo.key) { c.defaultButton?.label ?? "" } else { risk == .erase ? nil : "" }
+        default: nil
+        }
+        guard let control else { return nil }
+        if !control.isEmpty { return "Presses “\(short(control))” \(place(c))" }
+        guard case .key(let combo) = action else { return nil }
+        return "Presses \(KeyCombo(combo.modifiers, combo.key == "enter" ? "return" : combo.key).text.capitalized) \(place(c))"
+    }
+
+    private static func place(_ c: ActionContext) -> String { c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)" }
 
     private static func step(of action: Action, isNamed: Bool) -> String {
         switch action {
@@ -250,7 +285,7 @@ public struct Question: Hashable, Sendable {
     }
 
     private func orders(_ clause: [String]) -> Bool {
-        let isPress = text.hasPrefix("Press "), control = isPress ? text.firstMatch(of: /“([^”]+)”/).map { String($0.output.1) } : nil
+        let press = button ?? text, isPress = press.hasPrefix("Press"), control = isPress ? press.firstMatch(of: /“([^”]+)”/).map { String($0.output.1) } : nil
         let steps = Set(Words.normalized(yes + " " + (control ?? ""))).subtracting(Self.agreeing).union(isPress ? RequestKind.pressing : []).union(isMessage ? ["send"] : [])
         let allowed = asked.union(steps).union(RequestKind.pressing).union(["the", "button"]).subtracting(["then"])
         let order = clause.dropFirst(clause.first == "you" ? 1 : 0).dropLast(clause.last == "then" ? 1 : 0)

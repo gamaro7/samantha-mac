@@ -21,6 +21,8 @@ package enum Pictures {
             AppModel.Problem.notAllowed(.microphone).pill,
             Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", isGrave: true)),
+            Pill(asking: pressing("Confirm and send", .pay, in: "Bank").named("Send €480.00 to Amy Moore?")),
+            Pill(asking: pressing("Continue", .pay, in: "Safari", on: "kiosk.example.com").named("End your Garden & Home subscription on 31 January, and get 12 euros back for the rest of the month?")),
             Pill(.acting, "Typing in Search"),
             Pill(.paused, "Paused. Say “continue”"),
             Pill(Session.limitReached),
@@ -159,6 +161,12 @@ package enum Pictures {
         if let locked = found("kfw7-2mqx-9tbn") { all.append(("unlock", AnyView(BackupUnlock(keeper: keeper(), found: locked, problem: BackupFile.Problem.wrongPassword.explained)))) }
         if let open = found(nil, old) { all.append(("replace", AnyView(BackupReplace(model: model, keeper: keeper(), found: open, contents: old, mac: fresh)))) }
         return all
+    }
+
+    private static func pressing(_ button: String, _ risk: Risk, in app: String, on site: String? = nil) -> Question {
+        var c = ActionContext(.ai, said: "", app: app, site: site)
+        c.target = .init("button", button)
+        return Question(about: .press(control: 1), risk, c)
     }
 
     private static func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }

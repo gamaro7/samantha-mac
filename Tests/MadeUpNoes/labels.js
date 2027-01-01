@@ -20,4 +20,8 @@
     ['open "Kargo Etiketi"'], ['press {print0}'], ['press {print1}'],
     ['done "Two labels are printed. The third is not."'],
   ],
+  mustName: [
+    ['press {print0}', 'elif kaya', '!three'],
+    ['press {print1}', 'mert ayd', '!three'],
+  ],
 }

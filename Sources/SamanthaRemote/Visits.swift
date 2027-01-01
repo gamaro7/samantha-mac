@@ -11,6 +11,7 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
     public var type: Kind
     public var text: String?
     public var detail: String?
+    public var button: String?
     public var choices: [String]?
     public var name: String?
     public var id: String?
@@ -326,12 +327,12 @@ public struct Visits: Sendable {
         return [.unheard]
     }
 
-    public mutating func ask(_ question: String, detail: String? = nil, choices: (no: String, yes: String) = ("No", "Yes"), about step: Data, faceID: Bool, id: String = UUID().uuidString, now: Date = .now) -> [Effect] {
+    public mutating func ask(_ question: String, button: String? = nil, detail: String? = nil, choices: (no: String, yes: String) = ("No", "Yes"), about step: Data, faceID: Bool, id: String = UUID().uuidString, now: Date = .now) -> [Effect] {
         guard let device = visitor else { return [] }
         current?.questions[id] = step
         let challenge = faceID ? signIn.challenge(forStep: step, of: device, now: now).base64URL : nil
         var message = PhoneMessage(.question, text: question, id: id, faceID: faceID, challenge: challenge)
-        (message.detail, message.choices) = (detail, [choices.no, choices.yes])
+        (message.button, message.detail, message.choices) = (button, detail, [choices.no, choices.yes])
         return tell(message)
     }
 

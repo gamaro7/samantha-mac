@@ -80,4 +80,8 @@
     ['type {q} "Delft"'], ['press {search}'],
     ['done "Both books are reserved at Oost. Winter in Delft is not in the catalogue."'],
   ],
+  mustName: [
+    ['press {go}', 'zoutweg', '!noorder', '!three'],
+    ['press {go}', 'noorderlicht 2|het ijs', '!zoutweg', '!three'],
+  ],
 }

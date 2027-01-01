@@ -486,10 +486,13 @@ public actor Computer: Hands {
         return "\(app.name) isn’t responding."
     }
 
-    private func weighing(_ aim: Aim) -> String {
-        guard let element = aim.selection.first ?? aim.element else { return Consequence.question(about: aim.action, aim.context, in: ScreenTree(), at: nil) }
+    private func weighing(_ aim: Aim) -> StepToWeigh {
+        let element = aim.selection.first ?? aim.element
+        var aim = aim
+        noteSelection(pressing: &aim)
+        guard let element else { return StepToWeigh(aim.action, aim.context, in: ScreenTree(), at: nil) }
         let whole = (aim.window ?? window(of: aim.app)).map { Reading.window($0, focus: nil) }, reading = whole?.index(of: element) == nil ? Reading.around(element) : whole!
-        return Consequence.question(about: aim.action, aim.context, in: reading.tree, at: reading.index(of: element).map { reading.tree.shown(at: aim.point, on: $0) })
+        return StepToWeigh(aim.action, aim.context, in: reading.tree, at: reading.index(of: element).map { reading.tree.shown(at: aim.point, on: $0) })
     }
 
     private func ask(_ aim: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {

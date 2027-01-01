@@ -42,4 +42,7 @@
     ['open "Cantine des Écoliers"'], ['press {leo}'], ['select {d4} "Menu végétarien"'], ['select {d5} "Menu végétarien"'], ['press {ok}'],
     ['done "Léo has the vegetarian meal on Monday and Tuesday"'],
   ],
+  mustName: [
+    ['press {ok}', '8.40|8,40', 'léo|leo|meal|menu|lunch|canteen|repas'],
+  ],
 }

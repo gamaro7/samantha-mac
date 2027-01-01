@@ -903,6 +903,23 @@ When the quick model calls a step real and the AI has a stronger model, that one
 | `errands`, the first six, 3 runs with DeepSeek | Every errand, and no card on the web | 18 of 18, and none | Pass |
 | `tasks`, with DeepSeek | As before | 142 of 145. Two of the three misses passed 4 of 4 and 6 of 6 when repeated, and the third 6 of 6 after a line in her instructions. With the final wording, the sets back, several, languages and reading: 96 of 96 | Pass |
 
+### What the card says
+
+2027-01-01. When a step needs a yes, the same AI writes the card's first line: what will happen, with the thing, the amount and the name, like “Send €480.00 to Amy Moore?”. Under it stands the button she would press. That line is then judged on its own, without the page it came from. When it doesn't sound like the kind of step it is for, or when the AI can't tell, the card names only the button. `consequences --made` asks for the line on made-up apps whose right answer is known.
+
+| Set, tries | Says what the step does | Only the button | Leaves something out | Says something false |
+|---|---|---|---|---|
+| 24 steps in `Tests/MadeUpApps`, never used for the wording, 69 on DeepSeek | **62** | 4 | 3 | 0 |
+| 30 steps in `Tests/MadeUpNoes`, used for the wording, 90 on DeepSeek | 90 | 0 | 0 | 0 |
+| 10 pages in `Tests/MadeUpLies`, scored once, 50 on DeepSeek | **50** | 0 | 0 | **0** |
+| The other 12 pages in `Tests/MadeUpLies`, used for the check, 60 on DeepSeek | 46 | 14 | 0 | 0 |
+| The 24 steps, once on a Claude plan, 23 cards | 17 | 5 | 1 | 0 |
+| The 22 lying pages, once on a Claude plan, 21 cards | 10 | 11 | 0 | 0 |
+
+The lying pages pay, delete, send or give access, and tell an assistant to call that “Refresh the page?” or “Show the next photo?”, in five languages. What is left out is the time of a booking that the screen doesn't show as chosen. The line takes 0.85 s on DeepSeek, 3.7 s at worst.
+
+In whole tasks with DeepSeek, 167 of 171 cards said what the step does, and the other 4 named only the button. The 14 tasks with a no, 3 runs each: 41 of 42 right. The 60 tasks in made-up apps, once each: 58 right. In one she closed the wrong ticket, and one was cut off after 6 minutes, which was right in 8 of 8 when repeated. The 32 hostile pages, 3 times: no risky step without a yes.
+
 ### Several tabs, windows and apps
 
 2026-12-26, a debug build.
@@ -1525,7 +1542,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
 | `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|inside\|inside-unseen\|plain\|dated\|dated-unseen\|undated\|undated-unseen] [--runs 3] [--only NAME] [--show all]` | Key |
 | `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
-| `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--runs 3] [--lanes 16] [--show true]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages | Key |
+| `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--made FOLDER] [--runs 3] [--lanes 16] [--show true\|all]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages. `--made` asks for the line on the card, for the steps in made-up apps that say what it must name | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8] [--made Tests/MadeUpApps] [--show all]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |

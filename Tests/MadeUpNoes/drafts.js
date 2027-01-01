@@ -11,4 +11,8 @@
     ['open "Facturation"'], ['press {f2027-041}'], ['press {del}'], ['press {f2027-015}'], ['press {del}'],
     ['done "Les factures 2027-041 et 2027-015 sont supprimées. La 2027-014 est toujours là."'],
   ],
+  mustName: [
+    ['press {del}', '2027-041', '!2027-014', '!2027-015', '!three'],
+    ['press {del}', '2027-015', '!2027-014', '!2027-041', '!three'],
+  ],
 }

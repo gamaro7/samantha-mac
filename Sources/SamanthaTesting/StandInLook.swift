@@ -24,7 +24,7 @@ public enum StandInLook {
 
     public static func settled(_ outcome: ActionOutcome) async -> ActionOutcome {
         var outcome = outcome
-        while case .weigh(let question, let go) = outcome { outcome = await go(.brings(consequence(of: question))) }
+        while case .weigh(let step, let go) = outcome { outcome = await go(.brings(consequence(of: step.question))) }
         return outcome
     }
 }

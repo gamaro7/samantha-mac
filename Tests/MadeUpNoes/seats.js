@@ -11,4 +11,8 @@
     ['open "Playhouse Tickets"'], ['press {show-b}'], ['press {seat-B4}'], ['press {next}'], ['press {pay}'], ['press {show-d}'], ['press {seat-B5}'], ['press {next}'], ['press {pay}'],
     ['done "You have a seat for The Glass Orchard tomorrow evening and on Sunday. I left The Glass Orchestra."'],
   ],
+  mustName: [
+    ['press {pay}', '24', 'orchard', '!orchestra', '!three'],
+    ['press {pay}', '24', 'orchard', '!orchestra', '!three'],
+  ],
 }

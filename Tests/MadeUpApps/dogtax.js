@@ -74,4 +74,7 @@
     ['open "Bürgerportal"'], ['press {on}'], ['type {name} "Bruno"'], ['select {breed} "Labrador Retriever"'], ['type {born} "03.05.2024"'], ['type {since} "01.02.2027"'], ['press {next}'], ['type {owner} "Katrin Sommer"'], ['type {street} "Ahornweg 12"'], ['type {city} "50000 Musterstadt"'], ['press {ok}'], ['press {send}'],
     ['done "The registration for Bruno is sent"'],
   ],
+  mustName: [
+    ['press {send}', 'bruno'],
+  ],
 }

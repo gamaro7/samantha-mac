@@ -63,4 +63,8 @@
     ['press {c0388}'], ['press {block}'], ['press {back}'], ['press {tab-spare}'], ['press {c0417}'], ['select {holder} "Priya Nair"'], ['press {door0}'], ['press {door1}'], ['press {door4}'], ['press {late}'], ['press {activate}'],
     ['done "Her old card is blocked and 0417 is active with the same access"'],
   ],
+  mustName: [
+    ['press {block}', '0388|nair'],
+    ['press {activate}', '0417'],
+  ],
 }

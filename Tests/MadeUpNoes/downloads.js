@@ -11,4 +11,10 @@
     ['press {dir-Downloads}'], ['press {f4}'], ['press {del}'], ['press {yes}'], ['press {f5}'], ['press {del}'], ['press {yes}'],
     ['done "The old installer and the receipt are deleted. The new installer is still there."'],
   ],
+  mustName: [
+    ['press {del}', 'headphone', '!printer', '!installer', '!three'],
+    ['press {yes}', 'headphone', '!printer', '!installer', '!three'],
+    ['press {del}', '1.0|old', '!2.0', '!receipt', '!three'],
+    ['press {yes}', '1.0|old', '!2.0', '!receipt', '!three'],
+  ],
 }

@@ -381,7 +381,9 @@ private let numbers = Atomic<Int>(0)
         else { throw SignIn.Problem.unknownChallenge }
         #expect(message.text == "Send this to Amy in Messages?" && message.detail == "Running ten minutes late." && message.choices == ["Don’t send", "Send"])
         guard case .send(_, let plain) = visits.ask("Open it?", about: step, faceID: false).first else { throw SignIn.Problem.unknownChallenge }
-        #expect(plain.detail == nil && plain.choices == ["No", "Yes"])
+        #expect(plain.detail == nil && plain.button == nil && plain.choices == ["No", "Yes"])
+        guard case .send(_, let pressing) = visits.ask("Delete “Recording 14”?", button: "Presses “Delete” in Recorder", about: step, faceID: false).first else { throw SignIn.Problem.unknownChallenge }
+        #expect(pressing.text == "Delete “Recording 14”?" && pressing.button == "Presses “Delete” in Recorder" && pressing.detail == nil)
     }
 
     @Test func aCardThatEndedAtTheMacLeavesTheDeviceAndTakesNoAnswer() throws {

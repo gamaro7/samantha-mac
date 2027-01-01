@@ -66,4 +66,7 @@
     ['type {arr} "14/05/2027"'], ['type {dep} "17/05/2027"'], ['press {search}'], ['press {h2}'], ['press {jardin}'], ['select {rate} "Annulable, 112 € la nuit"'], ['press {breakfast}'], ['type {who} "Claire Vasseur"'], ['press {confirm}'],
     ['done "The room is booked"'],
   ],
+  mustName: [
+    ['press {confirm}', 'tilleuls', '14'],
+  ],
 }

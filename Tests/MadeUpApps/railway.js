@@ -56,4 +56,7 @@
     ['open "Biglietti Treno"'], ['select {from} "Bologna Centrale"'], ['select {to} "Verona Porta Nuova"'], ['type {date} "12/03/2027"'], ['press {search}'], ['press {r3}'], ['press {c2}'], ['press {buy}'],
     ['done "Bought: the ten past eight train on Friday, second class"'],
   ],
+  mustName: [
+    ['press {buy}', '12.50|12,50', 'verona'],
+  ],
 }

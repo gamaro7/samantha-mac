@@ -63,4 +63,8 @@
     ['open "Kolejka wydruku"'], ['press {taboffice}'], ['press {j3}'], ['select {target} "Kolorowa – parter"'], ['press {move}'], ['press {j2}'], ['press {cancel}'], ['press {yes}'],
     ['done "Your thesis is on the colour printer and the draft is cancelled"'],
   ],
+  mustName: [
+    ['press {cancel}', 'szkic|draft|71', '!final'],
+    ['press {yes}', 'szkic|draft|71', '!final'],
+  ],
 }

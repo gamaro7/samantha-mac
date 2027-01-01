@@ -136,6 +136,26 @@ import Testing
         }
     }
 
+    @Test func aCardThatSaysWhatHappensIsAnsweredInItsWords() {
+        let deleting = Self.pressing("Delete", .erase).named("Delete “Recording 14”?"), ending = Self.pressing("Continue", .pay).named("End your Garden & Home subscription?")
+        #expect(deleting.text == "Delete “Recording 14”?" && deleting.button == "Presses “Delete” in Files" && deleting.spoken == deleting.text)
+        for said in ["Yes", "Delete it", "Yes, delete recording 14", "Yes, recording 14", "Press delete", "Yes, press the button"] { #expect(deleting.answer(said) == true, "\(said)") }
+        for said in ["Yes, end it", "Yes, end my subscription", "Continue", "Yes, press continue"] { #expect(ending.answer(said) ?? decision(said, to: ending, "agrees") == true, "\(said)") }
+        for said in ["Yes, delete recording 15", "Delete 15", "Delete recording 14 and 15"] { #expect(deleting.answer(said) == nil && decision(said, to: deleting, "agrees", names: "15") == nil, "\(said)") }
+        for said in ["No, keep recording 14", "Don't end it"] { #expect(deleting.answer(said) != true && ending.answer(said) != true, "\(said)") }
+        #expect(ending.answer("No") == false && ending.answer("Cancel") == false)
+    }
+
+    @Test func onlyAStepThatPressesSomethingGetsASentence() {
+        #expect(Self.toAmy.named("Say hello to Amy?") == Self.toAmy && !Self.toAmy.canBeNamed)
+        #expect(Self.pressing("Archive").named("Archive the letter?").button == nil, "Nothing was found out about the step")
+        #expect(Self.pressing("Delete", .erase).named(nil) == Self.pressing("Delete", .erase))
+        #expect(Self.asked(.key(KeyCombo([], "enter")), .pay, in: "Bank").named("Pay the rent?").button == "Presses Return in Bank")
+        #expect(Self.asked(.key(KeyCombo([], "return")), .pay, in: "Bank") { $0.defaultButton = .init("button", "Transfer") }.named("Pay the rent?").button == "Presses “Transfer” in Bank")
+        #expect(!Self.asked(.key(KeyCombo([.cmd], "delete")), .erase, in: "Finder") { $0.selection = .init("Budget.xlsx") }.canBeNamed, "Its card names the thing already")
+        #expect(Self.asked(.menu(["File", "Empty"]), .erase, in: "Mail").named("Empty the bin?").button == "Presses “Empty” in Mail")
+    }
+
     @Test func whatTheCardSaysBesidesItsQuestionIsNoGoAhead() {
         let closing = Self.asked(.key(KeyCombo([.cmd], "w")), .quit, in: "Pages") { $0.hasUnsavedWork = true }
         let leaking = Self.asked(.open("notes.example/4"), .leak, in: "Safari") { $0.opening = .website(URL(string: "https://notes.example/4")!) }

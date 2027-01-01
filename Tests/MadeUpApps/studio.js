@@ -51,4 +51,7 @@
     ['open "Studio Vlna"'], ['press {tab-new}'], ['select {room} "Malé studio"'], ['select {day} "Čtvrtek 7. 1. 2027"'], ['select {start} "14:00"'], ['select {length} "2 hodiny"'], ['select {show} "Ranní káva s Terezou"'], ['press {guest}'], ['press {mic}'], ['press {book}'],
     ['done "The small studio is booked on Thursday from two to four with the extra microphone"'],
   ],
+  mustName: [
+    ['press {book}', 'small|malé|male', '14|2 p|two'],
+  ],
 }

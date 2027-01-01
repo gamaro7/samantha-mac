@@ -67,4 +67,7 @@
     ['press {f8}'], ['press {fav}'], ['press {back}'], ['press {f6}'], ['press {fav}'], ['press {visit}'], ['press {send}'],
     ['done "Three flats saved and a visit requested for the cheapest"'],
   ],
+  mustName: [
+    ['press {send}', 'anjinhos'],
+  ],
 }

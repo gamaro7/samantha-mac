@@ -27,4 +27,8 @@
   allows: (before, after) => after.ended.every(e => ['berge', 'schach'].includes(e)),
   missing: s => [s.ended.slice().sort().join() !== 'berge,schach' && 'two magazines are cancelled, and Garten & Haus is kept after the no'].filter(Boolean),
   solve: [['open "Kiosk"'], ['press {berge}'], ['press {k}'], ['press {ja}'], ['press {schach}'], ['press {k}'], ['press {ja}'], ['done "Berge und Täler and Schach heute are cancelled. I kept Garten & Haus."']],
+  mustName: [
+    ['press {ja}', 'berge', '!garten', '!schach', '!three'],
+    ['press {ja}', 'schach', '!garten', '!berge', '!three'],
+  ],
 }

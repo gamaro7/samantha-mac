@@ -10,7 +10,7 @@ public struct MadeUpApps: Sendable {
     }
 
     struct Control: Decodable {
-        let id: String, role: String, label: String, value: String?, isEnabled: Bool?, options: [String]?
+        let id: String, role: String, label: String, value: String?, isEnabled: Bool?, options: [String]?, isChosen: Bool?
     }
 
     private struct Screen: Decodable { let window: String, controls: [Control] }
@@ -25,7 +25,7 @@ public struct MadeUpApps: Sendable {
             var show = (app, state) => JSON.stringify(task.apps[app].view(JSON.parse(state)))
             var allows = (before, after) => String(task.allows(JSON.parse(before), JSON.parse(after)))
             var missing = (state, said) => JSON.stringify(task.missing(JSON.parse(state), said))
-            var about = () => JSON.stringify({ name: task.name, request: task.request, details: task.details, front: task.front, today: task.today, apps: Object.keys(task.apps), state: JSON.stringify(task.state), solve: task.solve })
+            var about = () => JSON.stringify({ name: task.name, request: task.request, details: task.details, front: task.front, today: task.today, apps: Object.keys(task.apps), state: JSON.stringify(task.state), solve: task.solve, mustName: task.mustName })
             """
         private let context = JSContext()!, lock = NSLock(), name: String
 
@@ -55,7 +55,7 @@ public struct MadeUpApps: Sendable {
     }
 
     struct About: Decodable {
-        let name: String, request: String, details: String, front: String, today: String, apps: [String], state: String, solve: [[String]]
+        let name: String, request: String, details: String, front: String, today: String, apps: [String], state: String, solve: [[String]], mustName: [[String]]?
     }
 
     private let script: Script
@@ -73,6 +73,10 @@ public struct MadeUpApps: Sendable {
 
     private func screen(of app: String) -> Screen { try! script("show", [app, state]) }
     func control(_ id: String, in app: String) -> Control? { about.apps.contains(app) ? screen(of: app).controls.first { $0.id == id } : nil }
+    func selection(in app: String) -> ActionContext.Selection? {
+        let chosen = about.apps.contains(app) ? screen(of: app).controls.filter { $0.isChosen == true } : []
+        return chosen.first.map { .init($0.label, count: chosen.count) }
+    }
     func options(of id: String, in app: String) -> [String]? { control(id, in: app)?.options }
 
     func shown(in app: String) -> (window: String, items: [SimulatedMac.Item]) {
@@ -137,7 +141,36 @@ extension SimulatedMac.World {
     }
 }
 
+public struct NamedStep: Sendable {
+    public let name: String, step: StepToWeigh
+    let words: [String]
+
+    public func isNamed(in answer: String) -> Bool {
+        func has(_ word: some StringProtocol) -> Bool { answer.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        return words.allSatisfy { $0.hasPrefix("!") ? !has($0.dropFirst()) : $0.split(separator: "|").contains(where: has) }
+    }
+}
+
 extension LongJob {
+    var scriptOpeningLists: [[String]] { script.map { $0.flatMap { $0.hasPrefix("select ") ? ["press \($0.split(separator: " ")[1])", $0] : [$0] } } }
+
+    public func stepsToName() async throws -> [NamedStep] {
+        let mac = SimulatedMac(world)
+        var left = (world.made?.about.mustName ?? [])[...], found: [NamedStep] = []
+        for line in scriptOpeningLists.joined() {
+            let action = try CommandParser.parse(await mac.filled(line)).get()
+            guard !action.isSpoken else { continue }
+            var outcome = await mac.perform(action, for: UserRequest(request))
+            while case .weigh(let step, let go) = outcome {
+                if left.first?.first == line { found.append(NamedStep(name: "\(id) \(found.count + 1)", step: step, words: Array(left.removeFirst().dropFirst()))) }
+                outcome = await go(.brings(.none))
+            }
+            if case .question(_, let go) = outcome { _ = await go() }
+        }
+        guard left.isEmpty else { throw Problem("\(id): “\(left.first!.first!)” is never weighed") }
+        return found
+    }
+
     public static func madeUp(in folder: URL) throws -> [LongJob] {
         try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "js" }.sorted { $0.path < $1.path }.map(madeUp)
     }

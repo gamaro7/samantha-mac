@@ -92,7 +92,7 @@ public actor PaperHands: Hands {
             return .done
         case .weigh:
             let index: Int? = if case .click(_, let y, _) = action { under(y) } else { action.control.map { order[$0 - 1] } ?? tree.focused }
-            return .weigh(Consequence.question(about: action, context, in: tree, at: index)) { weighed in
+            return .weigh(StepToWeigh(action, context, in: tree, at: index)) { weighed in
                 var context = context
                 context.weighed = weighed
                 return await self.settle(action, context)

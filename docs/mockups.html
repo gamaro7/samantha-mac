@@ -53,6 +53,13 @@
 </div>
 </div></div></section>
 
+<section class="band" style="padding-top:0" id="yes"><div class="in">
+<h2>What a yes agrees to</h2>
+<p class="lead">A question starts with what will happen: the thing, the amount and the name. Under it stands the button that does it, with the app or the site. She reads only the first line aloud. When she can’t tell what a button does, the question is about the button.</p>
+<div class="four" id="yesicon"></div>
+<div class="two" id="yespill" style="margin-top:44px"></div>
+</div></section>
+
 <section class="band" style="padding-top:0"><div class="in">
 <h2>The pill: six places, two sizes</h2>
 <p class="lead">It shows once Menu bar only is turned off. Settings, General sets where it sits and how big it is. It keeps 10 points from the menu bar or notch, the Dock and the sides of the screen. After a change it says “I’ll be here” there for three seconds. Here the pill and its distances are to scale, on a smaller screen.</p>
@@ -373,6 +380,14 @@ function drawBackup(){const n=P[who].n,[s,o]=she(),S1=cap(s);
  +at('For 7 days',pane(sh('Backup'),g(exportRow(n),importRow(n),r('Undo the import','Imported today at 14:31. What it replaced is kept until 6 January',btn('Undo…')))),'Undo brings back what was there before, and restarts. After two imports it goes back one at a time.')
  +at('It couldn’t be finished',pane(sh('Backup'),g(exportRow(n),r('Import a backup',warn('Not enough free space. Nothing was changed.'),btn('Import…')))),'Everything is written and checked first, and changes over in one step as she opens. If the Mac loses power, that step is finished the next time. If macOS refuses it then, a question says “Your backup isn’t in place yet”, with Try Again and Quit.')}
 
+const YES=[['Paying','Send €480.00 to Amy Moore?','Confirm and send','in Bank','“Send 480 euros to Amy Moore?”'],
+ ['Deleting','Delete “Interview with the baker”?','Delete','in Voice Memos','“Delete Interview with the baker?”'],
+ ['Ending a plan','End your Garden & Home subscription?','Continue','on kiosk.example.com','“End your Garden and Home subscription?”'],
+ ['Unclear','Press “Continue” on kiosk.example.com?','Continue','','“Press Continue on kiosk.example.com?” Nothing is added that she doesn’t know.']];
+const asks=([,words,button,place])=>row(words+(place?`<small>Presses “${button}” ${place}</small>`:''))+more('','Don’t',button);
+function drawYes(){const phone=([,words,button,place])=>`<div class="wall" style="display:grid;place-items:center"><div style="width:min(320px,100%);display:grid;gap:10px;background:var(--win);border-radius:14px;padding:14px;box-shadow:var(--shadow);font-size:15px"><b style="font-size:16px">${words}</b><span class="sub" style="margin:0">Presses “${button}” ${place}</span><span class="sub" style="margin:0">Your passkey checks it’s you first.</span><div class="acts">${btn('Don’t')}${go(button)}</div></div></div>`;
+ $('#yesicon').innerHTML=YES.map(y=>at(y[0],drop('sure',asks(y)),`She says: ${y[4]}`)).join('');
+ $('#yespill').innerHTML=at('In the pill',`<div class="wall" style="display:grid;place-items:center">${dropped('sure',asks(YES[0]),'')}</div>`,'The same words and buttons, at the size of the pill.')+at('On a phone',phone(YES[0]),'The same words, answered by a tap or aloud.')}
 function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}${clock()}</div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${menuStatus(S.asleep)+menuItems(S.asleep,k)}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
 function drawPhone(){const n=P[who].n,[s,o]=she();
@@ -522,7 +537,7 @@ $('.ed').addEventListener('input',e=>{$('#reset').disabled=false;if(e.target.id=
 $('.ed').addEventListener('change',()=>{$('#reset').disabled=false});
 
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',drawWho);
-drawWho();tick(t=>{const p=$('#pill canvas');if(p)p.dataset.l=S[state].f;drawLines(t)});
+drawWho();drawYes();tick(t=>{const p=$('#pill canvas');if(p)p.dataset.l=S[state].f;drawLines(t)});
 }
 </script>
 </body>

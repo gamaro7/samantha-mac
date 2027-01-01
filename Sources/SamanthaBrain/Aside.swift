@@ -29,6 +29,14 @@ extension Brain {
         }
     }
 
+    public func sentence(for step: StepToWeigh, as kind: Consequence, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (words: String?, used: Usage) {
+        var (answer, used) = await askAside(step.toName(as: kind), instructions: StepToWeigh.naming, within: limit, clock: clock)
+        guard let words = StepToWeigh.named(by: answer) else { return (nil, used) }
+        let heard = await askAside(StepToWeigh.asStep(words), instructions: Consequence.instructions, within: limit, clock: clock)
+        used.add(heard.used)
+        return (Consequence(answer: heard.answer) == kind ? words : nil, used)
+    }
+
     private func wholeAnswer(to input: TurnInput, within limit: Duration, _ clock: Timekeeper) async -> (answer: String?, used: Usage) {
         var answer = "", counted: Usage?, hasBegun = false, isWhole = true
         do {
