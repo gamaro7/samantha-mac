@@ -38,8 +38,10 @@ struct Sandbox {
 
     static func sign(_ code: URL, as identifier: String) async throws { try await run("/usr/bin/codesign", "--force", "--sign", "-", "--identifier", identifier, code.path) }
 
+    private struct Failed: Error { let command: String, status: Int32, said: String }
+    private static let mostTries = 5
+
     static func run(_ tool: String, _ arguments: String...) async throws {
-        struct Failed: Error { let command: String, status: Int32, said: String }
         let process = Process(), said = URL.temporaryDirectory.appending(path: "samantha-said-\(UUID().uuidString)")
         try Data().write(to: said)
         defer { try? FileManager.default.removeItem(at: said) }
@@ -62,10 +64,18 @@ struct Sandbox {
 
     private static let blank = Task { try await blank(megabytes: 4) }
 
+    static func makeDisk(at file: URL, megabytes: Int, format: String) async throws {
+        for tries in 1... {
+            do { return try await run("/usr/bin/hdiutil", "create", "-size", "\(megabytes)m", "-fs", format, "-volname", "Samantha", file.path) } catch let problem as Failed where problem.said.contains("Resource busy") && tries < mostTries {
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
     private static func blank(megabytes: Int) async throws -> Data {
         let file = URL.temporaryDirectory.appending(path: "samantha-blank-\(UUID().uuidString).dmg")
         defer { try? FileManager.default.removeItem(at: file) }
-        try await run("/usr/bin/hdiutil", "create", "-size", "\(megabytes)m", "-fs", "HFS+", "-volname", "Samantha", file.path)
+        try await makeDisk(at: file, megabytes: megabytes, format: "HFS+")
         return try Data(contentsOf: file)
     }
 

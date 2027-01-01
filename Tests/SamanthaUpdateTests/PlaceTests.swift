@@ -8,7 +8,7 @@ import Testing
         let box = try await Sandbox(), disk = box.folder.appending(path: "disk", directoryHint: .isDirectory), file = box.folder.appending(path: "disk.dmg")
         defer { box.remove() }
         try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
-        try await Sandbox.run("/usr/bin/hdiutil", "create", "-size", "12m", "-fs", format, "-volname", "Small", file.path)
+        try await Sandbox.makeDisk(at: file, megabytes: 12, format: format)
         try await Sandbox.run("/usr/bin/hdiutil", "attach", file.path, "-readwrite", "-nobrowse", "-noautoopen", "-owners", "on", "-mountpoint", disk.path)
         let result: Result<Void, any Error>
         do { result = .success(try await test(box, disk)) } catch { result = .failure(error) }
