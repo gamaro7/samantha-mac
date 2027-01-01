@@ -65,7 +65,7 @@ struct Sandbox {
     private static func blank(megabytes: Int) async throws -> Data {
         let file = URL.temporaryDirectory.appending(path: "samantha-blank-\(UUID().uuidString).dmg")
         defer { try? FileManager.default.removeItem(at: file) }
-        try await run("/usr/bin/hdiutil", "create", "-quiet", "-size", "\(megabytes)m", "-fs", "HFS+", "-volname", "Samantha", file.path)
+        try await run("/usr/bin/hdiutil", "create", "-size", "\(megabytes)m", "-fs", "HFS+", "-volname", "Samantha", file.path)
         return try Data(contentsOf: file)
     }
 

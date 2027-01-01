@@ -8,7 +8,7 @@ import Testing
         let box = try await Sandbox(), disk = box.folder.appending(path: "disk", directoryHint: .isDirectory), file = box.folder.appending(path: "disk.dmg")
         defer { box.remove() }
         try FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
-        try await Sandbox.run("/usr/bin/hdiutil", "create", "-quiet", "-size", "12m", "-fs", format, "-volname", "Small", file.path)
+        try await Sandbox.run("/usr/bin/hdiutil", "create", "-size", "12m", "-fs", format, "-volname", "Small", file.path)
         try await Sandbox.run("/usr/bin/hdiutil", "attach", file.path, "-readwrite", "-nobrowse", "-noautoopen", "-owners", "on", "-mountpoint", disk.path)
         let result: Result<Void, any Error>
         do { result = .success(try await test(box, disk)) } catch { result = .failure(error) }
@@ -60,7 +60,7 @@ import Testing
             try await Sandbox.make(place, version: "1.0.0")
             try await Sandbox.make(content.appending(path: "Samantha.app"), version: "2.0.0") { try Data(repeating: 97, count: 30_000_000).write(to: $0.appending(path: "Resources/big")) }
             _ = try await Sandbox.image(of: content, megabytes: 40)
-            try await Sandbox.run("/usr/bin/hdiutil", "convert", content.appendingPathExtension("dmg").path, "-quiet", "-format", hasRoomForTheDownload ? "ULFO" : "UDRO", "-o", packed.path)
+            try await Sandbox.run("/usr/bin/hdiutil", "convert", content.appendingPathExtension("dmg").path, "-format", hasRoomForTheDownload ? "ULFO" : "UDRO", "-o", packed.path)
             let image = try Data(contentsOf: packed)
             await #expect(throws: Refusal.diskFull) { try await box.prepare(image, for: installed(place)) }
             #expect(SignedApp(place)?.version == "1.0.0" && !FileManager.default.fileExists(atPath: Stage.folder(beside: place).path))
