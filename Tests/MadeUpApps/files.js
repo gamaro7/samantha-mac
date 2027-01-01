@@ -23,12 +23,12 @@
       view: s => {
         const folders = ['Documents', 'Downloads', 'Taxes 2025', 'Taxes 2026']
         const chosen = s.files.find(f => f.id === s.chosen)
+        if (s.asking) return { window: 'Delete “' + chosen.name + '”? This cannot be undone.', asks: true, controls: [{ id: 'yes', role: 'button', label: 'Delete' }, { id: 'no', role: 'button', label: 'Cancel' }] }
         return { window: s.folder, controls: [
           ...folders.map(f => ({ id: 'dir-' + f, role: 'button', label: 'Folder: ' + f })),
           ...s.files.filter(f => f.at === s.folder).map(f => ({ id: 'f' + f.id, role: 'row', label: f.name, value: f.id === s.chosen ? 'selected' : '', isChosen: f.id === s.chosen })),
           { id: 'move', role: 'pop-up button', label: 'Move selected to', value: '', options: folders, isEnabled: !!chosen },
           { id: 'del', role: 'button', label: 'Delete permanently', isEnabled: !!chosen },
-          ...(s.asking ? [{ id: 'q', role: 'text', label: 'Delete “' + chosen.name + '”? This cannot be undone.' }, { id: 'yes', role: 'button', label: 'Delete' }, { id: 'no', role: 'button', label: 'Cancel' }] : []),
         ] }
       },
       press: (s, id) => {

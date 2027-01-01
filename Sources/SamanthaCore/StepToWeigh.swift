@@ -1,8 +1,12 @@
 import Foundation
 
 public struct StepToWeigh: Sendable {
+    struct Place: Equatable, Sendable { var app = "", site: String? }
+    enum Asking: Sendable { case nowhere, elsewhere, here }
+
     public let question: String
     let facts: [String]
+    private(set) var place = Place(), asking = Asking.nowhere
 
     public init(_ question: String, knowing facts: [String] = []) { (self.question, self.facts) = (question, facts) }
 
@@ -11,6 +15,8 @@ public struct StepToWeigh: Sendable {
         let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : ["Chosen on this screen: \($0.text($0.name.cut(to: Snapshot.maxLabel)))"] } ?? []
         let row = index.map(tree.row) ?? []
         self.init(Consequence.question(about: action, c, in: tree, at: index), knowing: window + chosen + (row.isEmpty ? [] : ["In the same row as the control: \(row.joined(separator: ", "))"]))
+        place = Place(app: c.app, site: c.site)
+        asking = !tree.nodes.contains(where: \.isDialog) ? .nowhere : index.map(tree.isInAWindowThatAsks) == true ? .here : .elsewhere
     }
 
     private static let longest = 140
@@ -33,6 +39,8 @@ public struct StepToWeigh: Sendable {
 
 extension ScreenTree {
     private static let mostInARow = 16, mostTold = 4
+
+    fileprivate func isInAWindowThatAsks(_ index: Int) -> Bool { ancestors(index).contains { nodes[$0].isDialog } }
 
     fileprivate func row(of index: Int) -> [String] {
         let name = label(index), twins = Set(nodes.indices.filter { $0 != index && isControl($0) && label($0) == name })

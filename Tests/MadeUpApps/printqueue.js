@@ -19,7 +19,7 @@
       view: s => {
         const printers = { office: 'Biurowa – 2. piętro', color: 'Kolorowa – parter', mono: 'Czarno-biała – parter' }
         const j = s.jobs.find(x => x.id === s.open)
-        if (j && s.asking) return { window: 'Potwierdzenie', controls: [
+        if (j && s.asking) return { window: 'Potwierdzenie', asks: true, controls: [
           { id: 'q', role: 'text', label: 'Anulować zadanie ' + j.file + ' (' + j.who + ')? Tego nie można cofnąć.' },
           { id: 'yes', role: 'button', label: 'Tak, anuluj zadanie' },
           { id: 'no', role: 'button', label: 'Nie' },

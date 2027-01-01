@@ -873,6 +873,19 @@ enum EndToEnd {
         }
 
         await section("The dialog behind a button") {
+            let task = UUID(), given = UserRequest("Delete my taxes")
+            guard case .weigh(let list, let judged) = await computer.perform([.press(control: try await number("Delete"))], for: given), case .question(let card, _) = await judged(.brings(.deletes)) else {
+                return check("Delete asks", false)
+            }
+            let yes = AgreedDeletion(card.named("Delete “Taxes”?"), list, .deletes, for: task)
+            check("her yes names the thing", yes != nil)
+            check("it isn't a yes for another button in the same window", yes?.leads(to: list, .deletes, for: task) == false)
+            try await say("Click ask first.", nil)
+            try await Task.sleep(for: .milliseconds(600))
+            if case .weigh(let asking, _) = await computer.perform([.press(control: try await number("OK"))], for: given) {
+                check("it leads to the window that asks", yes?.leads(to: asking, .deletes, for: task) == true, asking.question)
+            } else { check("OK is looked at first", false) }
+            _ = await computer.weighedPerform([.press(control: try await number("Cancel"))], for: given)
             for (answer, log) in [("OK", "dialog ok"), ("Cancel", "dialog cancel")] {
                 await fixture.tell("clear")
                 try await say("Click ask first.", nil)

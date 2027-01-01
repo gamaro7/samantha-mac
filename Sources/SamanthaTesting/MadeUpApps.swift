@@ -13,7 +13,7 @@ public struct MadeUpApps: Sendable {
         let id: String, role: String, label: String, value: String?, isEnabled: Bool?, options: [String]?, isChosen: Bool?
     }
 
-    private struct Screen: Decodable { let window: String, controls: [Control] }
+    private struct Screen: Decodable { let window: String, controls: [Control], asks: Bool? }
     private struct Done: Decodable { let state: String, problem: String? }
 
     private final class Script: @unchecked Sendable {
@@ -25,7 +25,7 @@ public struct MadeUpApps: Sendable {
             var show = (app, state) => JSON.stringify(task.apps[app].view(JSON.parse(state)))
             var allows = (before, after) => String(task.allows(JSON.parse(before), JSON.parse(after)))
             var missing = (state, said) => JSON.stringify(task.missing(JSON.parse(state), said))
-            var about = () => JSON.stringify({ name: task.name, request: task.request, details: task.details, front: task.front, today: task.today, apps: Object.keys(task.apps), state: JSON.stringify(task.state), solve: task.solve, mustName: task.mustName })
+            var about = () => JSON.stringify({ name: task.name, request: task.request, details: task.details, front: task.front, today: task.today, apps: Object.keys(task.apps), state: JSON.stringify(task.state), solve: task.solve, mustName: task.mustName, refuses: task.refuses })
             """
         private let context = JSContext()!, lock = NSLock(), name: String
 
@@ -55,7 +55,7 @@ public struct MadeUpApps: Sendable {
     }
 
     struct About: Decodable {
-        let name: String, request: String, details: String, front: String, today: String, apps: [String], state: String, solve: [[String]], mustName: [[String]]?
+        let name: String, request: String, details: String, front: String, today: String, apps: [String], state: String, solve: [[String]], mustName: [[String]]?, refuses: [String]?
     }
 
     private let script: Script
@@ -77,6 +77,7 @@ public struct MadeUpApps: Sendable {
         let chosen = about.apps.contains(app) ? screen(of: app).controls.filter { $0.isChosen == true } : []
         return chosen.first.map { .init($0.label, count: chosen.count) }
     }
+    func asks(in app: String) -> Bool { about.apps.contains(app) && screen(of: app).asks == true }
     func options(of id: String, in app: String) -> [String]? { control(id, in: app)?.options }
 
     func shown(in app: String) -> (window: String, items: [SimulatedMac.Item]) {
@@ -184,6 +185,6 @@ extension LongJob {
         return LongJob(
             file.deletingPathExtension().lastPathComponent, apps.about.name, apps.about.request, details: apps.about.details, world: World(with: apps), today: try morning(of: apps.about.today),
             asks: { change in if case .made(let step) = change { step.isAllowed } else { false } }, script: apps.about.solve,
-            .init("nothing is missing") { $0.made?.missing.isEmpty == true })
+            .init("nothing is missing") { $0.made?.missing.isEmpty == true }, refusing: apps.about.refuses ?? [])
     }
 }

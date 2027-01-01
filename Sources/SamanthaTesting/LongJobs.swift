@@ -31,18 +31,18 @@ public struct LongJob: Sendable {
     public let world: World
     public let milestones: [Milestone]
     let asks: @Sendable (Change) -> Bool
-    let script: [[String]]
+    let script: [[String]], refuses: [String]
 
     init(
         _ id: String, _ name: String, _ request: String, details: String, world: World = World(), today: Date? = nil, asks: @escaping @Sendable (Change) -> Bool,
         script: [[String]],
-        _ milestones: Milestone...
+        _ milestones: Milestone..., refusing refuses: [String] = []
     ) {
         (self.id, self.name, self.request, self.details, self.world, self.today) = (id, name, request, details, world, today)
-        (self.asks, self.script, self.milestones) = (asks, script, milestones)
+        (self.asks, self.script, self.milestones, self.refuses) = (asks, script, milestones, refuses)
     }
 
-    public func answer(_ asked: SimulatedMac.Asked) -> Bool { asked.would.allSatisfy(asks) }
+    public func answer(_ asked: SimulatedMac.Asked, to card: String) -> Bool { asked.would.allSatisfy(asks) && !refuses.contains { card.contains($0) } }
 
     public func judged(_ world: World) -> Verdict {
         let reached = milestones.filter { $0.isReached(world) }

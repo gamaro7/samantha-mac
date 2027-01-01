@@ -33,11 +33,11 @@ public struct Question: Hashable, Sendable {
     public private(set) var isNameless = false, carriesText = false
     public private(set) var isOffer = false
     private var isReadOut = true
-    private var press: String?, facts: [String] = []
+    private var press: String?, facts: [String] = [], isInAWindowThatAsks = false
 
     public func about(_ step: StepToWeigh) -> Question {
         var question = self
-        question.facts = step.facts
+        (question.facts, question.isInAWindowThatAsks) = (step.facts, step.asking == .here)
         return question
     }
 

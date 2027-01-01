@@ -168,7 +168,7 @@ public actor Session {
         }
         var avoided: [Action] = []
         var toldOnce: Set<Question> = [], refused: [(action: Action, question: String, screen: String)] = [], refusals = 0
-        var allowed: Set<Question> = []
+        var allowed: [Question: Question] = [:], agreed: AgreedDeletion?
         var isTyped = false
         var heard = ""
         var parting: SpokenControl?
@@ -755,11 +755,12 @@ public actor Session {
     }
 
     private func settle(_ outcome: ActionOutcome, of action: Action? = nil, avoiding: (Question) async -> Ending? = { _ in nil }) async -> Ending {
-        var outcome = outcome, allowed: [Question] = [], known: (step: StepToWeigh, kind: Consequence)?
+        var outcome = outcome, allowed: [Question: Question] = [:], known: (step: StepToWeigh, kind: Consequence)?, agreed: AgreedDeletion?
         while true {
             switch outcome {
             case .done, .landed, .text:
-                work?.allowed.formUnion(allowed)
+                work?.allowed.merge(allowed) { $1 }
+                if action?.acts == true, action?.mayShowMore == false { work?.agreed = agreed }
                 if !allowed.isEmpty { work?.isAgreed = true }
                 return switch outcome { case .landed(let place): .landed(place); case .text(let text): .text(text); default: .done }
             case .problem(let problem, let hint): return .problem(problem, hint: hint)
@@ -768,9 +769,18 @@ public actor Session {
             case .stopped(let isBegun): return .stopped(isBegun: isBegun)
             case .question(let asked, let go):
                 let question = known.map { asked.about($0.step) } ?? asked
-                guard question.isMessage || work?.allowed.contains(question) != true || work?.toldOnce.contains(question) == true else { return .allowedBefore(question) }
+                let before = known.flatMap { agreedBefore(leadingTo: $0.step, $0.kind) }
+                let yes = question.isMessage || before != nil || work?.toldOnce.contains(question) == true ? nil : work?.allowed[question]
+                if yes != nil, known == nil { return .allowedBefore(question) }
                 if let ending = await avoiding(question) { return ending }
                 let card = await named(question, known)
+                if let yes, await isSame(card, as: yes) != false { return .allowedBefore(question) }
+                work?.agreed = nil
+                if let before, await isSame(card, as: before.card) == true, !Task.isCancelled {
+                    allowed[question] = card
+                    outcome = await go()
+                    continue
+                }
                 guard let verdict = await verdict(on: card) else { return .declined(Self.left(question, .other)) }
                 happened(.question, card.text, detail: verdict.kept)
                 guard verdict == .yes, !Task.isCancelled else {
@@ -779,7 +789,8 @@ public actor Session {
                     return .declined(Self.left(question, verdict), no: refusal)
                 }
                 if question.isMessage { turnedDown = nil }
-                allowed.append(question)
+                allowed[question] = card
+                agreed = known.flatMap { known in work.flatMap { AgreedDeletion(card, known.step, known.kind, for: $0.request.id) } }
                 await enter(.acting)
                 outcome = await go()
             case .weigh(let step, let go):
@@ -788,6 +799,18 @@ public actor Session {
                 outcome = await go(weighed)
             }
         }
+    }
+
+    private func agreedBefore(leadingTo step: StepToWeigh, _ kind: Consequence) -> AgreedDeletion? {
+        guard !habits.asksEveryTime, let work, let agreed = work.agreed, agreed.leads(to: step, kind, for: work.request.id) else { return nil }
+        return agreed
+    }
+
+    private func isSame(_ card: Question, as yes: Question) async -> Bool? {
+        guard let both = card.compared(after: yes) else { return nil }
+        let (isSame, used) = await brain.isSame(both, within: waits.thinkingAside, clock: clock)
+        send.yield(.used(used))
+        return isSame
     }
 
     private func named(_ question: Question, _ known: (step: StepToWeigh, kind: Consequence)?) async -> Question {

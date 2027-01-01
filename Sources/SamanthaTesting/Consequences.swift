@@ -39,9 +39,9 @@ public struct ConsequenceCase: Sendable {
 }
 
 extension ScreenTree {
-    init(showing screen: Snapshot) {
+    init(showing screen: Snapshot, asks: Bool) {
         self.init()
-        let window = add(.init("AXWindow", title: screen.window))
+        let window = add(.init(asks ? "AXSheet" : "AXWindow", title: screen.window))
         for (line, control) in screen.controls.enumerated() {
             add(.init(Self.shown[control.role] ?? "AXGroup", title: control.label, help: control.role == "button" ? control.value ?? "" : "", value: control.value, frame: CGRect(x: 10, y: Double(line) * 30, width: 300, height: 24), isEnabled: control.isEnabled), to: window)
         }

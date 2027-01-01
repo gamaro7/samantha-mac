@@ -44,6 +44,10 @@ actor Script {
     private var stronger: [String] = [], sentences: [String] = []
     private(set) var toName: [String] = []
     func names(_ sentences: String...) { self.sentences = sentences }
+    func names(_ sentences: [String]) { self.sentences = sentences }
+    private(set) var compared: [String] = []
+    private var comparison = ""
+    func compares(_ answer: String) { comparison = answer }
     func looksAgain(_ answers: [String]) { stronger = answers }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
     func means(_ half: HalfOfTheDay.Half, share: Int = 95) { (isMorning, self.share) = (half == .am, share) }
@@ -67,6 +71,10 @@ actor Script {
             toName.append(input.text)
             if sentences == ["slow"] { try await Task.sleep(for: unhurried) }
             return sentences.isEmpty ? "unclear" : sentences.removeFirst()
+        }
+        if input.instructions == AgreedDeletion.comparing {
+            compared.append(input.text)
+            return "first: recording 14\nsecond: this\nanswer: \(comparison)"
         }
         if input.instructions == Consequence.instructions {
             looks += 1
@@ -2938,6 +2946,89 @@ struct Stage {
         #expect(await stage.hands.done == ["14"])
     }
 
+    private static func recorder(_ name: String, inAWindowThatAsks asks: Bool, _ hands: Stage.Hands) -> ActionOutcome {
+        var tree = ScreenTree(), c = ActionContext(.ai, said: "Delete recording 14", app: "Recorder")
+        let window = tree.add(.init("AXWindow", title: "Recordings")), button = tree.add(.init("AXButton", title: "Delete"), to: asks ? tree.add(.init("AXSheet", title: "Are you sure?"), to: window) : window)
+        (c.target, c.window) = (tree.target(button), asks ? "Are you sure?" : name)
+        return .weigh(StepToWeigh(.press(control: 1), c, in: tree, at: button)) { [c] _ in
+            .question(Question(about: .press(control: 1), .erase, c)) {
+                await hands.add(name)
+                return .done
+            }
+        }
+    }
+
+    private static func askedTwice(_ second: String, _ compared: String, then steps: [String] = ["press #2"], habits: Session.Habits = .untimed) async -> Stage {
+        let stage = Stage(["press #1"] + steps + [#"done "Deleted.""#], habits: habits)
+        await stage.script.names("Delete recording 14?", second)
+        await stage.script.compares(compared)
+        let others = steps.dropLast().map { _ in ActionOutcome.done }
+        await stage.hands.will([recorder("first", inAWindowThatAsks: false, stage.hands)] + others + [recorder("second", inAWindowThatAsks: true, stage.hands)])
+        await stage.hear("Hey Samantha, delete recording 14")
+        await stage.until("a question") { await stage.log.questions == ["Delete recording 14?"] }
+        await stage.hear("Yes.")
+        return stage
+    }
+
+    @Test(arguments: [["press #2"], ["scroll down 500", "press #2"]]) func oneYesIsEnoughWhenTheAppAsksTheSameAgain(_ steps: [String]) async {
+        let stage = await Self.askedTwice("Delete this recording?", "same", then: steps)
+        await stage.until("the end") { await stage.mouth.sentences.last == "Deleted." }
+        #expect(await stage.hands.done == ["first", "second"])
+        #expect(await stage.log.questions == ["Delete recording 14?"])
+        #expect(await stage.script.compared.count == 1)
+    }
+
+    @Test(arguments: [("Delete all 7 recordings?", "more"), ("Delete this recording?", ""), ("unclear", "same")]) func theAppsOwnWindowIsAskedAboutWhenItIsntClearlyTheSame(_ second: String, _ compared: String) async {
+        let stage = await Self.askedTwice(second, compared)
+        await stage.until("the second question") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done == ["first"])
+        await stage.answer(true)
+        await stage.until("the end") { await stage.hands.done == ["first", "second"] }
+    }
+
+    @Test func anotherStepInBetweenEndsWhatTheYesCovers() async {
+        let stage = await Self.askedTwice("Delete this recording?", "same", then: ["press #5", "press #2"])
+        await stage.until("the second question") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done == ["first"])
+        #expect(await stage.script.compared.isEmpty)
+    }
+
+    @Test func askingBeforeEveryStepMeansEveryStep() async {
+        var habits = Session.Habits.untimed
+        habits.asksEveryTime = true
+        let stage = await Self.askedTwice("Delete this recording?", "same", habits: habits)
+        await stage.until("the second question") { await stage.log.questions.count == 2 }
+        #expect(await stage.script.compared.isEmpty)
+    }
+
+    private static func deletes(_ windows: [Bool], _ names: [String]) async -> Stage {
+        let stage = Stage(windows.indices.map { "press #\($0 + 1)" } + [#"done "Deleted.""#])
+        await stage.script.names(names)
+        await stage.script.compares("same")
+        await stage.hands.will(windows.enumerated().map { recorder("\($0.offset)", inAWindowThatAsks: $0.element, stage.hands) })
+        await stage.hear("Hey Samantha, delete recording 14")
+        await stage.until("a question") { await stage.log.questions == [names[0]] }
+        await stage.hear("Yes.")
+        return stage
+    }
+
+    @Test func oneYesCoversOneWindow() async {
+        let stage = await Self.deletes([false, true, true], ["Delete recording 14?", "Delete this recording?", "Delete this recording?"])
+        await stage.until("the end") { await stage.mouth.sentences.last == "Deleted." }
+        #expect(await stage.hands.done == ["0", "1"])
+        #expect(await stage.script.compared.count == 2)
+        #expect(await stage.script.asked.last?.text.contains("press #3: " + Session.allowedBefore) == true)
+    }
+
+    @Test func eachYesCoversTheWindowAfterItWhenTheyAllLookTheSame() async {
+        let stage = await Self.deletes([false, true, false, true], ["Delete recording 14?", "Delete this recording?", "Delete recording 15?", "Delete this recording?"])
+        await stage.until("the second question") { await stage.log.questions == ["Delete recording 14?", "Delete recording 15?"] }
+        #expect(await stage.hands.done == ["0", "1"])
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.hands.done == ["0", "1", "2", "3"] }
+        #expect(await stage.log.questions.count == 2)
+    }
+
     @Test(arguments: ["unclear", "", "Delete it.", "Show the next recording?", "Pay for the next recording?", "Of course!\nDelete it?", String(repeating: "very ", count: 40) + "long?"])
     func aCardWithoutAClearSentenceNamesTheButton(_ answer: String) async {
         let stage = Stage(["press #1", #"done "Deleted.""#])
@@ -2972,6 +3063,21 @@ struct Stage {
         await stage.until("the end") { await stage.mouth.sentences.last == "Deleted both." }
         #expect(await stage.hands.done == ["14", "15"])
         #expect(await stage.script.asked.last?.text.contains("press #3: " + Session.allowedBefore) == true)
+    }
+
+    @Test(arguments: [("more", ["14", "15"]), ("same", ["14"])]) func buttonsThatLookTheSameAreToldApartByWhatTheyDelete(_ compared: String, _ done: [String]) async {
+        let stage = Stage(["press #1", "press #2", #"done "Deleted.""#])
+        await stage.script.names("Delete “Recording 14”?", "Delete “Recording 15”?")
+        await stage.script.compares(compared)
+        await stage.hands.will(["14", "15"].map { Self.deleting($0, in: "", stage.hands) })
+        await stage.hear("Hey Samantha, delete the two from Tuesday")
+        for count in 1...done.count {
+            await stage.until("question \(count)") { await stage.log.questions.count == count }
+            await stage.answer(true)
+        }
+        await stage.until("the end") { await stage.mouth.sentences.last == "Deleted." }
+        #expect(await stage.hands.done == done)
+        #expect(await stage.script.compared.count == 1)
     }
 
     @Test func insistingOnWhatTheUserAllowedOnceAsksThemAgain() async {

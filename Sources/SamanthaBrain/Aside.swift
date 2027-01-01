@@ -37,6 +37,11 @@ extension Brain {
         return (Consequence(answer: heard.answer) == kind ? words : nil, used)
     }
 
+    public func isSame(_ both: String, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (isSame: Bool, used: Usage) {
+        let (answer, used) = await askAside(both, instructions: AgreedDeletion.comparing, thinksHard: hasAStrongerModel, within: limit, clock: clock)
+        return (AgreedDeletion.isSame(answer), used)
+    }
+
     private func wholeAnswer(to input: TurnInput, within limit: Duration, _ clock: Timekeeper) async -> (answer: String?, used: Usage) {
         var answer = "", counted: Usage?, hasBegun = false, isWhole = true
         do {

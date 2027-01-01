@@ -383,7 +383,7 @@ public actor SimulatedMac: Hands {
         case .weigh:
             var seen = context
             noteSelection(action, in: &seen)
-            let step = StepToWeigh(action, seen, in: ScreenTree(showing: snapshot), at: number)
+            let step = StepToWeigh(action, seen, in: ScreenTree(showing: snapshot, asks: world.made?.asks(in: world.front) == true), at: number)
             return .weigh(step) { [context] weighed in
                 var context = context
                 context.weighed = weighed

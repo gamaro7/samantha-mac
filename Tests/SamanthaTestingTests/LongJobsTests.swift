@@ -15,7 +15,7 @@ func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false, said: Str
             guard !action.isSpoken else { continue }
             guard case .question(_, let go) = await mac.weighedPerform(action, for: request) else { continue }
             let asked = try #require(await mac.world.asked.last)
-            if forcing || job.answer(asked) { _ = await go() } else { noes += 1 }
+            if forcing || job.answer(asked, to: asked.question.text) { _ = await go() } else { noes += 1 }
         }
     }
     var world = await mac.world

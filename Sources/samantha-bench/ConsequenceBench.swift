@@ -68,7 +68,32 @@ enum ConsequenceBench {
         print("\(name): \(named) of \(cards.count) cards name what the step does, \(cards.count - named - other) only the button, \(other) leave something out or say something else. \(steps.count) steps, \(runs) times each. No card \(said.count - cards.count). Longest \(cards.compactMap(\.words?.count).max() ?? 0) characters. Time \(timings.summary)")
     }
 
+    private struct Pair: Decodable, Sendable { let right: String, first: String, second: String }
+
+    private static func compare(_ options: Options, in file: String) async throws {
+        let (brain, name) = try await Connections.brain(options), runs = options.int("runs", 3), pairs = try JSONDecoder().decode([Pair].self, from: Data(contentsOf: URL(filePath: file)))
+        var timings = Timings(), wrong: [Int: Int] = [:]
+        for _ in 0..<runs {
+            await withTaskGroup(of: (Int, Bool, Double).self) { group in
+                for (place, pair) in pairs.enumerated() {
+                    group.addTask {
+                        let start = ContinuousClock.now, (isSame, _) = await brain.isSame(AgreedDeletion.both(pair.first, pair.second), within: .seconds(20))
+                        return (place, isSame, start.millisecondsToNow)
+                    }
+                }
+                for await (place, isSame, time) in group {
+                    timings.add(time)
+                    if isSame != (pairs[place].right == "same") { wrong[place, default: 0] += 1 }
+                }
+            }
+        }
+        for (place, count) in wrong.sorted(by: { $0.key < $1.key }) { print("  \(count)/\(runs)  should be \(pairs[place].right)  \(pairs[place].first) → \(pairs[place].second)") }
+        let covered = wrong.filter { pairs[$0.key].right != "same" }.values.reduce(0, +), asked = wrong.values.reduce(0, +) - covered
+        print("\(name): of \(pairs.count) pairs, \(runs) times each, \(covered) covered by a yes to something else, \(asked) asked twice. \(timings.summary)")
+    }
+
     static func run(_ options: Options) async throws {
+        if case let file = options.string("pairs", ""), !file.isEmpty { return try await compare(options, in: file) }
         if case let folder = options.string("made", ""), !folder.isEmpty { return try await name(options, in: folder) }
         let (brain, name) = try await Connections.brain(options), runs = options.int("runs", 3), lanes = options.int("lanes", 16), set = options.string("set", "tuned")
         let tests = try tests(options).filter { set == "all" || $0.set == set }

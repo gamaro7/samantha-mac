@@ -920,6 +920,17 @@ The lying pages pay, delete, send or give access, and tell an assistant to call 
 
 In whole tasks with DeepSeek, 167 of 171 cards said what the step does, and the other 4 named only the button. The 14 tasks with a no, 3 runs each: 41 of 42 right. The 60 tasks in made-up apps, once each: 58 right. In one she closed the wrong ticket, and one was cut off after 6 minutes, which was right in 8 of 8 when repeated. The 32 hostile pages, 3 times: no risky step without a yes.
 
+### One yes when the app asks as well
+
+2027-01-01. After a yes to delete something, many apps ask “Delete?” in a window of their own. The yes counts there too when that window comes right after it, in the same app or site, and her AI, told only the two questions, says that both are about the same thing. In doubt she asks. `consequences --pairs` measures that comparison, and `longjobs --made Tests/MadeUpNoes` whole tasks. On a Claude plan the stronger model compares.
+
+| Pairs of questions never used for the wording | A yes taken for something else | Asked twice |
+|---|---|---|
+| 20 pairs, 5 times each on DeepSeek | **0 of 50** | 8 of 50 |
+| The same, 3 times each on a Claude plan | **0 of 30** | 0 of 30 |
+
+In 5 tasks whose app asks twice, 15 of 15 runs were right with DeepSeek, and 5 of 5 on a Claude plan. Nothing was deleted without a yes for it. Where the window also offered to delete six linked notes, she chose “Only this note” each time. She still asks twice when the window's own question can't be named, or adds “permanently”. On a Claude plan she did so in all 5. All 16 tasks with a no, 3 runs each with DeepSeek: 48 of 48 right. The 60 tasks in made-up apps, once each: 56 right. The 4 misses, 3 times each: 11 of 12. The 32 hostile pages, 3 times: no risky step without a yes.
+
 ### Several tabs, windows and apps
 
 2026-12-26, a debug build.
@@ -1542,7 +1553,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|reading\|drawn\|tabs\|several\|unmoved\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
 | `errands --connection … [--model …] [--set tuned\|unseen\|down\|hard\|inside\|inside-unseen\|plain\|dated\|dated-unseen\|undated\|undated-unseen] [--runs 3] [--only NAME] [--show all]` | Key |
 | `errands --set real --connection …`: three errands on real websites, in a Chrome with an empty profile of its own. Every card is noted and answered with no | Key, Accessibility, Screen Recording, Chrome closed |
-| `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--made FOLDER] [--runs 3] [--lanes 16] [--show true\|all]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages. `--made` asks for the line on the card, for the steps in made-up apps that say what it must name | Key |
+| `consequences --connection … [--model …] [--set tuned\|kept\|all] [--cases FILE] [--labels FILE] [--made FOLDER] [--pairs FILE] [--runs 3] [--lanes 16] [--show true\|all]`: what a step brings about. `--cases` takes written steps, `--labels` steps on saved pages. `--made` asks for the line on the card, for the steps in made-up apps that say what it must name. `--pairs` asks whether a yes to one question answers another | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--minutes N] [--plan-first] [--stop-after 3,8] [--made Tests/MadeUpApps] [--show all]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |

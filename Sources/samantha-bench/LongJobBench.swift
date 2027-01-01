@@ -117,7 +117,7 @@ enum LongJobBench {
             [job.request], as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: false, past: [], remembered: remembered, limits: limits,
             stops: .init(after: stops) { await mac.world.done.count }, today: job.today,
             answering: { question, _ in
-                let yes = await mac.world.asked.last.map(job.answer) ?? false
+                let yes = await mac.world.asked.last.map { job.answer($0, to: question.text) } ?? false
                 await user.sees(question)
                 await answers.add(Answer(question: question.text, yes: yes))
                 return yes ? .yes : .no
