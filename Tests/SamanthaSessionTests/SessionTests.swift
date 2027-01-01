@@ -3219,16 +3219,19 @@ struct Stage {
         #expect(await stage.script.secondLooks == looks)
     }
 
-    @Test(arguments: [(0, 1, 60_000), (1, 2, 8_000), (2, 2, 600)]) func aLookThatGetsNoAnswerIsAskedForOnceMore(_ lost: Int, _ looks: Int, _ wait: Int) async {
-        var waits = Session.Waits()
-        waits.firstWord = .milliseconds(wait)
-        let stage = Stage(["press #1", #"done "Opened.""#], waits: waits), step = "They asked: \"Show the dates\"\nStep: press the button \"Departure\"\n>>> button \"Departure\""
+    @Test(arguments: [(0, 1), (1, 2), (2, 2)]) func aLookThatGetsNoAnswerIsAskedForOnceMore(_ lost: Int, _ looks: Int) async {
+        let time = HandClock(), limit = Duration.seconds(8), step = "They asked: \"Show the dates\"\nStep: press the button \"Departure\"\n>>> button \"Departure\""
+        let stage = Stage(["press #1", #"done "Opened.""#], waits: .untimed(firstWord: limit), clock: time.timekeeper)
         await stage.script.lose(looks: lost)
         await stage.hands.will([.weigh(step) { [hands = stage.hands] in
             await hands.add($0 == .brings(.none) ? "pressed" : "\($0)")
             return .done
         }])
         await stage.session.typed("Show the dates")
+        for look in 0..<lost {
+            await stage.until("look \(look + 1)") { await stage.script.looks == look + 1 }
+            await time.pass(look == 0 ? limit / 4 : limit)
+        }
         await stage.until("the end") { await stage.mouth.sentences == ["Opened."] }
         #expect(await stage.hands.done == [lost < 2 ? "pressed" : "unanswered"])
         #expect(await stage.script.looks == looks)
