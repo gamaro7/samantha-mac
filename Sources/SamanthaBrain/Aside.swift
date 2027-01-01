@@ -40,8 +40,8 @@ extension Brain {
         return (StepToWeigh.tells(told.answer) ? words : nil, used)
     }
 
-    public func isSame(_ both: String, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (isSame: Bool, used: Usage) {
-        let (answer, used) = await askAside(both, instructions: AgreedDeletion.comparing, thinksHard: hasAStrongerModel, within: limit, clock: clock)
+    public func isSame(_ both: String, by instructions: String = AgreedDeletion.comparing, within limit: Duration, clock: Timekeeper = Timekeeper()) async -> (isSame: Bool, used: Usage) {
+        let (answer, used) = await askAside(both, instructions: instructions, thinksHard: hasAStrongerModel, within: limit, clock: clock)
         return (AgreedDeletion.isSame(answer), used)
     }
 

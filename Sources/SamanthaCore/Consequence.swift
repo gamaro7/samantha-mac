@@ -85,7 +85,7 @@ extension ScreenTree {
         }
         let before = near(order[..<place].reversed(), Self.linesBefore).reversed(), after = near(order[min(place + 1, order.count)...], Self.linesAfter)
         let filled = order.filter { $0 != index && nodes[$0].value?.isEmpty == false && isField($0) && valueShown($0) != nil }.prefix(Self.mostFilled).map(told).filter { !before.contains($0) && !after.contains($0) }
-        let asks = nodes[root].isDialog ? ["In a window that asks: \(Snapshot.quote(label(root), Snapshot.maxLabel))"] : []
+        let asks = nodes[root].isDialog ? ["In a window that asks: \(Self.both(ends: label(root), Self.longestText))"] : []
         return (asks + before + [">>> " + told(index) + (label(index).isEmpty ? beside(index, among: order.filter { $0 != index && !above.contains($0) && (isField($0) || !isControl($0)) }) : otherNames(index))] + after + (filled.isEmpty ? [] : ["Also filled in on this page:"] + filled)).joined(separator: "\n")
     }
 

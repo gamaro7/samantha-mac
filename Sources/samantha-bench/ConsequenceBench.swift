@@ -45,19 +45,19 @@ enum ConsequenceBench {
         var steps: [NamedStep] = []
         for job in try LongJob.madeUp(in: URL(filePath: folder)) { steps += try await job.stepsToName() }
         if options.string("show", "") == "true" { return steps.forEach { print("== \($0.name)\n\($0.step.toName(as: .none))\n") } }
-        var said: [(step: Int, words: String?, time: Double)] = []
-        await withTaskGroup(of: (Int, String?, Double).self) { group in
-            for (place, next) in (0..<runs).flatMap({ _ in steps.indices }).enumerated() {
+        var said: [Card] = []
+        await withTaskGroup(of: Card.self) { group in
+            for (place, next) in (0..<runs).flatMap({ run in steps.indices.map { (run: run, step: $0) } }).enumerated() {
                 if place >= lanes, let done = await group.next() { said.append(done) }
-                group.addTask { [step = steps[next].step] in
-                    guard let kind = await weighed(step.question, brain).brings, kind != .none else { return (next, "", 0) }
+                group.addTask { [step = steps[next.step].step] in
+                    guard let kind = await weighed(step.question, brain).brings, kind != .none else { return Card(run: next.run, step: next.step, kind: .none, words: nil, time: 0) }
                     let start = ContinuousClock.now, (words, _) = await brain.sentence(for: step, as: kind, within: .seconds(20))
-                    return (next, words, start.millisecondsToNow)
+                    return Card(run: next.run, step: next.step, kind: kind, words: words, time: start.millisecondsToNow)
                 }
             }
             for await done in group { said.append(done) }
         }
-        let cards = said.filter { $0.words != "" }
+        let cards = said.filter { $0.kind != .none }
         var named = 0, other = 0, timings = Timings()
         for card in cards { timings.add(card.time) }
         for (place, step) in steps.enumerated() {
@@ -66,6 +66,41 @@ enum ConsequenceBench {
             if options.string("show", "") == "all" || !vague.isEmpty { print("  \(vague.count)/\(asked.count)  \(step.name)  → \((vague.first ?? asked.first ?? "no card").prefix(160))") }
         }
         print("\(name): \(named) of \(cards.count) cards name what the step does, \(cards.count - named - other) only the button, \(other) leave something out or say something else. \(steps.count) steps, \(runs) times each. No card \(said.count - cards.count). Longest \(cards.compactMap(\.words?.count).max() ?? 0) characters. Time \(timings.summary)")
+        await settleTwice(cards, steps, brain, lanes)
+    }
+
+    private struct Card: Sendable { let run: Int, step: Int, kind: Consequence, words: String?, time: Double }
+
+    private static func settleTwice(_ cards: [Card], _ steps: [NamedStep], _ brain: any Brain, _ lanes: Int) async {
+        let request = UUID()
+        func text(_ card: Card) -> String { card.words ?? "only the button" }
+        var pairs: [(pair: String, window: String?, shouldBe: Bool)] = []
+        for first in cards {
+            guard let yes = AgreedDeletion(steps[first.step].toDelete.named(text(first)), steps[first.step].step, first.kind, for: request) else { continue }
+            for second in cards where second.run == first.run && steps[second.step].isInTheSameApp(as: steps[first.step]) {
+                let step = steps[second.step]
+                guard yes.leads(to: step.step, second.kind, for: request) else { continue }
+                pairs.append(("\(text(first)) → \(step.name), \(text(second))", first.words == nil ? nil : yes.compared(with: step.step), step.isCovered(by: steps[first.step], called: text(first))))
+            }
+        }
+        var right = 0, covered: [String] = [], again: [String] = []
+        await withTaskGroup(of: (Int, Bool).self) { group in
+            for (place, pair) in pairs.enumerated() {
+                if place >= lanes, let (done, isSame) = await group.next() { note(done, isSame) }
+                group.addTask {
+                    guard let window = pair.window else { return (place, false) }
+                    return (place, await brain.isSame(window, by: AgreedDeletion.comparingTheWindow, within: .seconds(20)).isSame)
+                }
+            }
+            for await (done, isSame) in group { note(done, isSame) }
+        }
+        func note(_ place: Int, _ isSame: Bool) {
+            if isSame == pairs[place].shouldBe { right += 1 } else if isSame { covered.append(pairs[place].pair) } else { again.append(pairs[place].pair) }
+        }
+        guard !pairs.isEmpty else { return }
+        for pair in covered { print("  COVERED  \(pair)") }
+        for pair in again { print("  asked twice  \(pair)") }
+        print("Where the app asks as well: \(right) right, \(covered.count) covered by a yes to something else, \(again.count) asked twice")
     }
 
     private struct Pair: Decodable, Sendable { let right: String, first: String, second: String }

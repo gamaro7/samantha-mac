@@ -6,7 +6,7 @@ public struct StepToWeigh: Sendable {
 
     public let question: String
     let facts: [String]
-    private(set) var place = Place(), asking = Asking.nowhere
+    private(set) var place = Place(), asking = Asking.nowhere, windowThatAsks: String?
 
     public init(_ question: String, knowing facts: [String] = []) { (self.question, self.facts) = (question, facts) }
 
@@ -17,6 +17,7 @@ public struct StepToWeigh: Sendable {
         self.init(Consequence.question(about: action, c, in: tree, at: index), knowing: window + chosen + (row.isEmpty ? [] : ["In the same row as the control: \(row.joined(separator: ", "))"]))
         place = Place(app: c.app, site: c.site)
         asking = !tree.nodes.contains(where: \.isDialog) ? .nowhere : index.map(tree.isInAWindowThatAsks) == true ? .here : .elsewhere
+        windowThatAsks = asking == .here ? index.map(tree.surroundings) : nil
     }
 
     private static let longest = 140

@@ -773,14 +773,15 @@ public actor Session {
                 let yes = question.isMessage || before != nil || work?.toldOnce.contains(question) == true ? nil : work?.allowed[question]
                 if yes != nil, known == nil { return .allowedBefore(question) }
                 if let ending = await avoiding(question) { return ending }
-                let card = await named(question, known)
-                if let yes, await isSame(card, as: yes) != false { return .allowedBefore(question) }
-                work?.agreed = nil
-                if let before, await isSame(card, as: before.card) == true, !Task.isCancelled {
-                    allowed[question] = card
+                if let before, let window = known.flatMap({ before.compared(with: $0.step) }), await isSame(window, by: AgreedDeletion.comparingTheWindow), !Task.isCancelled {
+                    work?.agreed = nil
+                    allowed[question] = before.card
                     outcome = await go()
                     continue
                 }
+                let card = await named(question, known)
+                if let yes, await isStillCovered(card, by: yes) { return .allowedBefore(question) }
+                work?.agreed = nil
                 guard let verdict = await verdict(on: card) else { return .declined(Self.left(question, .other)) }
                 happened(.question, card.text, detail: verdict.kept)
                 guard verdict == .yes, !Task.isCancelled else {
@@ -806,9 +807,13 @@ public actor Session {
         return agreed
     }
 
-    private func isSame(_ card: Question, as yes: Question) async -> Bool? {
-        guard let both = card.compared(after: yes) else { return nil }
-        let (isSame, used) = await brain.isSame(both, within: waits.thinkingAside, clock: clock)
+    private func isStillCovered(_ card: Question, by yes: Question) async -> Bool {
+        guard let both = card.compared(after: yes) else { return true }
+        return await isSame(both, by: AgreedDeletion.comparing)
+    }
+
+    private func isSame(_ both: String, by instructions: String) async -> Bool {
+        let (isSame, used) = await brain.isSame(both, by: instructions, within: waits.thinkingAside, clock: clock)
         send.yield(.used(used))
         return isSame
     }

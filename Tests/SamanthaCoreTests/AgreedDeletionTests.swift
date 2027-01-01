@@ -62,6 +62,21 @@ import Testing
         #expect(Self.card(nil).compared(after: yes) == nil && yes.compared(after: Self.card(nil)) == nil, "What can't be named can't be compared")
     }
 
+    @Test func theYesIsComparedWithTheWindowsOwnWords() throws {
+        let yes = try #require(Self.agreed()), told = try #require(yes.compared(with: Self.step(Self.sheet).step))
+        #expect(told.hasPrefix("First: Delete recording 14?\n") && told.contains("In a window that asks: \"Recordings\"\n>>> button \"Delete\""))
+        #expect(!told.contains("They asked"), "What the user asked for could be taken for what the window says")
+        #expect(yes.compared(with: Self.step(Self.list).step) == nil)
+    }
+
+    @Test func aLongWindowIsToldToItsEnd() throws {
+        let long = "Delete this recording? " + String(repeating: "It is kept with its notes. ", count: 5) + "All 9 others go as well."
+        var tree = ScreenTree()
+        let sheet = tree.add(.init("AXSheet", title: long), to: tree.add(.init("AXWindow"))), button = tree.add(.init("AXButton", title: "Delete"), to: sheet)
+        let told = try #require(Self.agreed()?.compared(with: Self.step((tree, button)).step))
+        #expect(told.contains(long))
+    }
+
     @Test func theSameButtonInTheWindowThatAsksIsAnotherQuestion() {
         let card = Self.card(nil), list = Self.step(Self.list).step
         #expect(card.about(list) == card.about(list) && card.about(list) != card.about(Self.step(Self.sheet).step))

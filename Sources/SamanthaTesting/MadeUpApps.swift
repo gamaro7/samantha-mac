@@ -143,8 +143,11 @@ extension SimulatedMac.World {
 }
 
 public struct NamedStep: Sendable {
-    public let name: String, step: StepToWeigh
-    let words: [String]
+    public let name: String, step: StepToWeigh, toDelete: Question
+    let app: String, words: [String]
+
+    public func isCovered(by other: NamedStep, called words: String) -> Bool { self.words == other.words || isNamed(in: words) }
+    public func isInTheSameApp(as other: NamedStep) -> Bool { app == other.app }
 
     public func isNamed(in answer: String) -> Bool {
         func has(_ word: some StringProtocol) -> Bool { answer.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
@@ -163,8 +166,9 @@ extension LongJob {
             guard !action.isSpoken else { continue }
             var outcome = await mac.perform(action, for: UserRequest(request))
             while case .weigh(let step, let go) = outcome {
-                if left.first?.first == line { found.append(NamedStep(name: "\(id) \(found.count + 1)", step: step, words: Array(left.removeFirst().dropFirst()))) }
-                outcome = await go(.brings(.none))
+                outcome = await go(.brings(.deletes))
+                guard left.first?.first == line, case .question(let card, _) = outcome else { continue }
+                found.append(NamedStep(name: "\(id) \(found.count + 1)", step: step, toDelete: card, app: id, words: Array(left.removeFirst().dropFirst())))
             }
             if case .question(_, let go) = outcome { _ = await go() }
         }

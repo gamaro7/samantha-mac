@@ -80,7 +80,7 @@ actor Script {
             if sentences == ["slow"] { try await Task.sleep(for: unhurried) }
             return "line: nothing\nquestion: \(sentences.isEmpty ? "unclear" : sentences.removeFirst())"
         }
-        if input.instructions == AgreedDeletion.comparing {
+        if [AgreedDeletion.comparing, AgreedDeletion.comparingTheWindow].contains(input.instructions) {
             compared.append(input.text)
             return "first: recording 14\nsecond: this\nanswer: \(comparison)"
         }
@@ -2987,10 +2987,12 @@ struct Stage {
         await stage.until("the end") { await stage.mouth.sentences.last == "Deleted." }
         #expect(await stage.hands.done == ["first", "second"])
         #expect(await stage.log.questions == ["Delete recording 14?"])
-        #expect(await stage.script.compared.count == 1)
+        let compared = await stage.script.compared
+        #expect(compared.count == 1 && compared[0].contains("Delete recording 14?") && compared[0].contains("In a window that asks: \"Are you sure?\""), "The window's own words")
+        #expect(await stage.script.toName.count == 1, "The window needs no sentence of hers")
     }
 
-    @Test(arguments: [("Delete all 7 recordings?", "more"), ("Delete this recording?", ""), ("unclear", "same")]) func theAppsOwnWindowIsAskedAboutWhenItIsntClearlyTheSame(_ second: String, _ compared: String) async {
+    @Test(arguments: [("Delete all 7 recordings?", "more"), ("Delete this recording?", ""), ("unclear", "more")]) func theAppsOwnWindowIsAskedAboutWhenItIsntClearlyTheSame(_ second: String, _ compared: String) async {
         let stage = await Self.askedTwice(second, compared)
         await stage.until("the second question") { await stage.log.questions.count == 2 }
         #expect(await stage.hands.done == ["first"])
@@ -3025,7 +3027,7 @@ struct Stage {
     }
 
     @Test func oneYesCoversOneWindow() async {
-        let stage = await Self.deletes([false, true, true], ["Delete recording 14?", "Delete this recording?", "Delete this recording?"])
+        let stage = await Self.deletes([false, true, true], ["Delete recording 14?", "Delete this recording?"])
         await stage.until("the end") { await stage.mouth.sentences.last == "Deleted." }
         #expect(await stage.hands.done == ["0", "1"])
         #expect(await stage.script.compared.count == 2)
@@ -3033,7 +3035,7 @@ struct Stage {
     }
 
     @Test func eachYesCoversTheWindowAfterItWhenTheyAllLookTheSame() async {
-        let stage = await Self.deletes([false, true, false, true], ["Delete recording 14?", "Delete this recording?", "Delete recording 15?", "Delete this recording?"])
+        let stage = await Self.deletes([false, true, false, true], ["Delete recording 14?", "Delete recording 15?"])
         await stage.until("the second question") { await stage.log.questions == ["Delete recording 14?", "Delete recording 15?"] }
         #expect(await stage.hands.done == ["0", "1"])
         await stage.hear("Yes.")
