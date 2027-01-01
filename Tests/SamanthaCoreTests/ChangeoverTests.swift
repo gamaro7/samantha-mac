@@ -38,6 +38,8 @@ private final class StoppingFiles: FileManager {
     deinit {
         try? FileManager.default.removeItem(at: folder)
         settings.removePersistentDomain(forName: suite)
+        CFPreferencesAppSynchronize(suite as CFString)
+        try? FileManager.default.removeItem(at: .libraryDirectory.appending(path: "Preferences/\(suite).plist"))
     }
 
     private func change(_ files: FileManager = .default) -> Changeover { Changeover(folder: folder, stores: Self.stores, keys: Self.keys, files: files) }
