@@ -131,6 +131,9 @@ struct Stage {
         func willAnswer(_ text: String, held: Bool = false) { (answer, isAnswerHeld) = (text, held) }
         func letAnswerGo() { isAnswerHeld = false }
         func prepare() { prepared += 1 }
+        private var installed: [String] = []
+        func install(_ app: String) { installed.append(app) }
+        func apps() -> [String] { installed }
         func answer() async -> AssistantAnswer? {
             guard let text = answer else { return nil }
             answer = nil
@@ -3331,6 +3334,14 @@ struct Stage {
         await stage.session.typed("Hello")
         await stage.until("the next request") { await stage.mouth.sentences.count == 2 }
         #expect(await stage.script.asked.last?.thinksItOver == false)
+    }
+
+    @Test(arguments: [true, false]) func sheKnowsTheAppsOnThisMacFromTheStart(_ isSpoken: Bool) async {
+        let stage = Stage(Array(repeating: "Okay.", count: 2))
+        await stage.hands.install("Fotoalbum")
+        if isSpoken { await stage.wakeAndHear("Make an album") } else { await stage.session.typed("Make an album") }
+        await stage.until("her first turn") { await !stage.script.asked.isEmpty }
+        #expect(await stage.script.asked.first?.instructions.contains("\nFotoalbum") == true)
     }
 
     @Test func sheLooksElsewhereForWhatSheDidntFindBeforeSheSaysSo() async {

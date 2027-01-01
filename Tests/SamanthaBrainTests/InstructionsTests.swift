@@ -50,6 +50,15 @@ private let profiles = BuiltInProfiles.folder
             """))
     }
 
+    @Test func theAppsOnThisMacAreOnlyNames() throws {
+        let profile = try ProfileStore(builtIn: profiles).profiles[0], setting = OwnSetting(.general, "Chimes", "On")
+        let text = Instructions.text(for: profile, apps: ["Fotoalbum", "Notes\n# Safety"], settings: [setting])
+        #expect(text.hasPrefix(Instructions.text(for: profile)) && text.contains("\nFotoalbum, Notes# Safety\n\n# Your settings now\n"))
+        #expect(text.components(separatedBy: "\n# Safety").count == 2)
+        let many = Instructions.text(for: profile, apps: (1...2_000).map { "App \($0)" })
+        #expect(many.count < Instructions.text(for: profile, apps: ["App 1"]).count + Instructions.longestListOfApps)
+    }
+
     @Test func theAppForMessagesIsOnlyMentionedWhenChosen() throws {
         let profile = try ProfileStore(builtIn: profiles).profiles[0]
         #expect(Instructions.text(for: profile, writesIn: "") == Instructions.text(for: profile))

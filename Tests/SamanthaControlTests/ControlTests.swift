@@ -637,6 +637,15 @@ extension Slider.Landing {
         }
     }
 
+    @Test func sheIsNeverToldTheNamesOfAppsSheNeverLooksAt() async throws {
+        let computer = Computer(), apps = await computer.apps()
+        #expect(apps.contains("Finder") && Set(apps).count == apps.count && apps == apps.sorted())
+        var rules = ControlRules()
+        rules.neverSeen = ["com.apple.finder"]
+        await computer.use(rules)
+        #expect(await computer.apps() == apps.filter { $0 != "Finder" })
+    }
+
     @Test func theAIDoesNothingInAnAppSheNeverLooksAt() {
         let anywhere: [Action] = [.open("Notes"), .wait(milliseconds: 500), .window(app: "1Password", .left)]
         let nowhere: [Action] = [

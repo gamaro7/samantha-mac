@@ -297,6 +297,8 @@ public actor Computer: Hands {
         (early, picture) = (nil, nil)
     }
 
+    public func apps() async -> [String] { await Desktop.appNames { [neverSeen = gate.rules.neverSeen] in ScreenCapture.isSecret($0, neverSeen) } }
+
     public func prepare() async {
         guard AccessibilityAccess.isAllowed, let app = await Desktop.front, !isNeverSeen(app), !hasNumbers else { return }
         if let early, early.app == app, .now - early.at < .milliseconds(300) { return }

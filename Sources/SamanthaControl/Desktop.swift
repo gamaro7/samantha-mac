@@ -105,6 +105,11 @@ enum Desktop {
         return apps
     }
 
+    @concurrent static func appNames(without hidden: @Sendable (_ bundle: String) -> Bool) async -> [String] {
+        let apps = Dictionary(await installed().map { ($0.value, $0.key) }, uniquingKeysWith: min)
+        return apps.compactMap { url, name in hidden(Bundle(url: url)?.bundleIdentifier ?? "") ? nil : name }.sorted()
+    }
+
     private static let missionControl = URL(filePath: "/System/Applications/Mission Control.app")
     private static let missionControlLayers: Set<Int> = [0, 18]
     private static let missionControlClosingTime = Duration.milliseconds(400)

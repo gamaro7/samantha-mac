@@ -1195,6 +1195,7 @@ struct GuardedHands: Hands {
     }
     func prepare() async { await computer.prepare() }
     func answer() async -> AssistantAnswer? { await computer.answer() }
+    func apps() async -> [String] { await computer.apps() }
     func goBack(after request: UserRequest) async { await computer.goBack(after: request) }
     func photograph(longEdge: Int) async throws -> Photograph {
         if let refusal = await refusal() { throw Problem(refusal) }

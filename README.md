@@ -531,6 +531,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 - Her settings, whether she is Face to Face, and whether you are at the Mac or connected through Remote, like from “Safari on iPhone”. The apps she never looks at, and the names of your microphone and speaker, only when she looks at those panes herself.
 - During a task, or when you ask about the screen: a picture of it, the names of the app's other windows and tabs, the control with the cursor, and the controls and texts she looks up.
 - The items of a list she opens, and of a menu when the name she chose isn't in it.
+- The names of the apps on your Mac, but never those of password managers and apps you exclude.
 - The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
 - The goal of a task she is in the middle of, what she learned that fits your request, and notes from past conversations, when memory is on.
 - The part of your history she looked up, when you ask about earlier.

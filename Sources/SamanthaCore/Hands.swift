@@ -3,6 +3,7 @@ import Foundation
 public protocol Hands: Sendable {
     func prepare() async
     func answer() async -> AssistantAnswer?
+    func apps() async -> [String]
     func place() async -> String
     func settle() async -> String?
     func look() async throws -> Snapshot
@@ -16,6 +17,7 @@ extension Hands {
     public func prepare() async {}
     public func settle() async -> String? { nil }
     public func answer() async -> AssistantAnswer? { nil }
+    public func apps() async -> [String] { [] }
 }
 
 public struct AssistantAnswer: Equatable, Sendable {

@@ -245,7 +245,7 @@ public actor Session {
     private var blockedSince: ContinuousClock.Instant?
     private var isVisiting = false
     private var device: String?
-    private var own: [OwnSetting] = []
+    private var own: [OwnSetting] = [], apps: [String] = []
     private let settings: @Sendable () async -> [OwnSetting]
     private var warmed: (instructions: String, tools: Toolset, at: ContinuousClock.Instant)?
     private var given = 0, glides = 0
@@ -381,7 +381,7 @@ public actor Session {
 
     private var remembered = ""
     private var instructions: String {
-        let text = Instructions.text(for: status.profile, writesIn: habits.writesIn, settings: own)
+        let text = Instructions.text(for: status.profile, writesIn: habits.writesIn, apps: apps, settings: own)
         return remembered.isEmpty ? text : text + "\n\n" + remembered
     }
 
@@ -1085,7 +1085,7 @@ public actor Session {
 
     private func warmUp() {
         Task {
-            own = await settings()
+            (own, apps) = (await settings(), await hands.apps())
             let (instructions, tools) = (instructions, tools)
             if let last = warmed, last.instructions == instructions, last.tools == tools, clock.now() - last.at < .seconds(30) { return }
             warmed = (instructions, tools, clock.now())
@@ -1266,6 +1266,7 @@ public actor Session {
         if let unsettled { now.results.append(unsettled) }
         await listOpens(after: now, id)
         own = await settings()
+        if apps.isEmpty { apps = await hands.apps() }
         let greeting = await greeting(for: now.request.said)
         guard reply?.id == id else { return .gone }
         let place = await hands.place()
