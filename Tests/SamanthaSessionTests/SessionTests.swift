@@ -1310,23 +1310,6 @@ struct Stage {
         #expect(await !stage.log.moments.contains { $0.contains("failed") })
     }
 
-    @Test(arguments: [(6, true), (2, false)]) func afterANoInALongJobSheStillTellsWhatSheFound(_ steps: Int, _ isLong: Bool) async {
-        let stage = Stage((1...steps).map { "press #\($0)" } + ["press #9", #"done "Nordwing has one for 97 euros.""#, "press #10"])
-        await stage.hands.changeScreenEachStep()
-        await stage.hands.will(Array(repeating: ActionOutcome.done, count: steps) + [Self.asking(Self.quitting, stage.hands)])
-        await stage.session.typed("Find me a flight to Rome")
-        await stage.until("the question") { await stage.log.questions.count == 1 }
-        await stage.session.answer(false, to: 1)
-        await stage.until("the end") { await stage.mouth.sentences.last == (isLong ? "Nordwing has one for 97 euros." : "Okay, I left it.") }
-        await stage.speakAll(isLong ? 3 : 2)
-        await stage.state(.listening)
-        #expect(await stage.mouth.sentences.contains("Okay, I left it."))
-        #expect(await stage.hands.lines.count == steps + 1, "No other step is tried")
-        #expect(await stage.hands.done.isEmpty)
-        #expect(await stage.script.asked.contains(where: \.mustAnswer) == isLong)
-        #expect(await stage.log.questions.count == 1)
-    }
-
     @Test(arguments: [("press #8", "press #8", false), ("press #7", "press #7", true)]) func inALongJobSheTriesElsewhereBeforeSheHasToAnswer(_ next: String, _ last: String, _ mustAnswer: Bool) async {
         let stage = Stage((1...6).map { "press #\($0)" } + ["press #7", "press #7", "press #7", next] + [#"say "It is done.""#, #"done "It is done.""#])
         await stage.hands.changeScreenEachStep(until: 6)
@@ -2251,17 +2234,93 @@ struct Stage {
         #expect(await stage.script.asked[1].text.contains(#"read #2: "milk""#))
     }
 
-    @Test func aNoEndsTheWork() async {
-        let stage = Stage(["press #1\npress #2"])
-        await stage.hands.will([Self.choice])
+    @Test func aNoToOneOfSeveralLeavesItAndGoesOnWithTheRest() async {
+        let stage = Stage(["press #1\npress #2", "press #2", #"done "I made the second one.""#])
+        await stage.hands.will([Self.choice, .done])
         await stage.hear("Hey Samantha, make two notes")
         await stage.until("a question") { await stage.log.questions == ["Really?"] }
         await stage.hear("No.")
+        await stage.until("she goes on") { await stage.mouth.sentences == ["Really?", "Okay, I left it.", "I made the second one."] }
+        await stage.speakAll(3)
+        await stage.state(.listening)
+        #expect(await stage.hands.lines == ["press #1", "press #2"], "What stood behind the refused step waits for her next answer")
+        #expect(await stage.script.asked[1].text.contains("press #1: \(Session.saidNo("No."))"))
+        #expect(await stage.log.questions.count == 1)
+    }
+
+    @Test func aNoToTheOnlyThingEndsTheTaskWithoutAnotherWord() async {
+        let stage = Stage(["press #1", #"done """#])
+        await stage.hands.will([Self.choice])
+        await stage.hear("Hey Samantha, make a note")
+        await stage.until("a question") { await stage.log.questions == ["Really?"] }
+        await stage.session.answer(false, to: 1)
+        await stage.until("she asks what is left") { await stage.script.asked.count == 2 }
         await stage.speakAll(2)
         await stage.state(.listening)
         #expect(await stage.mouth.sentences == ["Really?", "Okay, I left it."], "She reads the question aloud")
         #expect(await stage.hands.lines == ["press #1"])
-        #expect(await stage.script.asked.count == 1)
+        #expect(await stage.script.asked.count == 2)
+    }
+
+    @Test(arguments: ["No, stop all of it.", "Nein, lass das alles."]) func theWordsOfANoReachTheAI(_ words: String) async {
+        let stage = Stage(["press #1", Self.reads("refuses"), #"done """#])
+        await stage.hands.will([Self.choice])
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("a question") { await stage.log.questions == ["Really?"] }
+        await stage.hear(words)
+        await stage.until("the next round") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked[2].text.contains(Session.saidNo(words)))
+    }
+
+    @Test(arguments: [("press #1", "press #1"), ("key return", "key return"), ("press #1", "click 340 100"), ("press #1", "key return")])
+    func whatGotANoIsNotAskedAgainInAnyOtherWay(_ step: String, _ again: String) async {
+        let stage = Stage([step, again, again, again, #"done "The note isn't made.""#])
+        await stage.hands.placeTheControls()
+        await stage.hands.will(Array(repeating: Self.choice, count: 4))
+        await stage.hear("Hey Samantha, make a note, and take a picture of the screen")
+        await stage.until("a question") { await stage.log.questions == ["Really?"] }
+        await stage.hear("No.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "The note isn't made." }
+        #expect(await stage.log.questions == ["Really?"])
+        let asked = await stage.script.asked
+        #expect(asked[2...3].allSatisfy { $0.text.contains(Session.refusedBefore) && !$0.mustAnswer })
+        #expect(asked[4].mustAnswer, "Insisting ends the task with an answer")
+    }
+
+    @Test func whatGotANoIsNotLookedForAgainAsUnchecked() async {
+        let stage = Stage(["press #1", #"done "The second one is gone." unchecked "the first one""#, "press #1"])
+        await stage.hands.will([Self.choice])
+        await stage.hear("Hey Samantha, delete both notes")
+        await stage.until("a question") { await stage.log.questions == ["Really?"] }
+        await stage.hear("No.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "The second one is gone." }
+        await stage.speakAll(3)
+        await stage.state(.listening)
+        #expect(await stage.script.asked.count == 2)
+    }
+
+    @Test func anotherButtonWithTheSameNameGetsItsOwnQuestion() async {
+        let stage = Stage(["press #1", "press #2", #"done "The second one is gone.""#])
+        await stage.hands.will([Self.choice, Self.choice])
+        await stage.hear("Hey Samantha, delete both notes")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("No.")
+        await stage.until("the other question") { await stage.log.questions.count == 2 }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "The second one is gone." }
+    }
+
+    @Test func theSameButtonForAnotherThingMayBeAskedAbout() async {
+        let stage = Stage(["press #1", "press #2", "press #1", #"done "The second one is gone.""#])
+        await stage.hands.changeScreenEachStep()
+        await stage.hands.will([Self.choice, .done, Self.choice])
+        await stage.hear("Hey Samantha, delete both notes")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("No.")
+        await stage.until("the other question") { await stage.log.questions.count == 2 }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "The second one is gone." }
+        #expect(await stage.hands.lines == ["press #1", "press #2", "press #1"])
     }
 
     @Test func theWaitForAnAnswerStartsWhenSheHasReadTheQuestion() async {
@@ -2281,7 +2340,10 @@ struct Stage {
         await time.pass(.seconds(20))
         await stage.until("it is kept that nobody answered") { await stage.log.answers == ["question Really? No answer by Samantha"] }
         await stage.until("she says why she stops") { await stage.mouth.sentences.last == "I heard no answer, so I left it." }
+        await stage.speakAll(2)
+        await stage.state(.listening)
         #expect(await stage.hands.lines == ["press #1"])
+        #expect(await stage.script.asked.count == 1, "Nobody is there for the rest either")
     }
 
     @Test func aQuestionAboutAnInstantCommandOnlyShows() async {
@@ -3957,7 +4019,7 @@ struct Stage {
             (Self.choice, { (stage: Stage) in
                 await asked(stage)
                 await stage.hear("No.")
-                await stage.speakAll(2)
+                await stage.speakAll(3)
                 await stage.state(.listening)
             }, "Pressing New Note (not done: the user didn't say yes)"),
             (ActionOutcome.problem("It's gone."), { (stage: Stage) in
@@ -4019,7 +4081,7 @@ struct Stage {
         await stage.hear("Send it now")
         #expect(await stage.log.status?.question != nil, "Her own words aren't a new request either")
         await stage.hear("Don't.")
-        await stage.until("she stops") { await stage.mouth.sentences.last == "Okay, I left it." }
+        await stage.until("she leaves it") { await stage.mouth.sentences.contains("Okay, I left it.") }
     }
 
     @Test func oneClickAnswersOneQuestion() async {

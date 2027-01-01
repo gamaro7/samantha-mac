@@ -114,9 +114,10 @@ public actor Session {
     private var acts = 0
     private var waiting: (answer: CheckedContinuation<Verdict, Never>, timer: Task<Void, Never>, since: ContinuousClock.Instant)?
 
-    private enum Verdict {
-        case yes, no, other, silence
+    private enum Verdict: Equatable {
+        case yes, no(String), other, silence
         var kept: String { switch self { case .yes: "Yes"; case .no: "No"; case .other, .silence: "No answer" } }
+        var refusal: String? { if case .no(let words) = self { words } else { nil } }
     }
     private struct TurnedDown {
         let message: Question
@@ -166,7 +167,7 @@ public actor Session {
             return openable.count == named ? "" : " " + Session.alsoThere(openable.dropFirst(named).suffix(Self.mostNamed))
         }
         var avoided: [Action] = []
-        var toldOnce: Set<Question> = []
+        var toldOnce: Set<Question> = [], refused: [(action: Action, question: String, screen: String)] = [], refusals = 0
         var allowed: Set<Question> = []
         var isTyped = false
         var heard = ""
@@ -187,13 +188,13 @@ public actor Session {
             if step.mayMiss { unproven = step }
         }
         mutating func goesOnChecking() -> Bool {
-            guard closing == .open, !mustAnswer else { return false }
+            guard closing == .open, !mustAnswer, refused.isEmpty else { return false }
             (sentInVain, sentAfter, sentOn) = (lastDone == sentAfter ? sentInVain + 1 : 0, lastDone, sentOn + 1)
             return sentInVain < 2 && sentOn <= 6
         }
         mutating func forgetSteps() {
             (doneOnScreen, doneNow, unproven, isToldToAnswer) = ([], [], nil, false)
-            (told, silent, missed, avoided) = ([], [], [], [])
+            (told, silent, missed, avoided, refused, refusals) = ([], [], [], [], [], 0)
         }
         mutating func forgetLooksInVain() {
             guard looks.inVain > 0 else { return lastNew = rounds.count }
@@ -646,7 +647,7 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined(String), allowedBefore(Question), doneBefore(String), stopped(isBegun: Bool), avoidable(String)
+        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined(String, no: String? = nil), allowedBefore(Question), doneBefore(String), stopped(isBegun: Bool), avoidable(String)
         var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
         var told: String? { switch self { case .text(let told), .problem(let told, _): told; default: nil } }
     }
@@ -753,7 +754,7 @@ public actor Session {
         await enter(.acting)
     }
 
-    private func settle(_ outcome: ActionOutcome, avoiding: (Question) async -> Ending? = { _ in nil }) async -> Ending {
+    private func settle(_ outcome: ActionOutcome, of action: Action? = nil, avoiding: (Question) async -> Ending? = { _ in nil }) async -> Ending {
         var outcome = outcome, allowed: [Question] = []
         while true {
             switch outcome {
@@ -770,7 +771,11 @@ public actor Session {
                 if let ending = await avoiding(question) { return ending }
                 guard let verdict = await verdict(on: question) else { return .declined(Self.left(question, .other)) }
                 happened(.question, question.text, detail: verdict.kept)
-                guard verdict == .yes, !Task.isCancelled else { return .declined(Self.left(question, verdict)) }
+                guard verdict == .yes, !Task.isCancelled else {
+                    guard !question.isMessage, let work, work.stoppedFor.isEmpty, let action, let refusal = verdict.refusal else { return .declined(Self.left(question, verdict)) }
+                    self.work?.refused.append((action, question.text, work.screen))
+                    return .declined(Self.left(question, verdict), no: refusal)
+                }
                 if question.isMessage { turnedDown = nil }
                 allowed.append(question)
                 await enter(.acting)
@@ -850,7 +855,7 @@ public actor Session {
 
     public func answer(_ yes: Bool, to question: Int) {
         guard waiting != nil, question == status.questions, !yes || couldBeRead(by: clock.now()) else { return }
-        answer(yes ? .yes : .no)
+        answer(yes ? .yes : .no(""))
     }
 
     private func couldBeRead(by moment: ContinuousClock.Instant) -> Bool { waiting.map { moment - $0.since >= waits.glance } ?? false }
@@ -859,7 +864,7 @@ public actor Session {
         unread?.reading.cancel()
         unread = nil
         guard let (answer, timer, _) = waiting else { return }
-        if verdict == .no, let question = status.question, question.isMessage { turnedDown = TurnedDown(message: question) }
+        if verdict.refusal != nil, let question = status.question, question.isMessage { turnedDown = TurnedDown(message: question) }
         timer.cancel()
         waiting = nil
         if readingQuestion == status.questions {
@@ -954,13 +959,13 @@ public actor Session {
         switch meaning {
         case .yes:
             if said.place == .phone, question.needsFaceID { await sayMore(Self.needsFaceID) } else { answer(.yes) }
-        case .no: answer(.no)
+        case .no: answer(.no(said.text))
         case .maybe, .more, .changes, .other:
             if let work, let step = work.steps.indices.last {
                 self.work?.stoppedFor = Self.asked(question)
                 self.work?.endings[step] = Self.refused(work.steps[step])
             }
-            answer(meaning == .changes ? .no : .other)
+            answer(meaning == .changes ? .no(said.text) : .other)
             await take(said.text, isTyped: said.isTyped, isForHer: true, from: said.place)
         }
     }
@@ -1183,7 +1188,7 @@ public actor Session {
 
     private enum Closing { case open, asked, over }
 
-    private enum Next { case finished, again(isLookAsked: Bool), declined(String), ignored, resumed, stuck, problem(Notice), gone }
+    private enum Next { case finished, again(isLookAsked: Bool), declined(String, goesOn: Bool), ignored, resumed, stuck, problem(Notice), gone }
 
     private func run(_ id: Int) async {
         var isLookAsked = false
@@ -1205,15 +1210,13 @@ public actor Session {
                 return await overlook(before)
             case .resumed: return await resume()
             case .stuck: return await giveBack(id)
-            case .declined(let words):
+            case .declined(let words, let goesOn):
                 work?.trouble = words
                 if !status.steps.isEmpty { status.steps.removeLast() }
                 work?.isAsking = words.hasSuffix(Self.whatToChange)
                 await enter(.thinking)
                 await say(words, id)
-                guard let work, work.isLong, !work.isAsking, !work.isToldToAnswer else { return await finish(id) }
-                self.work?.isToldToAnswer = true
-                self.work?.results.append(Self.saidNo)
+                guard goesOn else { return await finish(id) }
                 isLookAsked = false
             case .again(let asked):
                 isLookAsked = asked
@@ -1465,7 +1468,11 @@ public actor Session {
     static let saidTooSoon = "not said yet. You wrote it before you could see whether it worked."
     static let elsewhere = "not done again. It doesn't work here, so leave this step. Go on with the task another way: another control, another page or another site. Only when nothing else is left, tell the user what is missing."
     static let saidNothing = "The user heard nothing from you yet. Tell them the answer, or what you did."
-    static let saidNo = "The user said no to your last step, so it isn't done and this task ends here. You already said that you left it. Tell them now, in one or two short sentences, what you found or did before it."
+    static func saidNo(_ words: String) -> String {
+        "not done. The user was asked and said no\(words.isEmpty ? "" : ", in these words: \(Snapshot.quote(words, 400))"). So this one stays as it is, although they asked for it before, and they don't want it done another way either. If a window still asks about it, cancel that window. Then go on with the others they asked for. Is nothing else left, or do their words stop all of it? Then end with done: say in one short sentence what you did or found, and if that was nothing, give done no words."
+    }
+    static let refusedBefore = "not done. The user said no to this, so it stays as it is and they aren't asked again. Cancel the window that asks about it, and go on with the others they asked for, or end with done when nothing is left. If you meant another one with the same name, use its number."
+    private static let mostRefusals = 2
     static let tellNow = "not done again, and this task ends here. Tell the user now, in one or two short sentences, what is done and plainly what isn't."
     static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done once then. "
@@ -1526,7 +1533,7 @@ public actor Session {
     }
 
     static let weighTheQuestion = "not asked yet. Think it over first: has the user said it already, or can you find it out yourself, on the screen, in another app or in another way? Then go on. If only the user can tell you, call ask again."
-    static let weighTheStep = "not done yet. It needs the user's yes, and a no ends the task. Think it over first: what exactly did they ask for, all of it and nothing else? When it is several, settle now which ones, and how many. Is this one of them? If so, do it again. If not, leave it and go on with the right one."
+    static let weighTheStep = "not done yet. It needs the user's yes. Think it over first: what exactly did they ask for, all of it and nothing else? When it is several, settle now which ones, and how many. Is this one of them? If so, do it again. If not, leave it and go on with the right one."
 
     static let notEnded = "The user heard your words, but you didn't end the task. If all they asked for is done, call done now, with the then that fits, and write nothing else: what you put in it isn't said again. If something is left, do it now."
 
@@ -1603,7 +1610,7 @@ public actor Session {
                     note(action.line, Self.saidNothing)
                     return .again(isLookAsked: false)
                 }
-                if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words) { await say(ending, id) }
+                if reply?.sentences.count == saidBeforeRound, work?.closing != .asked, let ending = ending(words), !ending.isEmpty { await say(ending, id) }
                 if isBack, reply?.id == id, let request = work?.request { await hands.goBack(after: request) }
                 return .finished
             case .resume:
@@ -1695,7 +1702,7 @@ public actor Session {
             guard let request = work?.request else { return .gone }
             if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
             if action.mayMiss { work?.isAgreed = false }
-            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }) { await avoid($0, action, on: shown) }
+            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }, of: action) { await avoid($0, action, on: shown) }
             if action.glide != nil { waited += clock.now() - began }
             record(ending, done)
             guard reply?.id == id else { return .gone }
@@ -1747,13 +1754,30 @@ public actor Session {
             case .declined where isAnOffer:
                 work?.told.append(action)
                 note(action.line, Self.notWanted)
-            case .declined(let words): return .declined(words)
+            case .declined(let words, let no): return leave(action, words, no)
             }
             return nil
         }
     }
 
+    private func leave(_ action: Action, _ words: String, _ no: String?) -> Next {
+        guard let no else { return .declined(words, goesOn: false) }
+        work?.results.append(Snapshot.result(of: action.line, Self.saidNo(no)))
+        return .declined(words, goesOn: true)
+    }
+
+    private func avoidWhatGotANo(_ question: Question, _ action: Action) -> Ending? {
+        let isRefused = work?.refused.contains { refused, asked, screen in
+            (asked, screen) == (question.text, work?.screen) && (action.line == refused.line || action.control == nil || refused.control == nil)
+        }
+        guard isRefused == true, let refusals = work?.refusals else { return nil }
+        work?.refusals += 1
+        work?.isToldToAnswer = refusals >= Self.mostRefusals
+        return .avoidable(refusals < Self.mostRefusals ? Self.refusedBefore : Self.tellNow)
+    }
+
     private func avoid(_ question: Question, _ action: Action, on screen: Snapshot?) async -> Ending? {
+        if let ending = avoidWhatGotANo(question, action) { return ending }
         if let ending = await avoidTheSameMessage(question) { return ending }
         if !question.isOffer, work?.isUnweighed == true {
             work?.isWeighed = true
@@ -1881,17 +1905,21 @@ public actor Session {
                 note(told)
                 return .again(isLookAsked: false)
             }
-            ending = await settle(await planned(settled, chosen, work, schedule))
+            ending = await settle(await planned(settled, chosen, work, schedule), of: action) { avoidWhatGotANo($0, action) }
         } catch { ending = .problem(error.text, hint: "") }
         guard reply?.id == id else { return .gone }
         switch ending {
         case .text(let text):
             note(text)
             return self.work?.hasToldTheTime == true ? .again(isLookAsked: false) : nil
-        case .declined(let words): return .declined(words)
+        case .declined(let words, let no): return leave(action, words, no)
         case .problem(let problem, _):
             note("failed. \(problem)")
             failure = problem
+            return .again(isLookAsked: false)
+        case .avoidable(let why):
+            note(why)
+            failure = why
             return .again(isLookAsked: false)
         default: return nil
         }

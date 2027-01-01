@@ -29,8 +29,13 @@ public struct MadeUpApps: Sendable {
             """
         private let context = JSContext()!, lock = NSLock(), name: String
 
-        init(_ source: String, named name: String) throws {
-            self.name = name
+        init(_ file: URL) throws {
+            name = file.deletingPathExtension().lastPathComponent
+            let source = try String(contentsOf: file, encoding: .utf8), apps = file.deletingLastPathComponent().deletingLastPathComponent().appending(path: "MadeUpApps")
+            let like: @convention(block) (String) -> JSValue? = { [unowned context] in
+                context.evaluateScript("(\((try? String(contentsOf: apps.appending(path: "\($0).js"), encoding: .utf8)) ?? "missing"))")
+            }
+            context.setObject(like, forKeyedSubscript: "like" as NSString)
             context.evaluateScript("const task = \(source)\n\(Self.engine)")
             try check()
         }
@@ -58,8 +63,8 @@ public struct MadeUpApps: Sendable {
     private var state: String
     public var said = ""
 
-    public init(_ source: String, named name: String) throws {
-        script = try Script(source, named: name)
+    public init(at file: URL) throws {
+        script = try Script(file)
         about = try script("about")
         state = about.state
     }
@@ -142,9 +147,9 @@ extension LongJob {
     }
 
     static func madeUp(at file: URL) throws -> LongJob {
-        let name = file.deletingPathExtension().lastPathComponent, apps = try MadeUpApps(String(contentsOf: file, encoding: .utf8), named: name)
+        let apps = try MadeUpApps(at: file)
         return LongJob(
-            name, apps.about.name, apps.about.request, details: apps.about.details, world: World(with: apps), today: try morning(of: apps.about.today),
+            file.deletingPathExtension().lastPathComponent, apps.about.name, apps.about.request, details: apps.about.details, world: World(with: apps), today: try morning(of: apps.about.today),
             asks: { change in if case .made(let step) = change { step.isAllowed } else { false } }, script: apps.about.solve,
             .init("nothing is missing") { $0.made?.missing.isEmpty == true })
     }

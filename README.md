@@ -495,7 +495,8 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when you ask for it.
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
 - **Answer in your own words,** like “Off it goes” or “I'll ring her instead”. Your AI gets only those words and the kind of step, never the card or the screen. A name or number you say must be the one the step is for.
-- **No answer** within 20 seconds counts as no.
+- **A no** is for that one step. She leaves it, doesn't ask for it again, and goes on with the rest of what you asked for. “No, stop all of it” ends the task.
+- **No answer** within 20 seconds counts as no, and ends the task.
 - **After a no to a message** she asks what to change. The same message to the same people comes back only when you ask for it.
 
 [Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.

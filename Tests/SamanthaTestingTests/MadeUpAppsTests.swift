@@ -4,7 +4,7 @@ import Testing
 @testable import SamanthaTesting
 
 @Suite struct MadeUpAppsTests {
-    private static let jobs = try! LongJob.madeUp(in: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "MadeUpApps"))
+    private static let jobs = ["MadeUpApps", "MadeUpNoes"].flatMap { try! LongJob.madeUp(in: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: $0)) }
 
     private static func openingLists(_ line: String) -> [String] {
         line.hasPrefix("select ") ? ["press \(line.split(separator: " ")[1])", line] : [line]
