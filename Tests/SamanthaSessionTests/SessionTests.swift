@@ -2844,17 +2844,19 @@ struct Stage {
         #expect(await stage.hands.done == ["quit", "quit"], "A new request may do it again")
     }
 
-    @Test func insistingOnWhatTheUserAllowedOnceEndsWithPlainWords() async {
-        let stage = Stage(["press #2", "press #3", "press #4", "press #2", #"done "Quit twice.""#])
+    @Test func insistingOnWhatTheUserAllowedOnceAsksThemAgain() async {
+        let stage = Stage(["press #2", "press #3", "press #4", #"done "Quit twice.""#])
         await stage.hands.will((1...4).map { _ in Self.asking(Self.quitting, stage.hands) })
         await stage.hands.changeOnlyTheTextEachStep()
         await stage.hear("Hey Samantha, close my Pages documents twice")
         await stage.until("a question") { await stage.log.questions.count == 1 }
         await stage.hear("Yes.")
-        await stage.until("the end") { await stage.mouth.sentences == ["Quit Pages?", Session.aYesCountsOnce] }
+        await stage.until("the second question") { await stage.log.questions.count == 2 }
         #expect(await stage.hands.done == ["quit"])
-        #expect(await stage.log.questions.count == 1)
-        #expect(await stage.script.asked.count == 3)
+        #expect(await stage.script.asked.last?.text.contains("press #3: " + Session.allowedBefore) == true)
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Quit Pages?", "Quit Pages?", "Quit twice."] }
+        #expect(await stage.hands.done == ["quit", "quit"])
         #expect(await !stage.log.moments.contains { $0.contains("failed") })
     }
 
@@ -3351,6 +3353,17 @@ struct Stage {
         await stage.until("the end") { await stage.mouth.sentences == ["Deleted them."] }
         let asked = await stage.script.asked
         #expect(asked[2].text.contains(Session.stillUnchecked("the mail app")) && asked.map(\.thinksItOver) == [false, false, true, true])
+    }
+
+    @Test func sheIsToldOnceWhichTabsAndListsSheSawBeforeSheSaysThatSomethingIsntThere() async {
+        let shelf = Snapshot(app: "Archive", window: "", controls: [.init(1, "tab", "On loan"), .init(2, "pop-up button", "Shelf"), .init(3, "button", "Save"), .init(4, "tab", "Sold", isEnabled: false)])
+        let missing = #"done "It isn't here." unchecked "lamp 1147""#, stage = Stage(["press #3", missing, missing, #"ask "Which archive is it in?""#])
+        await stage.hands.show(shelf)
+        await stage.session.typed("Put lamp 1147 on shelf C-4")
+        await stage.until("the question") { await stage.mouth.sentences == ["Which archive is it in?"] }
+        let texts = await stage.script.asked.map(\.text), told = Session.alsoThere([#"tab "On loan""#, #"pop-up button "Shelf""#])
+        #expect(texts.map { $0.contains(told) } == [false, false, true, false])
+        #expect(await stage.script.thoughtOver.isEmpty)
     }
 
     @Test(arguments: [true, false]) func sheThinksAQuestionOverOnceSheHasBegun(_ hasBegun: Bool) async {

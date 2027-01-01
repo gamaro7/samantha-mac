@@ -112,6 +112,9 @@ public struct Snapshot: Equatable, Sendable {
     private static let mostTabs = 12, longestTitle = 50
     private static func title(_ text: String) -> String { quote(text, longestTitle) }
 
+    private static let openers: Set<String> = ["tab", "pop-up button", "menu button", "disclosure triangle"]
+    public var openable: [String] { controls.filter { Self.openers.contains($0.role) && $0.isEnabled && !$0.label.isEmpty }.map { "\($0.role) \(Self.title($0.label))" } }
+
     private var named: [String] { otherWindows.filter { !$0.isEmpty } }
 
     private var shownTabs: String {

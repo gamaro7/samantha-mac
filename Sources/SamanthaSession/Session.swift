@@ -154,9 +154,17 @@ public actor Session {
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
         var isLong: Bool { rounds.count >= 2 * Self.roundsOfALongJob }
         private static let roundsOfALongJob = 6
-        var turns = 0, isWeighed = false
+        var turns = 0, isWeighed = false, openable: [String] = [], named = 0
+        private static let mostNamed = 20
         var thinksItOver: Bool { turns >= 3 || isWeighed }
-        var isUnweighed: Bool { turns > 1 && closing == .open && !mustAnswer && !thinksItOver }
+        private var mayThinkOn: Bool { turns > 1 && closing == .open && !mustAnswer }
+        var isUnweighed: Bool { mayThinkOn && !thinksItOver }
+        var mayLookFurther: Bool { mayThinkOn && openable.count > named }
+        mutating func saw(_ openable: [String]) { self.openable += openable.filter { !self.openable.contains($0) } }
+        mutating func unopened() -> String {
+            defer { named = openable.count }
+            return openable.count == named ? "" : " " + Session.alsoThere(openable.dropFirst(named).suffix(Self.mostNamed))
+        }
         var avoided: [Action] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
@@ -755,7 +763,7 @@ public actor Session {
             case .doneBefore(let why): return .doneBefore(why)
             case .stopped(let isBegun): return .stopped(isBegun: isBegun)
             case .question(let question, let go):
-                guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore(question) }
+                guard question.isMessage || work?.allowed.contains(question) != true || work?.toldOnce.contains(question) == true else { return .allowedBefore(question) }
                 if let ending = await avoiding(question) { return ending }
                 guard let verdict = await verdict(on: question) else { return .declined(Self.left(question, .other)) }
                 happened(.question, question.text, detail: verdict.kept)
@@ -1287,6 +1295,7 @@ public actor Session {
                 if let news = seen.news(since: now.seen, after: now.doneNow) { now.results.append(news) }
                 if case .type? = now.doneNow.last, let list = seen.openList { now.results.append(list) }
                 (shown, now.seen) = (seen, seen)
+                now.saw(seen.openable)
             } catch let lost as AppLost {
                 return reply?.id == id ? .problem(Notice(lost.text)) : .gone
             } catch {
@@ -1453,8 +1462,7 @@ public actor Session {
     static let tellNow = "not done again, and this task ends here. Tell the user now, in one or two short sentences, what is done and plainly what isn't."
     static let knownBefore = "not done again. You have this already and the screen hasn't changed since. Go on from it, or tell the user what isn't there."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done once then. "
-        + "Go on with the next step, or call done if there is none. One yes counts once, so if they wanted it more than once, or the screen doesn't show that it worked, tell them so and that they can ask again."
-    static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
+        + "Go on with the next step, or call done if there is none. One yes counts once: when this is for another one of several, or they wanted it more than once, do the same step again, and the user is asked."
     static let nameless = "not done. It needs the user's yes, and nothing at that spot says its name, so they couldn't tell what they allow. "
         + "Get the link or control it belongs to with find, by the words beside it in the screenshot, and press its number. Only if find has none, click the same spot again, and the user is asked."
     static let carriesText = "not done. The address holds more than the user's own words, and it could carry their screen to a stranger, so it is never opened. "
@@ -1524,10 +1532,14 @@ public actor Session {
     }
 
     private func thinkItOver(_ action: Action, _ why: String) -> Next {
-        let why = why + dropHeld()
+        let why = why + (work?.unopened() ?? "") + dropHeld()
         work?.isWeighed = true
         work?.results.append(Snapshot.result(of: action.line, why))
         return .again(isLookAsked: false)
+    }
+
+    static func alsoThere(_ openable: some Sequence<String>) -> String {
+        "You saw these too, and what you look for can be in one you haven't opened: \(openable.joined(separator: ", ")). A pop-up button shows only what is chosen now: press it to see all it offers."
     }
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
@@ -1559,7 +1571,7 @@ public actor Session {
             if work?.mustAnswer == true, action.isSpoken == false { return .stuck }
             switch action {
             case .ask(let question):
-                if work?.isUnweighed == true { return thinkItOver(action, Self.weighTheQuestion) }
+                if work?.isUnweighed == true || work?.mayLookFurther == true { return thinkItOver(action, Self.weighTheQuestion) }
                 work?.isAsking = true
                 await say(question, id)
                 return .finished
@@ -1705,10 +1717,6 @@ public actor Session {
                 if !action.mayShowMore, problem != ActionOutcome.changedMeanwhile { failure = problem }
                 return .again(isLookAsked: false)
             case .allowedBefore(let question):
-                if work?.toldOnce.contains(question) == true {
-                    if reply?.sentences.count == saidBeforeRound { await say(Self.aYesCountsOnce, id) }
-                    return .finished
-                }
                 work?.toldOnce.insert(question)
                 note(action.line, Self.allowedBefore)
                 failure = Self.allowedBefore

@@ -63,6 +63,8 @@ public enum Instructions {
         - When a result says a box is empty now, what was typed in it went. Don't type it again or press again.
         - End a finished task by calling done with a few words. When the user asked something, like what a message says, those words are the answer, not what you did.
         - If the request could mean two different things, the conversation and your notes don't settle which, and a wrong guess would matter, call ask. Put the whole question in ask and don't say it as well. Never ask permission for the task or any step of it, to make sure of what the conversation or your notes already settle, or for a detail the task can be done without. An errand is different, below.
+        - When a form needs something only the user can know and they haven't said it, like how many bags they bring, call ask before you send it. Never fill in a guess.
+        - A number or a date that differs from what the user said means another thing, also when it looks close. Look further, and never choose or change that one instead. Only a name can be spelled differently from how you heard it.
         - When the user wants a message written but hasn't said what it should say, call ask before typing anything. Never type a question meant for the user into an app.
         - When they do say it, write their words as they said them, all of them, also when it is long. Leave out only fillers, like um. Don't reword or shorten it, change who it is about, or add a greeting, an emoji or anything else of yours.
         - When the user asks where something is or how to do it themselves, call point, circle or arrow and don't press it.
