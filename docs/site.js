@@ -251,7 +251,7 @@ const tags=(...all)=>`<span class="tags">${all.map(t=>`<i class="tag" data-l="${
 const LABELS={Private:'Your words and screen are used only for the answer, and never kept.',TEE:'Private, and the model runs in hardware sealed off from its server. Your words still pass through Venice on the way.',Anonymized:'The model’s provider gets your words and screen, without your Venice account, and may keep them.',Uncensored:'Refuses less, but risky steps still ask you first.'};
 const picked=(name,...all)=>`<span class="val pop picked"><span>${name}${tags(...all)}</span></span>`,meaning=(...all)=>all.map(t=>LABELS[t]).join(' '),VENICES='DeepSeek V4.1 Flash 1214 Unrestricted. ';
 const sh=t=>`<p class="sh">${t}</p>`,note=t=>`<p class="sub">${lines(t)}</p>`,quiet=t=>`<span class="sub">${t}</span>`;
-const SERVERS='Ollama, LM Studio or llama.cpp',PLAN='Your plan or an API key',THINKING=['Off is fastest. Turns on by itself for your schedule, on websites and after two failed tries',pop('Off')],AUTOMATIC='Haiku 5.5, and Sonnet 5.6 when thinking';
+const SERVERS='Ollama, LM Studio or llama.cpp',PLAN='Your plan or an API key',THINKING=['Off is fastest. Turns on by itself for your schedule and longer tasks',pop('Off')],AUTOMATIC='Haiku 5.5, and Sonnet 5.6 when thinking';
 const inUse=name=>two(val('In use'),btn('⋯',` aria-label="More for ${name}"`)),under=(...rows)=>rows.map(x=>x.replace('<div>','<div class="under">')).join('');
 const modelRows=(about,choice,thinking=THINKING,menu='')=>under(r('Model',about,choice))+menu+under(r('Thinking',...thinking));
 const ownModel=(own=r('Your own model',SERVERS,btn('Set up')),place='On this Mac')=>sh(place)+g(own)+note('Nothing you say goes to an AI cloud.');

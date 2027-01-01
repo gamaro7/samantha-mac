@@ -344,8 +344,8 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     func local(_ levels: [String]?) -> Connection { Connection(.local, level: levels?.last, local: LocalModel(name: "seeing:9b", levels: levels)) }
     #expect(row(local(["on"])) == ["On", "Off, On", "ready"] && row(local(["low", "ultra"])) == ["Ultra", "Off, Low, Ultra", "ready"])
     #expect(row(local([])) == ["Off", "Off", "the model in use can think"] && row(local(nil)) == row(local([])))
-    #expect(PhoneSetting.thinking(local([])).note == "This model can’t think" && PhoneSetting.thinking(local(["on"])).note?.contains("websites") == false)
-    #expect(PhoneSetting.thinking(Connection(.deepSeek)).note?.contains("websites") == true)
+    #expect(PhoneSetting.thinking(local([])).note == "This model can’t think" && PhoneSetting.thinking(local(["on"])).note?.hasSuffix("after two failed tries") == true)
+    #expect(PhoneSetting.thinking(Connection(.deepSeek)).note?.hasSuffix("longer tasks") == true)
 
     let ai = try aiSettings(Connection(.deepSeek), in: store), model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
     let thinking = try #require(await model.settingRows(forAI: true).first { $0.shown.label == "Thinking" })

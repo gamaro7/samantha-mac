@@ -138,7 +138,7 @@ Claude and OpenAI also take a plan, in place of a key. On **Automatic**, a ChatG
 
 A model you choose does everything, with thinking on or off, once it passes the same test. It stays yours when a newer one comes out, and the list then shows the newest beside it. A Claude plan follows the models your Claude Code knows, so keep that up to date.
 
-**Thinking.** Off is fastest and suits most requests. If the model can think, she still turns it on after two failed steps in a task, and at Low from her third step on a website, until that task is done. A model on your own Mac only thinks after the failed steps. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus and GPT Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
+**Thinking.** Off is fastest and suits most requests. If the model can think, she still turns it on, at Low, from the third step of a task until it is done, or already before she asks you something in it or wants your yes. A model on your own Mac only does after two failed steps. You can choose a level for everything; on **Automatic**, Claude then moves up to the newest Opus after two failed steps. Some models always think, such as Opus and GPT Sol. For them it starts at Low. Your [schedule](#schedule) is the one exception: it gets High or more.
 
 **Your ChatGPT plan**
 
@@ -636,7 +636,7 @@ The first choice listed is the one she starts with.
 | **AI** | **Set up**, **Connect**, **Add key** and **Use** | Connects a model on your Mac, a plan or a key, as in [AI](#ai) |
 | | **Manage usage** | Opens your plan's usage, while a plan is in use |
 | | **Model** | **Automatic**, or a model of the AI in use, as in [AI](#ai) |
-| | **Thinking** | Off, or a level the model in use has, like Low, High or Max. She turns it on by herself for your schedule, and after two failed steps |
+| | **Thinking** | Off, or a level the model in use has, like Low, High or Max. She turns it on by herself for your schedule and longer tasks |
 | | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action |

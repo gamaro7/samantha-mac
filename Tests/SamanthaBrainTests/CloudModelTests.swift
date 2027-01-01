@@ -45,17 +45,17 @@ private func model(_ id: String, alwaysThinks: Bool = true) -> CloudModel { Clou
     }
 
     @Test(arguments: [(nil, ["low", "high"], "low"), ("high", ["low", "high"], "high"), (nil, [], nil)] as [(String?, [String], String?)])
-    func onAWebsiteItThinksAtLeastALittle(chosen: String?, levels: [String], level: String?) {
+    func inALongerTaskItThinksAtLeastALittle(chosen: String?, levels: [String], level: String?) {
         var input = quick
-        input.isOnTheWeb = true
+        input.thinksItOver = true
         #expect(input.level(chosen: chosen, of: levels) == level)
         input.isAside = true
         #expect(input.level(chosen: chosen, of: levels) == nil)
     }
 
-    @Test func onAWebsiteEveryAIThinksAtLowWithoutItsHardestModel() {
+    @Test func inALongerTaskEveryAIThinksAtLowWithoutItsHardestModel() {
         var input = quick
-        input.isOnTheWeb = true
+        input.thinksItOver = true
         let sent = { (level: String?) in ClaudeBrain(level: level, key: nil).body(input) }
         for level in [nil, "low"] { #expect(sent(level)["model"] as? String == ClaudeBrain.start.thinking.id && (sent(level)["output_config"] as? [String: Any])?["effort"] as? String == "low") }
         #expect(CompatibleBrain(.deepSeek, key: "test").body(input)["reasoning_effort"] as? String == "low")

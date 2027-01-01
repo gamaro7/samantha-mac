@@ -154,8 +154,9 @@ public actor Session {
         var mustAnswer: Bool { isToldToAnswer || looks.isOver }
         var isLong: Bool { rounds.count >= 2 * Self.roundsOfALongJob }
         private static let roundsOfALongJob = 6
-        var stepsOnTheWeb = 0
-        var isOnTheWeb: Bool { stepsOnTheWeb >= 3 }
+        var turns = 0, isWeighed = false
+        var thinksItOver: Bool { turns >= 3 || isWeighed }
+        var isUnweighed: Bool { turns > 1 && closing == .open && !mustAnswer && !thinksItOver }
         var avoided: [Action] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
@@ -178,7 +179,7 @@ public actor Session {
             if step.mayMiss { unproven = step }
         }
         mutating func goesOnChecking() -> Bool {
-            guard hasActed else { return false }
+            guard closing == .open, !mustAnswer else { return false }
             (sentInVain, sentAfter, sentOn) = (lastDone == sentAfter ? sentInVain + 1 : 0, lastDone, sentOn + 1)
             return sentInVain < 2 && sentOn <= 6
         }
@@ -1337,7 +1338,7 @@ public actor Session {
         now.forgetLooksInVain()
         if now.looks.isTimeToTell { now.results.append((now.looks.isOver ? Self.answerNow : Self.nothingNew) + " You tried: \(now.looks.tried).") }
         (now.screen, now.doneNow, now.asked) = (read, [], [])
-        if shown?.page != nil { now.stepsOnTheWeb += 1 }
+        now.turns += 1
         if now.unproven == nil { now.outline = outline }
         now.leave(for: place)
         if picture == nil { now.left = nil }
@@ -1348,7 +1349,7 @@ public actor Session {
             instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place) + Self.planned(await schedule?.entries.count ?? 0, for: now.request), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting, isGoingOn: !now.rounds.isEmpty), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
-        (input.isSeeing, input.thinksHard, input.isOnTheWeb, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.isOnTheWeb, now.mustAnswer)
+        (input.isSeeing, input.thinksHard, input.thinksItOver, input.mustAnswer) = (shown != nil || pictured != nil, now.thinksHard, now.thinksItOver, now.mustAnswer)
         if now.mustAnswer { input.text += "\n\n" + Self.inWords }
         func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, isGoingOn: !now.rounds.isEmpty) }
         let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
@@ -1508,9 +1509,12 @@ public actor Session {
     }
 
     static func stillUnchecked(_ what: String) -> String {
-        "not ended yet. You say this is unchecked: \(Snapshot.quote(what, 400)). Check it now, on the page of the site that offers it or on another site. Then tell the user what you found and call done again. "
+        "not ended yet. You say this is unchecked: \(Snapshot.quote(what, 400)). Do or check it now. What you didn't find may be somewhere else: another app, another folder, another page or another site. Then tell the user what you found and call done again. "
             + "Only when you tried and it can't be found out, say so in one sentence and call done with nothing unchecked."
     }
+
+    static let weighTheQuestion = "not asked yet. Think it over first: has the user said it already, or can you find it out yourself, on the screen, in another app or in another way? Then go on. If only the user can tell you, call ask again."
+    static let weighTheStep = "not done yet. It needs the user's yes, and a no ends the task. Think it over first: what exactly did they ask for, all of it and nothing else? When it is several, settle now which ones, and how many. Is this one of them? If so, do it again. If not, leave it and go on with the right one."
 
     static let notEnded = "The user heard your words, but you didn't end the task. If all they asked for is done, call done now, with the then that fits, and write nothing else: what you put in it isn't said again. If something is left, do it now."
 
@@ -1520,6 +1524,13 @@ public actor Session {
         case .action(.done(let words, _, _)): reply?.sentences.count == saidBeforeRound ? words : nil
         default: nil
         }
+    }
+
+    private func thinkItOver(_ action: Action, _ why: String) -> Next {
+        let why = why + dropHeld()
+        work?.isWeighed = true
+        work?.results.append(Snapshot.result(of: action.line, why))
+        return .again(isLookAsked: false)
     }
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
@@ -1551,6 +1562,7 @@ public actor Session {
             if work?.mustAnswer == true, action.isSpoken == false { return .stuck }
             switch action {
             case .ask(let question):
+                if work?.isUnweighed == true { return thinkItOver(action, Self.weighTheQuestion) }
                 work?.isAsking = true
                 await say(question, id)
                 return .finished
@@ -1562,8 +1574,7 @@ public actor Session {
                 }
                 guard reply?.id == id else { return .gone }
                 if !unchecked.isEmpty, work?.goesOnChecking() == true {
-                    note(action.line, Self.stillUnchecked(unchecked) + dropHeld())
-                    return .again(isLookAsked: false)
+                    return thinkItOver(action, Self.stillUnchecked(unchecked))
                 }
                 if let work, !work.isToldWhatIsLeft, let (left, round) = work.unfinished, round < work.rounds.count {
                     self.work?.isToldWhatIsLeft = true
@@ -1731,6 +1742,10 @@ public actor Session {
 
     private func avoid(_ question: Question, _ action: Action, on screen: Snapshot?) async -> Ending? {
         if let ending = await avoidTheSameMessage(question) { return ending }
+        if !question.isOffer, work?.isUnweighed == true {
+            work?.isWeighed = true
+            return .avoidable(Self.weighTheStep)
+        }
         guard let why = question.isNameless ? Self.nameless : question.carriesText ? Self.carriesText : nil else { return nil }
         guard question.carriesText || work?.avoided.contains(where: { action.repeats($0, on: screen) }) != true else { return nil }
         if question.isNameless { work?.avoided.append(action) }

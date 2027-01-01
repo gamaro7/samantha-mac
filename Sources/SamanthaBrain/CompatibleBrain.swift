@@ -104,7 +104,7 @@ struct CompatibleBrain: Brain {
 
     func body(_ asked: TurnInput) -> [String: Any] {
         var asked = asked
-        if server.isLocal { asked.isOnTheWeb = false }
+        if server.isLocal { asked.thinksItOver = false }
         let level = asked.level(chosen: level, of: server.levels, alwaysThinks: server.venice?.alwaysThinks == true), temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), short = TurnInput.longestReply
         let (input, longest) = server.context.map { asked.fitting(into: $0, replying: level == nil ? short : 16_384, atLeast: level == nil ? short : 8_192) }
             ?? (asked, level == nil ? short : TurnInput.longestThinking)

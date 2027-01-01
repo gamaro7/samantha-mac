@@ -33,12 +33,14 @@ actor Script {
     private(set) var time: Duration, halves: [TurnInput] = [], share = 95
     private(set) var weighed: [TurnInput] = [], pausesBefore = 0, looks = 0, lostLooks = 0
     private var isMorning = false, effect = "opens: yes\nline: none"
-    init(_ replies: [String], error: BrainError? = nil, time: Duration = .zero) { (self.replies, self.error, self.time) = (replies, error, time) }
+    init(_ replies: [String], error: BrainError? = nil, time: Duration = .zero, hands: Stage.Hands) { (self.replies, self.error, self.time, self.hands) = (replies, error, time, hands) }
     func take(_ time: Duration) { self.time = time }
     func will(_ replies: [String]) { self.replies = replies }
     func pause(before turn: Int) { pausesBefore = turn }
     func lose(looks: Int) { lostLooks = looks }
-    private(set) var secondLooks = 0
+    private(set) var secondLooks = 0, thoughtOver: [TurnInput] = []
+    private var last = ""
+    private let hands: Stage.Hands
     private var stronger: [String] = []
     func looksAgain(_ answers: [String]) { stronger = answers }
     func fail(_ turns: ClosedRange<Int>, _ error: BrainError) { for turn in turns { errors[turn] = error } }
@@ -64,9 +66,15 @@ actor Script {
             if looks <= lostLooks { try await Task.sleep(for: unhurried) }
             return StandInLook.answer(to: input.text)
         }
+        if let again = last.split(separator: "\n").firstIndex(where: { line in [Session.weighTheQuestion, Session.weighTheStep].contains { input.text.contains("\(line): \($0)") } }) {
+            thoughtOver.append(input)
+            if input.text.contains(Session.weighTheStep) { await hands.askAgain() }
+            return last.split(separator: "\n")[again...].joined(separator: "\n")
+        }
         asked.append(input)
         if let error = error ?? errors[asked.count] { throw error }
-        return replies.isEmpty ? "" : replies.removeFirst()
+        last = replies.isEmpty ? "" : replies.removeFirst()
+        return last
     }
 }
 
@@ -208,7 +216,14 @@ struct Stage {
                 done.append("stopped")
                 return action.glide != nil || action == .lock ? .done : .stopped(isBegun: isBegunWhenStopped)
             }
-            return outcomes.isEmpty ? .done : outcomes.removeFirst()
+            latest = outcomes.isEmpty ? .done : outcomes.removeFirst()
+            return latest
+        }
+        private var latest = ActionOutcome.done
+        func askAgain() {
+            outcomes.insert(latest, at: 0)
+            lines.removeLast()
+            requests.removeLast()
         }
     }
 
@@ -241,9 +256,9 @@ struct Stage {
     }
 
     init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), hasAStrongerModel: Bool = false, history: History? = nil, lessons: Lessons? = nil, schedule: Schedule? = nil, holdUp: @escaping @Sendable () async -> String? = { nil }, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, refusal: Session.Notice? = nil, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
-        script = Script(replies, error: error, time: delay)
         log = Log()
         hands = Hands(log)
+        script = Script(replies, error: error, time: delay, hands: hands)
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
             brain: ScriptedBrain(script: script, hasAStrongerModel: hasAStrongerModel), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, schedule: schedule, holdUp: holdUp, clock: clock, date: date, refusal: { refusal }, settings: settings)
@@ -3306,16 +3321,43 @@ struct Stage {
         #expect(last.text.contains(Session.saidNothing) && last.mustAnswer)
     }
 
-    @Test(arguments: [true, false]) func fromHerThirdStepOnAWebsiteSheThinks(_ isOnTheWeb: Bool) async {
+    @Test(arguments: [true, false]) func fromTheThirdStepOfAnyTaskSheThinks(_ isOnTheWeb: Bool) async {
         let stage = Stage(["press #1", "press #2", "press #3", "press #1", #"done "Okay.""#, #"done "Hello.""#])
         await stage.hands.changeScreenEachStep()
         if isOnTheWeb { await stage.hands.show(Self.trains()) }
         await stage.session.typed("Find me a train from Oslo to Bergen")
         await stage.until("the end") { await stage.mouth.sentences == ["Okay."] }
-        #expect(await stage.script.asked.map(\.isOnTheWeb) == [false, false, isOnTheWeb, isOnTheWeb, isOnTheWeb])
+        #expect(await stage.script.asked.map(\.thinksItOver) == [false, false, true, true, true])
         await stage.session.typed("Hello")
         await stage.until("the next request") { await stage.mouth.sentences.count == 2 }
-        #expect(await stage.script.asked.last?.isOnTheWeb == false)
+        #expect(await stage.script.asked.last?.thinksItOver == false)
+    }
+
+    @Test func sheLooksElsewhereForWhatSheDidntFindBeforeSheSaysSo() async {
+        let stage = Stage([#"find "newsletter""#, #"done "They aren't here." unchecked "the mail app""#, "press #1", #"done "Deleted them.""#])
+        await stage.hands.will([.text("Nothing matches."), .done])
+        await stage.session.typed("Delete the 12 newsletters")
+        await stage.until("the end") { await stage.mouth.sentences == ["Deleted them."] }
+        let asked = await stage.script.asked
+        #expect(asked[2].text.contains(Session.stillUnchecked("the mail app")) && asked.map(\.thinksItOver) == [false, false, true, true])
+    }
+
+    @Test(arguments: [true, false]) func sheThinksAQuestionOverOnceSheHasBegun(_ hasBegun: Bool) async {
+        let stage = Stage((hasBegun ? ["press #1"] : []) + [#"ask "Which folder are they in?""#])
+        await stage.session.typed("Delete the 12 newsletters")
+        await stage.until("the question") { await stage.mouth.sentences == ["Which folder are they in?"] }
+        #expect(await stage.script.thoughtOver.map(\.thinksItOver) == (hasBegun ? [true] : []))
+    }
+
+    @Test(arguments: [1, 2, 3]) func sheThinksAStepThatNeedsAYesOverOnceSheHasBegun(_ turn: Int) async {
+        let before = (1..<turn).map { "press #\($0)" }, stage = Stage(before + ["press #\(turn)", #"done "Deleted.""#])
+        await stage.hands.changeScreenEachStep()
+        await stage.hands.will(before.map { _ in .done } + [Self.choice])
+        await stage.session.typed("Delete the 12 newsletters")
+        await stage.until("the card") { await stage.log.questions == ["Really?"] }
+        #expect(await stage.script.thoughtOver.map(\.thinksItOver) == (turn == 2 ? [true] : []))
+        await stage.answer(true)
+        await stage.until("the end") { await stage.mouth.sentences.last == "Deleted." }
     }
 
     @Test func sheSeesTheListOfOneFieldBeforeSheFillsInTheNext() async {
