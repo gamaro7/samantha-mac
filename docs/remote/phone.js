@@ -4,7 +4,7 @@
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], place: [], opened: '', typed: {}, changing: null, changes: 0, live: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: localStorage.getItem('screen') === 'on', settings: [], phones: [], place: [], opened: '', typed: {}, changing: null, changes: 0, live: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
   const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
   const PANES = {General: 'gear', Characters: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const MOMENTS = {you: ['person', 'var(--soft)'], overheard: ['ear', 'var(--soft)'], her: ['wave', 'var(--tint)'], did: ['check', 'var(--ok)'], failed: ['warn', 'var(--warn)'], question: ['bubble', 'var(--tint)']}
@@ -365,10 +365,11 @@
     gate.hidden = true
     Object.assign(state, {place: [], opened: '', typed: {}, changing: null, settings: []})
     app.innerHTML = `<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
-      <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
-      <div class="chat" id="chat"></div><div id="asked"></div>
+      <div class="scene"><div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
+      <div class="view" id="view"><button class="b" id="show">Show the screen</button></div></div>
+      <div class="talk"><div class="chat" id="chat"></div><div id="asked"></div>
       <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop" disabled>Stop</button></div>
-      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
+      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form></div>
       <div class="layer" id="layer" hidden></div>`
     listen({
       gear: () => enter(''),
@@ -382,12 +383,16 @@
       },
       screen: event => {
         state.screen = !state.screen
+        localStorage.setItem('screen', state.screen ? 'on' : 'off')
         event.currentTarget.setAttribute('aria-pressed', state.screen)
         if (!state.screen) hide()
+        makeRoom()
         send({type: 'screen', on: state.screen})
       },
       stop: () => send({type: 'stop'}),
+      show: () => document.getElementById('screen').click(),
     })
+    makeRoom()
     const words = document.getElementById('words'), chat = document.getElementById('chat'), layer = document.getElementById('layer')
     for (const [event, act] of Object.entries({click: tapped, change: chose, input: typing, keydown: entered})) layer.addEventListener(event, act)
     new ResizeObserver(() => toEnd(chat)).observe(chat)
@@ -838,6 +843,8 @@
     toEnd(chat)
   }
 
+  function makeRoom() { document.getElementById('view')?.classList.toggle('bare', !state.screen && !state.picture) }
+
   function toEnd(list) { list.scrollTop = list.scrollHeight }
 
   function picture(bytes) {
@@ -854,6 +861,7 @@
   function hide() {
     state.picture = null
     drop(document.querySelector('.shot'))
+    makeRoom()
   }
 
   function over() {
@@ -863,8 +871,8 @@
   }
 
   async function draw(bytes) {
-    const image = new Image(), chat = document.getElementById('chat')
-    if (!chat) return
+    const image = new Image(), place = document.getElementById('view')
+    if (!place) return
     image.className = 'shot'
     image.alt = `A picture of ${state.mac}’s screen`
     image.decoding = 'sync'
@@ -872,11 +880,11 @@
     state.picture = image
     await image.decode()
     if (state.picture !== image) return URL.revokeObjectURL(image.src)
-    const old = chat.querySelector('.shot'), isAtEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40
-    if (old && !isAtEnd) old.before(image)
-    else chat.append(image)
+    const old = place.querySelector('.shot')
+    place.style.setProperty('--shape', `${image.naturalWidth}/${image.naturalHeight}`)
+    place.append(image)
     drop(old)
-    if (isAtEnd) toEnd(chat)
+    makeRoom()
   }
 
   async function proof(message) {

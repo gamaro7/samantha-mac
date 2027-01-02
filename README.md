@@ -245,7 +245,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 
 - **Talking.** Tap the microphone, speak, and tap it again. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. Her voice comes back lossless, also when an iPhone is on silent.
 - **Stop** ends what she is doing or saying.
-- **Screen** shows the Mac's screen, with a ring on what she presses. With it off, you still get a picture with each question. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
+- **Screen** shows the Mac's screen, with a ring on what she presses. With it off, you still get a picture with each question. The browser keeps **Screen** and **Voice** as you left them. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
 - **Settings** has every setting the Mac has, apart from Help, and shows your passkeys. Adding one takes someone at the Mac.
 - **Cover** hides the Mac from your first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. It stays up after your visit, and only a touch at the Mac ends it, which stops her and locks the Mac. With **Cover** off in Settings, **Remote**, the screens stay visible, and the Mac locks when your visit ends.
 

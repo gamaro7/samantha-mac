@@ -50,7 +50,7 @@ enum RemoteAppBench {
 
         try await timed("her screen shows") {
             try await phone.click("#screen")
-            try await phone.when("document.querySelector('#chat img.shot')?.naturalWidth > 0")
+            try await phone.when("document.querySelector('#view img.shot')?.naturalWidth > 0")
         }
         try await phone.shoot("app-screen-wide", to: shots, isWide: true)
         try await phone.shoot("app-screen", to: shots)
@@ -106,7 +106,7 @@ enum RemoteAppBench {
     private static func keepsUp(_ phone: ChromePhone, _ pid: pid_t) async throws {
         _ = try await phone.evaluate("""
             (() => { window.pictures = 0
-              new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(node => { if (node.className === 'shot') window.pictures++ }))).observe(document.getElementById('chat'), {childList: true})
+              new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(node => { if (node.className === 'shot') window.pictures++ }))).observe(document.getElementById('view'), {childList: true})
               return {} })()
             """)
         NSApplication.shared.setActivationPolicy(.accessory)

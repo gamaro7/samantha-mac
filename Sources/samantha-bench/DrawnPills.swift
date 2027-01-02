@@ -110,7 +110,7 @@ func drawWebsitePictures(to folder: URL) async throws {
         try await shoot(name, width: 1_180, height: height)
     }
     let scenes: [(String, Double, Double, String)] = [
-        ("device", 640, 426, "show('.away', 'top:20px;left:20px;width:600px')"),
+        ("device", 640, 528, "show('.away', 'top:20px;left:20px;width:600px')"),
         ("schedule", 960, 600, "show('.passing', 'top:0;left:0;width:960px').querySelector('.desk').style.cssText = 'margin:0;width:960px;box-shadow:none'"),
         ("places", 860, 480, "show('.places', 'top:0;left:0;width:860px;height:480px;zoom:1;box-shadow:none')"),
         (

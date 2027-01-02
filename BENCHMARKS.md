@@ -1075,6 +1075,16 @@ All 9 rounds passed. The helper runs sandboxed, with network client access, and 
 
 Everything in every message, with 8 characters, 200 notes, 150 apps and 300 moments, came to 209 kB each time a setting changed. The panes alone are 13 kB. So the Mac sends the panes, and a page of them, such as History, only while it is open on the device, and long messages go in pieces. In `remote --page --runs 3`, 2026-12-28, a debug build on GitHub's Mac, 3 of 3 rounds passed, and a page of 1,000 moments was on the screen 218 to 296 ms after the tap.
 
+Where the Mac's screen sits, compared with 8 messages and 8 new pictures, in Chrome and Safari's engine, on a phone, a phone on its side and a computer:
+
+| The picture | Times it moved |
+|---|---:|
+| among the messages | 16 |
+| at the top of the messages, held there while they scroll | 1 to 4 |
+| in a place of its own | 0 |
+
+In the page as built, with its place above the conversation or beside it, the picture moved 0 times in all 6.
+
 **Updating from the device,** the last part of `remote --page`: a pretend Mac gets newer from one version to the next, and the page must sign in, offer the update as its only choice, take a yes with Face ID, show each step and a failure, let the user try again, wait for the restart and sign in to the new version. The same for an update asked for in words during a visit, once cancelled at the Mac. A Mac that can’t be updated from the device is told to update there. 2026-12-26: 3 of 3 runs, each in 30 to 32 s.
 
 **Which link both sides keep,** the same bench: the page tries 4 links at once, keeps the first that opens on its side and speaks first on it, and the Mac's side keeps the link the page first speaks on. 2026-12-22, 21 rounds: 19 passed and every sign-in that started worked. The 2 that failed never reached the Mac to pair: the public services didn't introduce them. When each side kept the first link to open on its own side, they sometimes kept different ones and closed each other's: 4 of 12 sign-ins failed with the link closing, 3 of them traced to this.
