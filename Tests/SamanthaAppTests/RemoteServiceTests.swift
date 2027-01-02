@@ -62,7 +62,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
     @MainActor private final class Device {
         private(set) var passkey = SoftPasskey(site: site, origin: origin)
         private let service: RemoteService, pipe = Pipe()
-        private var lines: AsyncLineSequence<FileHandle.AsyncBytes>.AsyncIterator, number = 0
+        private var lines: AsyncLineSequence<FileHandle.AsyncBytes>.AsyncIterator, number = 0, link = 0, room = ""
 
         init(_ service: RemoteService, sealer: Sealer) throws {
             self.service = service
@@ -70,10 +70,15 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
             var signIn = SignIn(origin: origin, site: site)
             let made = passkey.register(signIn.invite().challenge)
             _ = try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: Data(count: 32), unlockKey: passkey.unlockKey, name: "Safari on iPhone")
-            let device = try signIn.pair(sealer: sealer)
+            room = try signIn.pair(sealer: sealer).id.uuidString
             service.begin(signIn, through: pipe.fileHandleForWriting)
+            connect()
+        }
+
+        func connect() {
             var event = HelperWire.Event()
-            event.open = .init(link: "1", room: device.id.uuidString)
+            (link, number) = (link + 1, 0)
+            event.open = .init(link: "\(link)", room: room)
             service.received(event)
             send(PhoneMessage(.open), signing: SoftPasskey.opening())
         }
@@ -86,7 +91,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
                 let answer = passkey.sign(challenge)
                 (message.passkey, message.clientData, message.authenticatorData, message.signature) = (passkey.id.base64URL, answer.clientData.base64URL, answer.authenticatorData.base64URL, answer.signature.base64URL)
             }
-            event.heard = .init(link: "1", text: message.json)
+            event.heard = .init(link: "\(link)", text: message.json)
             service.received(event)
         }
 
@@ -113,7 +118,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         }
     }
 
-    @Test(.timeLimit(.minutes(1))) func aDeviceReadsHistoryOnlyOnItsPageAndClearsItOnlyAfterFaceID() async throws {
+    @Test(.timeLimit(.minutes(1))) func aDeviceSearchesHistoryOnItsPageAndClearsItOnlyAfterFaceID() async throws {
         let service = RemoteService(own, page: page)
         let model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), Preferences(PaperDefaults()), own: own, remote: service, cover: PaperMac().keeper)
         try await model.history.add(Moment(.you, "Find trains to Florence"))
@@ -132,6 +137,7 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         #expect(await model.history.days().count == 1)
         device.send(clear)
         try device.approve(try await device.next(.question))
+        _ = try await device.next(.cleared)
         #expect(try await device.answer(to: "1").yes == true)
         #expect(await model.history.days().isEmpty)
 
@@ -143,6 +149,85 @@ private let page = URL(string: "https://example.github.io/remote/")!, origin = "
         #expect(try await device.next(.settings).name == nil)
         device.send(PhoneMessage(.setting, text: "Off", name: "General/Chimes", id: "2"))
         #expect(try await device.answer(to: "2").yes == true && !model.preferences.values.hasChimes)
+    }
+
+    private func visited(historyDays: Int) throws -> (RemoteService, AppModel, Device) {
+        let service = RemoteService(own, page: page), preferences = Preferences(PaperDefaults())
+        preferences.values.historyDays = historyDays
+        let model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), preferences, own: own, remote: service, cover: PaperMac().keeper)
+        return (service, model, try Device(service, sealer: sealer))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aDeviceGetsTheLatestMessagesEachTimeItConnectsAndOlderOnesWhenItAsks() async throws {
+        let all = (0..<120).map { Moment($0 % 2 == 0 ? .you : .reply, "Line \($0)", at: .now - 600 + Double($0)) }, history = History(folder: own.history)
+        for moment in all { try await history.add(moment) }
+        try await history.add(Moment(.overheard, "Meant for someone else"))
+        let (_, model, device) = try visited(historyDays: 30)
+        let latest = try await device.next(.past)
+        #expect(latest.lines?.map(\.text) == all.suffix(50).map(\.text) && latest.on == true)
+        device.send(.init(.past))
+        let older = try await device.next(.past)
+        #expect(older.lines?.map(\.id) == all[20..<70].map(\.id.uuidString) && older.on == true)
+        device.send(.init(.past))
+        let oldest = try await device.next(.past)
+        #expect(oldest.lines?.count == 20 && oldest.on == false)
+        device.connect()
+        #expect(try await device.next(.past).lines == latest.lines)
+        withExtendedLifetime(model) {}
+    }
+
+    @Test(.timeLimit(.minutes(1))) func whatTheDeviceSentIsNotRepeatedAndWhatWasSaidAtTheMacShows() async throws {
+        let (service, model, device) = try visited(historyDays: 30)
+        _ = try await device.next(.past)
+        for words in ["Find trains to Florence", "Hey Samantha, what’s the time?"] {
+            service.echo(words)
+            #expect(try await device.next(.said).text == words)
+        }
+        service.record(Moment(.you, "Find trains to Florence"))
+        service.record(Moment(.you, "what’s the time?"))
+        service.record(Moment(.overheard, "Meant for someone else"))
+        service.record(Moment(.you, "Find trains to Florence"))
+        service.record(Moment(.question, "Book it?", detail: "Yes"))
+        let atTheMac = try await device.next(.said), question = try await device.next(.said)
+        #expect(atTheMac.name == "you" && atTheMac.text == "Find trains to Florence" && question.detail == "Yes")
+        withExtendedLifetime(model) {}
+    }
+
+    @Test(.timeLimit(.minutes(1))) func messagesClearedWhileTheyAreFetchedStayAway() async throws {
+        let history = History(folder: own.history)
+        for number in 0..<60 { try await history.add(Moment(.reply, "Line \(number)")) }
+        let (service, model, device) = try visited(historyDays: 30)
+        #expect(try await device.next(.past).on == true)
+        let fetch = service.past, (fetched, hasFetched) = AsyncStream.makeStream(of: Void.self), (cleared, hasCleared) = AsyncStream.makeStream(of: Void.self)
+        service.past = { place in
+            let found = await fetch(place)
+            hasFetched.yield()
+            for await _ in cleared { break }
+            return found
+        }
+        device.send(.init(.past))
+        for await _ in fetched { break }
+        try await model.clearHistory()
+        service.past = fetch
+        hasCleared.yield()
+        _ = try await device.next(.cleared)
+        device.connect()
+        #expect(try await device.next(.past).lines == [])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func withHistoryOffOnlyTheLastVisitComesBackUntilItIsCleared() async throws {
+        let (service, model, device) = try visited(historyDays: 0)
+        #expect(try await device.next(.past).lines == [])
+        service.record(Moment(.you, "Find trains to Florence"))
+        service.record(Moment(.reply, "Two on Friday"))
+        device.connect()
+        let again = try await device.next(.past)
+        #expect(again.lines?.map(\.text) == ["Find trains to Florence", "Two on Friday"] && again.on == false)
+        try await model.clearHistory()
+        _ = try await device.next(.cleared)
+        device.connect()
+        #expect(try await device.next(.past).lines == [])
+        #expect(await model.history.days().isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1))) func aDeviceSavesTheMacsPasswordAfterFaceIDAndNeverGetsItBack() async throws {

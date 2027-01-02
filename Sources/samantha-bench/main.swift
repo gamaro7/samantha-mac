@@ -99,6 +99,7 @@ With --connection chatgpt, it takes --model NAME [--effort none|low] [--tools ad
   searching --replay FILE,FILE                                  every way of waiting, on such recordings
   requests [--show all]                                        how the gate reads every request spoken in your own history
   seal      [--runs 100] [--wait SECONDS]                       seal and open with this Mac's security chip, on a key of its own. --wait tries every 2 s, to lock the Mac meanwhile
+  past      [--days 365] [--moments 200] [--runs 20]            the latest messages a device's page opens with, read back page by page from a long history
   signin    [--runs 1000]                                       forged, replayed, broken and oversized answers to a phone's sign-in
   remote    [--runs 3] [--sandbox none] [--idle SECONDS] [--strict] [--page] [--drops N] [--frozen SECONDS,SECONDS] [--app PATH] [--shots FOLDER]
                                                                 the link to the phone, with headless Chrome as the phone. --page runs the phone page.
@@ -219,6 +220,7 @@ do {
     case "gliding": EndToEnd.start { try await GlideBench.run(options) }
     case "requests": try RequestsBench.run(options)
     case "seal": try SealBench.run(options)
+    case "past": try await PastBench.run(options)
     case "backup" where options.string("app", "").isEmpty: try await BackupBench.run(options)
     case "backup": EndToEnd.start { try await BackupBench.run(options) }
     case "signin": try SignInBench.run(options)

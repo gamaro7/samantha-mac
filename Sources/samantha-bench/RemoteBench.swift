@@ -1,6 +1,7 @@
 import AppKit
 import SamanthaCore
 import SamanthaRemote
+import SamanthaSession
 import SamanthaSpeech
 import SamanthaTesting
 
@@ -114,8 +115,14 @@ enum RemoteBench {
             try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], unlocks: [String?] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
-            var comesBack = false, screens: [Bool] = [], shown = PhoneMessage(.settings), pages: [String] = []
+            var comesBack = false, screens: [Bool] = [], shown = PhoneMessage(.settings), pages: [String] = [], earlier = 0
             let clock = ContinuousClock(), start = clock.now
+            func tellPast(before end: Int) {
+                earlier = max(0, end - Self.messagesAtOnce)
+                var past = PhoneMessage(.past, on: earlier > 0)
+                past.lines = Self.told[earlier..<end].compactMap(PhoneMirror.said)
+                apply(visits.tell(past))
+            }
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
                     if case .trust(let trusted) = effect { (link, trusts) = (trusted, trusts + [clock.now]) }
@@ -128,10 +135,12 @@ enum RemoteBench {
                         times["offered"] = start.duration(to: clock.now)
                         log.append("code \(pending.code) from \(pending.name)")
                     case .visit:
-                        times["signed in"] = start.duration(to: clock.now)
+                        times["signed in"] = times["signed in"] ?? start.duration(to: clock.now)
                         apply(visits.tell(.init(.state, text: "Listening", name: "listening")))
                         shown.settings = Self.panes
                         apply(visits.tell(shown) + visits.tell(visits.phones))
+                        tellPast(before: Self.told.count)
+                    case .past: tellPast(before: earlier)
                     case .ask(let text):
                         asks.append(text)
                         guard asks.count == 1 else { break }
@@ -222,7 +231,8 @@ enum RemoteBench {
                 apply(visits.pair(sealer: sealer))
                 try await phone.when("document.getElementById('go')")
                 _ = try await phone.evaluate("(() => { const get = navigator.credentials.get.bind(navigator.credentials); navigator.credentials.get = asked => { window.offered = asked.publicKey.allowCredentials.length; return get(asked) }; document.getElementById('go').click(); return {} })()")
-                try await phone.when("document.getElementById('words')")
+                try await phone.when(Self.shows(Self.told.suffix(Self.messagesAtOnce)))
+                times["the latest messages"] = start.duration(to: clock.now)
                 offeredPasskeys = try await phone.evaluate("({count: window.offered})")["count"] as? Int ?? 0
                 apply(visits.tell(.init(.state, text: "Samantha is getting ready", name: "thinking", on: false)))
                 try await phone.when("['words', 'mic'].every(id => document.getElementById(id).disabled) && document.getElementById('said').textContent === 'Samantha is getting ready'")
@@ -237,6 +247,12 @@ enum RemoteBench {
                 for _ in 0..<100 where unlocks.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
                 apply(visits.tell(.init(.locked, on: false)))
                 try await phone.when("document.getElementById('gate').hidden")
+                for end in [2 * Self.messagesAtOnce, Self.told.count] {
+                    _ = try await phone.evaluate("(() => { document.getElementById('chat').scrollTop = 0; return {} })()")
+                    try await phone.when(Self.shows(Self.told.suffix(end)))
+                }
+                try await shoot("past")
+                _ = try await phone.evaluate("(() => { const chat = document.getElementById('chat'); chat.scrollTop = chat.scrollHeight; return {} })()")
                 _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Open Safari'; document.getElementById('ask').requestSubmit(); return {} })()")
                 try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
                 try await phone.when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
@@ -320,11 +336,11 @@ enum RemoteBench {
                 apply(visits.tell(.init(.hold, on: false)))
                 for _ in 0..<100 where played.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
                 apply(visits.voice(6, Data("not a sound".utf8)))
-                try await phone.when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent.startsWith('This browser couldn’t play part of her voice: '))")
+                try await phone.when("[...document.querySelectorAll('.chat .aside')].some(p => p.textContent.startsWith('This browser couldn’t play part of her voice: '))")
                 for _ in 0..<50 where played.count < 5 { try await Task.sleep(for: .milliseconds(100)) }
                 _ = try await phone.evaluate("(() => { const sound = window.sounds.at(-1); sound.isStuck = true; sound.suspend(); return {} })()")
                 apply(visits.voice(7, pieces[0]))
-                try await phone.when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent === 'Tap anywhere to hear her.')")
+                try await phone.when("[...document.querySelectorAll('.chat .aside')].some(p => p.textContent === 'Tap anywhere to hear her.')")
                 let isHeldBack = played.count == 5
                 try await phone.click("#said")
                 for _ in 0..<100 where played.count < 6 { try await Task.sleep(for: .milliseconds(100)) }
@@ -379,22 +395,28 @@ enum RemoteBench {
                 try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'Back') && !document.getElementById('said')?.textContent.startsWith('Reconnecting')")
                 try await Task.sleep(for: .seconds(1))
                 awayShown = try await phone.evaluate("({lines: [...document.querySelectorAll('.chat .her')].map(p => p.textContent).filter(text => text.startsWith('While you were away'))})")["lines"] as? [String] ?? []
+                try await phone.click("#screen")
+                for _ in 0..<50 where screens.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 apply(visits.disconnect(saying: "Disconnected at the Mac."))
                 try await phone.when("document.getElementById('go') && document.body.innerText.includes('Disconnected at the Mac.')", seconds: 5)
+                try await phone.click("#go")
+                try await phone.when(Self.shows(Self.told.suffix(Self.messagesAtOnce)))
+                try await phone.when("document.getElementById('screen').getAttribute('aria-pressed') === 'true'")
+                for _ in 0..<50 where screens.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
             } catch { log.append("\(error)") }
             let seconds = sound.rate > 0 ? Double(sound.samples.count) / Double(sound.rate) : 0, loudest = sound.samples.map(abs).max() ?? 0
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
             let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds), silent = late(8, from: 8, length: 0)
             let passed = log.count == 1 && offeredPasskeys == 1 && places.count == (round.isMultiple(of: 2) ? 4 : 5) && Set(places).count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
-                && heard == [1, 2, 3, 5, 6, 7, 8, 9] && comesBack && screens == [true, false] && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
+                && heard == [1, 2, 3, 5, 6, 7, 8, 9] && comesBack && screens == [true, false, true, true] && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/mail to Remove", "Characters/edit/jarvis/save to Save, Calls you: Tony, Personality: Dry wit., Voice: Lewis, British"]
                 && pages == ["Characters/edit/jarvis", "", "Privacy/history", "Privacy/history", ""]
-                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [password]
+                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 3 && left == 1 && unlocks == [password]
                 && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed", "\(moments) moments"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "the latest messages", "asked", "answered", "changed", "\(moments) moments"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times, and signing in again showed the latest messages with Screen \(screens.last == true ? "on" : "off"), as left")
         }
         if try await !updates(helperFile, script: script, folder: folder.appending(path: "updates"), origin: origin, shots: shots) { failures += 1 }
         report("remote page", failures == 0, "\(failures) rounds failed")
@@ -674,7 +696,18 @@ enum RemoteBench {
         PhoneSetting(.profiles, "", .info, key: "save", buttons: [.init("Cancel", page: ""), .init("Save", fields: ["Calls you", "Voice", "Personality"], next: "", isMain: true)]),
     ])
 
-    private static let moments = 1_000
+    private static let moments = 1_000, messagesAtOnce = 50
+
+    private static let told = (0..<120).map { number in
+        let (kind, text, detail): (Moment.Kind, String, String?) = [
+            (.you, "Find trains to Florence", nil), (.did, "Opened Safari", nil), (.failed, "Pressed Search", "The page was still loading"), (.question, "Book the 8:09?", "Yes"), (.reply, "Booked", nil),
+        ][number % 5]
+        return Moment(kind, "\(text), number \(number)", detail: detail, at: .now - Double(120 - number) * 60)
+    }
+
+    private static func shows(_ moments: ArraySlice<Moment>) -> String {
+        "(() => { const ids = [...new Set([...document.querySelectorAll('#chat p[data-id]')].map(line => line.dataset.id))]; return ids.length === \(moments.count) && ids[0] === '\(moments.first?.id.uuidString ?? "")' && ids.at(-1) === '\(moments.last?.id.uuidString ?? "")' })()"
+    }
 
     private static func history(_ search: String) -> [PhoneSetting] {
         var field = PhoneSetting(.privacy, "Search", .search, value: search)

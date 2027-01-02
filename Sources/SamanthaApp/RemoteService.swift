@@ -20,6 +20,7 @@ final class RemoteService {
 
     static let page = (Bundle.main.object(forInfoDictionaryKey: "SamanthaPage") as? String).flatMap { URL(string: $0) }
     static let website = page?.deletingLastPathComponent()
+    nonisolated static let messagesAtOnce = 50
 
     private(set) var pairing = Pairing.idle
     private(set) var devices: [PairedDevice] = []
@@ -46,6 +47,7 @@ final class RemoteService {
     @ObservationIgnored var notReady: () -> String? = { nil }
     @ObservationIgnored var played: (Int) -> Void = { _ in }
     @ObservationIgnored var unheard: () -> Void = {}
+    @ObservationIgnored var past: (History.Place?) async -> (moments: [Moment], earlier: History.Place?)? = { _ in nil }
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
@@ -61,6 +63,9 @@ final class RemoteService {
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var spots: (step: CGRect?, question: CGRect?) = (nil, nil)
     @ObservationIgnored private var sentSettings: PhoneMessage?
+    @ObservationIgnored private var earlier: History.Place?
+    @ObservationIgnored private var shownThere: [String] = []
+    @ObservationIgnored private var lastVisit: LastVisit?
     @ObservationIgnored private var askedToUnlock: Date?
     @ObservationIgnored private var whyLocked: String?
     @ObservationIgnored private var isUnlocking = false
@@ -131,7 +136,7 @@ final class RemoteService {
             helper?.terminate()
             sending.async { try? input?.close() }
         }
-        (helper, input, ticker, visits, pairing, askedToUnlock) = (nil, nil, nil, nil, .idle, nil)
+        (helper, input, ticker, visits, pairing, askedToUnlock, lastVisit) = (nil, nil, nil, nil, .idle, nil, nil)
         questions = [:]
     }
 
@@ -215,6 +220,7 @@ final class RemoteService {
     }
 
     func forget(_ device: UUID) {
+        if lastVisit?.device == device { lastVisit = nil }
         if visits != nil { return apply(visits?.forget(device) ?? []) }
         changeSaved { $0.forget(device) }
     }
@@ -291,8 +297,37 @@ final class RemoteService {
 
     func record(_ moment: Moment) {
         guard visitor != nil, let said = PhoneMirror.said(moment) else { return }
-        tell(said)
-        if moment.kind != .reply { spots.step = nil }
+        lastVisit?.keep(moment)
+        if moment.kind != .you || !isShownThere(moment.text) { tell(said) }
+        if [.did, .failed].contains(moment.kind) { spots.step = nil }
+    }
+
+    private struct LastVisit {
+        let device: UUID
+        var moments: [Moment] = []
+
+        mutating func keep(_ moment: Moment) { moments = moments.suffix(messagesAtOnce - 1) + [moment] }
+    }
+
+    private func isShownThere(_ text: String) -> Bool {
+        guard let sent = shownThere.firstIndex(where: { text == Secret.notKept || Moment(.you, $0).text.localizedStandardContains(text) }) else { return false }
+        shownThere.removeSubrange(...sent)
+        return true
+    }
+
+    private func tellPast(before place: History.Place? = nil) async {
+        let (moments, earlier) = await past(place) ?? (lastVisit?.moments ?? [], nil)
+        guard visitor != nil, self.earlier == place else { return }
+        self.earlier = earlier
+        var message = PhoneMessage(.past, on: earlier != nil)
+        message.lines = moments.compactMap(PhoneMirror.said)
+        tell(message)
+    }
+
+    func forgetPast() {
+        earlier = nil
+        lastVisit?.moments = []
+        tell(.init(.cleared))
     }
 
     func acts(at spot: CGRect?, asks: Bool) async {
@@ -381,6 +416,8 @@ final class RemoteService {
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A browser")
                 startOver()
+                if lastVisit?.device != device { lastVisit = LastVisit(device: device) }
+                Task { await tellPast() }
                 followLock()
                 refreshSettings()
                 showState()
@@ -394,6 +431,7 @@ final class RemoteService {
             case .ask(let text): fromPhone(text)
             case .setting(let change): Task { await make(change) }
             case .page(let name, let fields): Task { await open(PhonePage(name, fields)) }
+            case .past: if let earlier { Task { await tellPast(before: earlier) } }
             case .answer(let id, let yes, let faceID) where id == updateAsked:
                 updateAsked = nil
                 Task { await update(isApproved: yes && faceID) }
@@ -427,6 +465,7 @@ final class RemoteService {
     private func startOver() {
         watch(false)
         (mirror, sentSettings, opened, askedToUnlock, whyLocked, changes, spots, updateAsked, updateTold) = (PhoneMirror(), nil, nil, nil, nil, [:], (nil, nil), nil, nil)
+        (earlier, shownThere) = (nil, [])
     }
 
     func speak(_ say: SpeechRoute.ToPhone) {
@@ -438,7 +477,10 @@ final class RemoteService {
         }
     }
 
-    func echo(_ words: String) { tell(.init(.said, text: words, name: "you")) }
+    func echo(_ words: String) {
+        shownThere.append(words)
+        tell(.init(.said, text: words, name: "you"))
+    }
 
     private func tell(_ message: PhoneMessage) { apply(visits?.tell(message) ?? []) }
 
@@ -553,6 +595,7 @@ final class RemoteService {
 
     private func fromPhone(_ text: String) {
         guard !ScreenLock.isLocked else { return askToUnlock() }
+        shownThere.append(text)
         Task { await session()?.fromPhone(text) }
     }
 

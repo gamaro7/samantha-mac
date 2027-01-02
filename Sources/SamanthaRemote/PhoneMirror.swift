@@ -18,12 +18,23 @@ public struct PhoneMirror: Sendable {
         return (line == shown ? nil : line, question)
     }
 
-    public static func said(_ moment: Moment) -> PhoneMessage? {
-        switch moment.kind {
-        case .reply: .init(.said, text: moment.text, name: "her")
-        case .did, .failed: .init(.said, text: moment.text, name: "step")
-        case .you, .overheard, .question: nil
+    public static let conversation = Set(Moment.Kind.allCases.filter { speaker(of: $0) != nil })
+
+    private static func speaker(of kind: Moment.Kind) -> String? {
+        switch kind {
+        case .you: "you"
+        case .reply, .question: "her"
+        case .did: "step"
+        case .failed: "failed"
+        case .overheard: nil
         }
+    }
+
+    public static func said(_ moment: Moment) -> PhoneMessage? {
+        guard let name = speaker(of: moment.kind) else { return nil }
+        var said = PhoneMessage(.said, text: moment.text, name: name, id: moment.id.uuidString)
+        (said.at, said.detail) = (moment.at, [.question, .failed].contains(moment.kind) ? moment.detail : nil)
+        return said
     }
 
     static func line(_ status: Session.Status) -> PhoneMessage {

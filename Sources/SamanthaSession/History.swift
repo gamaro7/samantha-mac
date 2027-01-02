@@ -2,7 +2,7 @@ import Foundation
 import SamanthaCore
 
 public struct Moment: Codable, Equatable, Hashable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable { case you, overheard, reply = "her", did, failed, question }
+    public enum Kind: String, CaseIterable, Codable, Sendable { case you, overheard, reply = "her", did, failed, question }
 
     public var id = UUID()
     public let at: Date
@@ -97,6 +97,23 @@ public actor History {
             .filter { _, date in date < span.upperBound && calendar.date(byAdding: .day, value: 1, to: date).map { $0 > span.lowerBound } != false }
             .flatMap { file, _ in read(file).filter { span.contains($0.at) && isFound($0) } }
             .sorted { $0.at < $1.at }
+    }
+
+    public struct Place: Equatable, Sendable { fileprivate let day: String, unread: Int }
+
+    public func latest(_ most: Int, of kinds: Set<Moment.Kind>, before place: Place? = nil) -> (moments: [Moment], earlier: Place?) {
+        var found: [Moment] = []
+        for (file, _) in files() {
+            let day = file.lastPathComponent
+            guard place.map({ day <= $0.day }) != false, var lines = (try? Self.lines(of: file))?[...] else { continue }
+            if let place, day == place.day { lines = lines.prefix(place.unread) }
+            while let line = lines.popLast() {
+                guard let moment = try? OwnFile.decoder.decode(Moment.self, from: line), kinds.contains(moment.kind) else { continue }
+                found.append(moment)
+                if found.count == most { return (found.reversed(), Place(day: day, unread: lines.count)) }
+            }
+        }
+        return (found.reversed(), nil)
     }
 
     public func last(_ kind: Moment.Kind, before time: Date) -> Date? {

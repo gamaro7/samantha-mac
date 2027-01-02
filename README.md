@@ -243,6 +243,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 
 ### Use it
 
+- **Your conversation** is there each time you connect, with what was said at the Mac and on your other devices. Scroll up for older messages. With history off, only your last visit comes back, until Samantha quits.
 - **Talking.** Tap the microphone, speak, and tap it again. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. Her voice comes back lossless, also when an iPhone is on silent.
 - **Stop** ends what she is doing or saying.
 - **Screen** shows the Mac's screen, with a ring on what she presses. With it off, you still get a picture with each question. The browser keeps **Screen** and **Voice** as you left them. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
@@ -556,7 +557,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Goes to your browser, with Remote on**
 
-- The conversation, her voice, her questions, pictures of the screen and her settings, with what she learned and the characters. History, memories and the list of your apps go only when you open them there. Your API keys, sign-ins and the Mac's password never do. Everything goes encrypted, straight to that browser.
+- The conversation, her voice, her questions, pictures of the screen and her settings, with what she learned and the characters. Your latest messages from History go each time you connect, and older ones as you scroll up or search. Memories and the list of your apps go only when you open them there. Your API keys, sign-ins and the Mac's password never do. Everything goes encrypted, straight to that browser.
 
 **Other connections**
 

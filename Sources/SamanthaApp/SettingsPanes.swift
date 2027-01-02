@@ -355,7 +355,7 @@ struct SentList: View {
         "Each conversation as it ends, and notes from past ones, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request", "How many things are on your schedule, and what they are when you ask about it or add to it", "A reminder she just told you, and a routine when it starts",
     ]
 
-    static func throughRemote(_ name: String) -> String { "With Remote on, the conversation, \(name)’s voice, pictures of the screen, these settings, and the history and notes you open there also go to the browser you connect, encrypted." }
+    static func throughRemote(_ name: String) -> String { "With Remote on, the conversation with its history, \(name)’s voice, pictures of the screen, these settings, and the notes you open there also go to the browser you connect, encrypted." }
 
     let company: String
     init(to company: String) { self.company = company }

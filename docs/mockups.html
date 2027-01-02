@@ -175,6 +175,13 @@
 </div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="talk"><div class="in">
+<h2>Your conversation on a device</h2>
+<p class="lead">The page opens with your latest messages, from History on your Mac. Scroll up for older ones. The Mac’s screen has a place of its own, above the conversation on a phone and beside it on a computer, so no message moves it. What she does has a mark and no bubble, apart from what she says.</p>
+<div id="talkphones" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 34px;margin-top:26px"></div>
+<div id="talkwide" style="display:grid;gap:40px;margin-top:40px"></div>
+</div></section>
+
 <section class="band" style="padding-top:0" id="phone"><div class="in">
 <h2>Settings on your phone</h2>
 <p class="lead">The page in your phone’s browser has every setting the Mac has, in the same panes, and shows your passkeys. Adding a passkey is the one thing left out: that takes someone at the Mac. Connecting or removing an AI, a new password for the Mac, and clearing or deleting more than one note or lesson ask for Face ID or the screen lock.</p>
@@ -390,6 +397,31 @@ function drawYes(){const phone=([,words,button,place])=>`<div class="wall" style
  $('#yespill').innerHTML=at('In the pill',`<div class="wall" style="display:grid;place-items:center">${dropped('sure',asks(YES[0]),'')}</div>`,'The same words and buttons, at the size of the pill.')+at('On a phone',phone(YES[0]),'The same words, answered by a tap or aloud.')}
 function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}${clock()}</div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${menuStatus(S.asleep)+menuItems(S.asleep,k)}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
+function drawTalk(){
+ const sky='position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 70%);color:var(--glassink);font-size:15px;box-sizing:border-box',glass='background:var(--glass);border:1px solid var(--glassline)',column='display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px';
+ const hills='<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:auto 0 0;width:100%;height:42%"><use href="#hills"/></svg>',chip=(words,look=glass)=>`<span style="${look};border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600">${words}</span>`;
+ const LOOK={you:'align-self:flex-end;background:var(--acc);color:#fff',her:'align-self:flex-start;background:var(--win);color:var(--ink);box-shadow:0 0 0 1px var(--line)',at:'align-self:center;color:var(--glassink);font-size:12.5px;font-weight:600;padding:4px 0 0'};
+ const did=([kind,words,why])=>`<span style="display:flex;gap:8px;align-items:start"><span style="flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--win);color:var(--${kind==='step'?'ok':'warn'})">${ic(KIND[kind==='step'?'did':'failed'][0])}</span><span style="padding-top:2px">${words}${why?`<small style="display:block">${why}</small>`:''}</span></span>`,isStep=line=>['step','failed'].includes(line?.[0]);
+ const lines=(...all)=>all.map((line,i)=>!isStep(line)?`<span style="max-width:85%;border-radius:16px;padding:8px 12px;line-height:1.35;${LOOK[line[0]]}">${line[1]}</span>`:isStep(all[i-1])?'':`<span style="align-self:flex-start;max-width:85%;display:grid;gap:6px;padding-left:2px;font-size:14px;line-height:1.35;color:var(--glassink)">${all.slice(i,all.findIndex((next,at)=>at>i&&!isStep(next))+1||undefined).filter(isStep).map(did).join('')}</span>`).join('');
+ const BEFORE=[['at','Yesterday, 16:10'],['you','Remind me to water the plants tomorrow'],['step','Added a reminder'],['her','I’ll remind you tomorrow at nine.']],TOLD=[['at','Today, 9:41'],['you','Tell Amy I’m running ten minutes late'],['step','Opened Messages'],['her','Send the message to Amy in Messages?'],['you','Yes'],['step','Sent a message in Messages'],['her','Done. Amy has it.']],NOW=[['at','Today, 19:12'],['you','Find trains to Florence on Friday'],['step','Opened Safari'],['failed','Pressed Search','The page was still loading'],['step','Searched for trains'],['her','Two leave in the morning, at 8:09 and 9:39.']];
+ const head=`<div style="display:flex;justify-content:space-between;align-items:center">${chip('Settings')}<b>MacBook Pro</b>${chip('Sign Out')}</div>`,pill=(look,words)=>`<div style="${glass};border-radius:24px;display:flex;gap:12px;align-items:center;padding:8px 14px;min-height:40px"><canvas data-l="${look}" aria-hidden="true" style="flex:none;width:62px;height:29px;border-radius:9px;background:var(--acc);color:#fff"></canvas><span>${words}</span></div>`;
+ const shot='<div style="aspect-ratio:16/10;max-width:100%;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:linear-gradient(var(--sky1),var(--sky2));display:grid;padding:5% 9% 0;box-sizing:border-box"><div style="background:var(--win);color:var(--ink);border-radius:8px 8px 0 0;padding:6% 8%;display:grid;gap:9px;align-content:start"><b>Rome to Florence, Friday</b><div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div></div></div>';
+ const chat=(all,more='',from='flex-end')=>`<div style="position:relative;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:${from};gap:9px;padding:1px">${lines(...all)}${more}</div>`,blue='background:var(--tint);color:#fff';
+ const foot=isShown=>`<div style="display:flex;gap:8px;justify-content:center">${chip('Voice',blue)}${chip('Screen',isShown?blue:glass)}${chip('Stop')}</div><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;border:1px solid var(--fieldline);background:var(--field);color:var(--soft);border-radius:20px;padding:10px 14px">Ask</span><span style="${glass};width:42px;height:42px;border-radius:50%;display:grid;place-items:center;box-sizing:border-box">${ic('mic')}</span></div>`;
+ const card=`<div style="display:grid;gap:10px;background:var(--win);color:var(--ink);border-radius:14px;padding:12px;box-shadow:0 0 0 1px var(--line)"><b style="font-size:16px">Book the 8:09 to Florence for 24.50 €?</b><span class="sub" style="margin:0">Presses “Book” in Safari</span><span class="sub" style="margin:0">Your passkey checks it’s you first.</span><div class="acts">${btn('Don’t')}${go('Book')}</div></div>`;
+ const named=(label,drawn,why)=>`<div><h3>${label}</h3>${drawn}<p class="sub" style="margin:18px 6px 0">${why}</p></div>`,inside=parts=>`<div style="position:relative;height:100%;${column}">${parts}</div>`;
+ const phone=parts=>`<div style="${sky};margin-top:16px;height:720px;padding:20px 14px 16px;border-radius:36px;box-shadow:var(--shadow),0 0 0 6px #1c1b1a,0 0 0 7px #6d6a66">${hills}${inside(parts)}</div>`;
+ const wide=view=>`<div style="${sky};margin-top:16px;height:600px;padding:14px;border-radius:14px;box-shadow:var(--shadow)">${hills}<div style="position:relative;height:100%;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(200px,34%);gap:12px 18px"><div style="grid-column:1/3">${head}</div><div style="${column}">${view}</div><div style="${column}">${chat([...TOLD,...NOW])}${foot(!view.includes('Show the screen'))}</div></div></div>`;
+ const newer=`<span style="position:absolute;bottom:6px;left:50%;translate:-50%;${blue};border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;box-shadow:var(--shadow);white-space:nowrap">New messages</span>`,said=pill('speaking',NOW.at(-1)[1]);
+ $('#talkphones').innerHTML=[
+  named('When you connect',phone(head+pill('speaking','I’m here.')+chat([...BEFORE,...TOLD])+foot(false)),'What you said before, here, at the Mac or on another device.'),
+  named('With Screen on',phone(head+said+shot+chat([...TOLD,...NOW])+foot(true)),'New messages move the conversation, never the picture. An action that didn’t work says why.'),
+  named('While you read older messages',phone(head+said+shot+chat([...BEFORE,...TOLD],newer,'flex-start')+foot(true)),'The conversation stays where you are. New messages takes you to the end.'),
+  named('A question, with Screen off',phone(head+pill('needs','Book the 8:09 to Florence for 24.50 €?')+shot+chat(NOW)+card+foot(false)),'Its picture shows in the same place, until you answer.')].join('');
+ $('#talkwide').innerHTML=[
+  named('On a computer, or a phone on its side',wide(said+shot),'The screen on the left, the conversation on the right.'),
+  named('On a computer, with Screen off',wide(said+`<div style="flex:1;${glass};border-radius:12px;display:grid;place-content:center">${chip('Show the screen')}</div>`),'The place stays, so the conversation doesn’t move when a question brings a picture.')].join('');}
+
 function drawPhone(){const n=P[who].n,[s,o]=she();
  const screen=(label,back,title,body,{card='',why=''}={})=>`<div><h3>${label}</h3><div style="position:relative;margin-top:16px;padding:20px 14px ${card?'0':'22px'};border-radius:36px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow),0 0 0 6px #1c1b1a,0 0 0 7px #6d6a66;display:grid;gap:14px;align-content:start;font-size:15px"><div class="lr"><span class="lnk" style="min-width:86px">${back}</span><b style="font-size:17px;white-space:nowrap">${title}</b><span style="min-width:86px"></span></div>${body}${card}</div>${why?`<p class="sub" style="margin:18px 6px 0">${lines(why)}</p>`:''}</div>`;
  const field=(words,isFilled)=>`<span class="inp" style="${isFilled?'':'color:var(--soft)'}">${words}</span>`,block=(...x)=>`<div style="display:grid;gap:12px;justify-content:stretch">${x.join('')}</div>`;
@@ -500,7 +532,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawModels();drawPlans();drawPhone();drawSound();drawUpdates();drawCover();drawHist();drawSchedule();drawBackup()}
+ drawPill();drawLayout();drawModels();drawPlans();drawTalk();drawPhone();drawSound();drawUpdates();drawCover();drawHist();drawSchedule();drawBackup()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;

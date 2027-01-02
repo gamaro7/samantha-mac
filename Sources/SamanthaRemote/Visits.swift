@@ -4,8 +4,8 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, page, talk, played, update
-        case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, answered, devices, problem, settings, hold, silence, locked
+        case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, page, talk, played, update, past
+        case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, answered, devices, problem, settings, hold, silence, locked, cleared
     }
 
     public var type: Kind
@@ -35,6 +35,8 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
     public var token: String?
     public var number: Int?
     public var last: Int?
+    public var at: Date?
+    public var lines: [PhoneMessage]?
 
     public struct Device: Codable, Equatable, Sendable {
         public let id: String, name: String, lastUsed: Date, here: Bool, earlier: [PairedDevice.Browser]?, reach: String?, ifForgotten: String
@@ -84,6 +86,7 @@ public struct Visits: Sendable {
         case screen(Bool)
         case setting(Change)
         case page(String, [String: String])
+        case past
         case talk(Bool)
         case hear(String, Bool)
         case sound(rate: Int, [Float])
@@ -94,14 +97,13 @@ public struct Visits: Sendable {
 
     public static let invitationRoom = "invitation"
     public static let awayLimit: TimeInterval = 60
-    static let keptBytes = 16_000_000, keptLines = 200
+    static let keptBytes = 16_000_000
 
     public private(set) var signIn: SignIn
     public var notReady: String?
     private var current: Visit?
     private var links: [String: String] = [:]
     private var invitation: SignIn.Invitation?
-    private var missed: [UUID: [PhoneMessage]] = [:]
     private let version: String, mac: String
 
     public var visitor: UUID? { current?.device }
@@ -136,7 +138,6 @@ public struct Visits: Sendable {
         var token = Data.unguessable(), lastToken: Data?
         var isInCharge = false, isTalking = false, isShutOut = false, isPictureOnItsWay = false, hasLeft = false
         var worked = Date.distantPast
-        var lines: [PhoneMessage] = []
         var lastPicture: Data?
         var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
@@ -264,6 +265,7 @@ public struct Visits: Sendable {
         case .page:
             guard let name = message.name, let fields = Self.cut(message.fields) else { return [] }
             return [.page(String(name.prefix(200)), fields)]
+        case .past: return [.past]
         case .talk: return [.hear(link, message.on == true), .talk(message.on == true)]
         case .forget:
             guard let id = message.id.flatMap(UUID.init(uuidString:)) else { return [] }
@@ -295,7 +297,6 @@ public struct Visits: Sendable {
 
     public mutating func forget(_ device: UUID) -> [Effect] {
         signIn.forget(device)
-        missed[device] = nil
         return [.save, .rooms] + (visitor == device ? end(saying: "This passkey was forgotten.") : [])
     }
 
@@ -364,8 +365,7 @@ public struct Visits: Sendable {
     }
 
     public mutating func tell(_ message: PhoneMessage) -> [Effect] {
-        if message.type == .said, let lines = current?.lines { current?.lines = lines.suffix(Self.keptLines - 1) + [message] }
-        return current?.post { number in
+        current?.post { number in
             var numbered = message
             numbered.number = number
             return .text(numbered)
@@ -396,7 +396,6 @@ public struct Visits: Sendable {
     private mutating func end(saying why: String? = nil) -> [Effect] {
         guard let visit = current else { return [] }
         current = nil
-        if visit.hasLeft { missed[visit.device] = visit.lines }
         guard let link = visit.link else { return [.left(visit.device)] }
         return (why.map { [.send(link, .init(.signedOut, text: $0))] } ?? []) + [.close(link), .left(visit.device)]
     }
@@ -417,16 +416,16 @@ public struct Visits: Sendable {
             signIn.signOut(device)
             return [.send(link, .init(.problem, text: "This passkey’s key isn’t the one it was added with. Forget it at the Mac, then add it again.")), .close(link)]
         }
-        var effects: [Effect] = [.trust(link)], visit = Visit(device: device, link: link), lines = missed.removeValue(forKey: device) ?? []
+        var effects: [Effect] = [.trust(link)], visit = Visit(device: device, link: link)
         if let previous = current, previous.device == device {
             effects += away(now: now) + [.unheard]
             if let old = previous.link, old != link { effects += [.send(old, .init(.signedOut, text: "You signed in again.")), .close(old)] }
-            (visit.isInCharge, visit.isShutOut, lines) = (previous.isInCharge, previous.isShutOut, previous.lines)
+            (visit.isInCharge, visit.isShutOut) = (previous.isInCharge, previous.isShutOut)
         } else { effects += end(saying: "Another browser signed in.") }
         current = visit
         var signedIn = PhoneMessage(.signedIn, name: signIn.devices.first { $0.id == device }?.name)
         signedIn.token = visit.token.base64URL
-        return effects + [.send(link, signedIn)] + lines.flatMap { tell($0) } + [.visit(device), .save]
+        return effects + [.send(link, signedIn), .visit(device), .save]
     }
 
     private mutating func resume(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {

@@ -46,9 +46,11 @@ import Testing
     }
 
     @Test func theConversationShowsWhatWasSaidAndDone() {
-        #expect(PhoneMirror.said(Moment(.you, "Find trains")) == nil, "The device already shows what it sent")
-        #expect(PhoneMirror.said(Moment(.reply, "Two on Friday")) == .init(.said, text: "Two on Friday", name: "her"))
-        #expect(PhoneMirror.said(Moment(.did, "Opened Safari")) == .init(.said, text: "Opened Safari", name: "step"))
-        #expect(PhoneMirror.said(Moment(.overheard, "someone else")) == nil)
+        for (kind, name) in [(Moment.Kind.you, "you"), (.reply, "her"), (.did, "step"), (.failed, "failed"), (.question, "her")] {
+            let moment = Moment(kind, "Two on Friday", detail: "Yes"), said = PhoneMirror.said(moment)
+            #expect(said?.type == .said && said?.name == name && said?.text == "Two on Friday" && said?.id == moment.id.uuidString && said?.at == moment.at)
+            #expect(said?.detail == ([.question, .failed].contains(kind) ? "Yes" : nil))
+        }
+        #expect(PhoneMirror.said(Moment(.overheard, "someone else")) == nil && !PhoneMirror.conversation.contains(.overheard))
     }
 }

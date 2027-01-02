@@ -4,10 +4,11 @@
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: localStorage.getItem('screen') === 'on', settings: [], phones: [], place: [], opened: '', typed: {}, changing: null, changes: 0, live: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: localStorage.getItem('screen') === 'on', isReading: false, hasOlder: false, spoken: null, settings: [], phones: [], place: [], opened: '', typed: {}, changing: null, changes: 0, live: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', ''], turn: Promise.resolve(), newest: null, newer: null, version: null, isUpdating: false}
   const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
   const PANES = {General: 'gear', Characters: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const MOMENTS = {you: ['person', 'var(--soft)'], overheard: ['ear', 'var(--soft)'], her: ['wave', 'var(--tint)'], did: ['check', 'var(--ok)'], failed: ['warn', 'var(--warn)'], question: ['bubble', 'var(--tint)']}
+  const MARKS = {step: MOMENTS.did, failed: MOMENTS.failed}, UNANSWERED = 'No answer', NEAR_TOP = 300, APART = 3600, UNREAD_ALOUD = 1000
   const LONGEST = 4000, LARGEST_FILE = 65536, PAUSED_TYPING = 300, SAMPLE = '0', CHATGPT = 'Continue with ChatGPT'
   const SECONDS_FROM_1970_TO_2001 = 978307200, RESTART = 300000, UPDATES_FROM_HERE = '1.10.0'
   const HEARD_BEFORE_UPDATING = ['hello', 'resumed', 'signedOut', 'problem', 'question', 'update']
@@ -303,7 +304,7 @@
     if (on) return updating(text)
     if (state.newer) return card('problem', 'Not updated', text, {main: button('again', 'Try again'), again: () => send({type: 'update'})})
     gate.hidden = true
-    say('step', text)
+    say('aside', text)
   }
 
   const isHidden = type => state.visit && (state.newer ? !HEARD_BEFORE_UPDATING.includes(type) : state.isUpdating && type === 'locked')
@@ -346,7 +347,9 @@
         state.look = [message.name ?? 'speaking', message.text ?? '', message.detail ?? '']
         ready(message.on !== false)
         return head(...state.look)
-      case 'said': return say(message.name ?? 'her', message.text ?? '')
+      case 'said': return say(message.name ?? 'her', message.text ?? '', message)
+      case 'past': return past(message)
+      case 'cleared': return cleared()
       case 'question': return state.newer ? askUpdate(message) : question(message)
       case 'answered': return message.id === state.card && over()
       case 'settings': return changed(message)
@@ -367,7 +370,7 @@
     app.innerHTML = `<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
       <div class="scene"><div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
       <div class="view" id="view"><button class="b" id="show">Show the screen</button></div></div>
-      <div class="talk"><div class="chat" id="chat"></div><div id="asked"></div>
+      <div class="talk"><div class="thread"><div class="chat" id="chat"></div><button class="b" id="latest" hidden>New messages</button></div><div id="asked"></div>
       <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop" disabled>Stop</button></div>
       <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form></div>
       <div class="layer" id="layer" hidden></div>`
@@ -391,11 +394,23 @@
       },
       stop: () => send({type: 'stop'}),
       show: () => document.getElementById('screen').click(),
+      latest: () => toEnd(document.getElementById('chat')),
     })
     makeRoom()
     const words = document.getElementById('words'), chat = document.getElementById('chat'), layer = document.getElementById('layer')
     for (const [event, act] of Object.entries({click: tapped, change: chose, input: typing, keydown: entered})) layer.addEventListener(event, act)
-    new ResizeObserver(() => toEnd(chat)).observe(chat)
+    let height = 0
+    Object.assign(state, {card: null, spoken: null, isReading: false, hasOlder: false})
+    chat.addEventListener('scroll', () => {
+      if (!chat.isConnected) return
+      if (chat.clientHeight === height) state.isReading = !isAtEnd(chat)
+      if (!state.isReading) document.getElementById('latest').hidden = true
+      askForOlder()
+    })
+    new ResizeObserver(() => {
+      height = chat.clientHeight
+      if (!state.isReading) toEnd(chat)
+    }).observe(chat)
     if (state.screen) send({type: 'screen', on: true})
     focus()
     words.addEventListener('input', () => {
@@ -655,15 +670,17 @@
     return `<button class="b${look}" ${pressing(row, button)}${about}>${name}</button>`
   }
 
+  const dateOf = seconds => new Date((seconds + SECONDS_FROM_1970_TO_2001) * 1000)
+
+  function dayName(date, look) {
+    const midnight = each => new Date(each.toDateString()), days = Math.round((midnight(new Date()) - midnight(date)) / 864e5)
+    return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : date.toLocaleDateString([], look)
+  }
+
   const shape = name => /iPad$/.test(name) ? 'tablet' : /(Mac|Windows|Linux|Chromebook)$/.test(name) ? 'laptop' : 'phone'
 
   function remote() {
-    const day = seconds => {
-      const used = new Date((seconds + SECONDS_FROM_1970_TO_2001) * 1000), midnight = date => new Date(date.toDateString())
-      const days = Math.round((midnight(new Date()) - midnight(used)) / 864e5)
-      return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : used.toLocaleDateString()
-    }
-    const browsers = phone => [phone, ...phone.earlier ?? []].map(browser => used(shape(browser.name), html(browser.name), browser.here ? 'Connected now' : day(browser.lastUsed)))
+    const browsers = phone => [phone, ...phone.earlier ?? []].map(browser => used(shape(browser.name), html(browser.name), browser.here ? 'Connected now' : dayName(dateOf(browser.lastUsed))))
     const phones = state.phones.map(phone => r(browsers(phone).join(''), html(phone.reach ?? ''), `<button class="b" data-forget="${html(phone.id)}" data-loss="${html(phone.ifForgotten)}">Forget…</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
       + sh('Passkeys') + g(...phones, r('Add a passkey', 'Only at the Mac', ''))
@@ -679,7 +696,7 @@
         state.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}})
       } catch {
         soundFor('playback')
-        return say('step', 'This page isn’t allowed to use the microphone.')
+        return say('aside', 'This page isn’t allowed to use the microphone.')
       }
       await state.channel?.speak(state.mic.getAudioTracks()[0])
       send({type: 'talk', on: true})
@@ -770,7 +787,7 @@
       sing(id, sound)
       if (standsStill()) retry(round)
     }).catch(error => {
-      say('step', `This browser couldn’t play part of her voice: ${error.message}`)
+      say('aside', `This browser couldn’t play part of her voice: ${error.message}`)
       send({type: 'played', id})
     })
   }
@@ -783,7 +800,7 @@
     await Link.pause(STUCK)
     if (!isSilent()) return
     voice.isStuck = true
-    say('step', 'Tap anywhere to hear her.')
+    say('aside', 'Tap anywhere to hear her.')
   }
 
   function hold(on) {
@@ -833,15 +850,81 @@
     toEnd(said)
   }
 
-  function say(who, text) {
+  const now = () => Date.now() / 1000 - SECONDS_FROM_1970_TO_2001
+  const isApart = (at, before) => before === undefined || at - before > APART || dateOf(at).toDateString() !== dateOf(before).toDateString()
+
+  function stamp(at) {
+    const date = dateOf(at), made = document.createElement('time')
+    made.textContent = `${dayName(date, {weekday: 'long', day: 'numeric', month: 'long'})}, ${date.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}`
+    return made
+  }
+
+  function written({name, text, id, at}) {
+    const line = document.createElement('p'), mark = MARKS[name]
+    line.className = mark ? 'did' : ['you', 'aside'].includes(name) ? name : 'her'
+    line.textContent = text
+    if (mark) line.innerHTML = `<i style="color:${mark[1]}">${ic(mark[0])}</i><span>${line.innerHTML}</span>`
+    Object.assign(line.dataset, {at, ...id && {id}})
+    return line
+  }
+
+  function linesOf({name, detail, ...rest}) {
+    const line = written({name, ...rest})
+    if (!detail) return [line]
+    if (name !== 'failed') return [line, written({...rest, name: detail === UNANSWERED ? 'aside' : 'you', text: detail})]
+    const why = document.createElement('small')
+    why.textContent = detail
+    line.lastElementChild.append(why)
+    return [line]
+  }
+
+  function put(line, list) {
+    const at = Number(line.dataset.at), last = list.lastElementChild
+    if (isApart(at, last ? Number(last.dataset.at) : undefined)) list.append(stamp(at))
+    list.append(line)
+  }
+
+  function say(name, text, {id, at = now(), detail} = {}) {
     const chat = document.getElementById('chat')
     if (!chat) return
-    const line = document.createElement('p')
-    line.className = ['you', 'her', 'step'].includes(who) ? who : 'her'
-    line.textContent = text
-    chat.append(line)
-    toEnd(chat)
+    const [line, answer] = linesOf({name, text, id, at, detail})
+    if (answer?.className === 'you' && state.spoken) state.spoken.before(line)
+    else for (const each of [line, answer]) if (each) put(each, chat)
+    if (answer) state.spoken = null
+    if (name === 'you' && state.card) state.spoken = line
+    if (name === 'you' || !state.isReading) toEnd(chat)
+    else document.getElementById('latest').hidden = false
   }
+
+  function past({lines = [], on}) {
+    const chat = document.getElementById('chat')
+    if (!chat) return
+    const known = new Set([...chat.querySelectorAll('p')].map(line => line.dataset.id)), made = document.createDocumentFragment()
+    for (const line of lines.filter(line => !known.has(line.id)).flatMap(linesOf)) put(line, made)
+    const first = chat.querySelector('p'), last = made.lastElementChild, before = first?.getBoundingClientRect().top
+    if (first && last && !isApart(Number(first.dataset.at), Number(last.dataset.at))) first.previousElementSibling?.remove()
+    chat.ariaLive = 'off'
+    chat.prepend(made)
+    setTimeout(() => { chat.ariaLive = 'polite' }, UNREAD_ALOUD)
+    if (state.isReading && first) chat.scrollTop += first.getBoundingClientRect().top - before
+    else toEnd(chat)
+    state.hasOlder = on === true
+    askForOlder()
+  }
+
+  function askForOlder() {
+    if (!state.hasOlder || document.getElementById('chat').scrollTop >= NEAR_TOP) return
+    state.hasOlder = false
+    send({type: 'past'})
+  }
+
+  function cleared() {
+    Object.assign(state, {isReading: false, hasOlder: false, spoken: null})
+    document.getElementById('chat')?.replaceChildren()
+    for (const waiting of document.querySelectorAll('#latest')) waiting.hidden = true
+  }
+
+  const isAtEnd = list => list.scrollHeight - list.scrollTop - list.clientHeight < 40
 
   function makeRoom() { document.getElementById('view')?.classList.toggle('bare', !state.screen && !state.picture) }
 
@@ -915,11 +998,12 @@
     if (!place) return
     if (state.asking) draw(state.asking)
     state.asking = null
-    state.card = message.id
+    Object.assign(state, {card: message.id, spoken: null})
     const asked = Date.now(), detail = message.detail && (state.changing ? `<span class="sub">${html(message.detail)}</span>` : `<q>${html(message.detail)}</q>`)
     place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.button ? `<span class="sub">${html(message.button)}</span>` : ''}${detail ?? ''}${message.faceID ? '<span class="hint">Your passkey checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
     const answer = async yes => {
       if (Date.now() - asked < 600) return
+      state.spoken = null
       over()
       if (!yes || !message.faceID) return send({type: 'answer', id: message.id, yes})
       send(await proof(message) ?? {type: 'answer', id: message.id, yes: false})

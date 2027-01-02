@@ -580,7 +580,7 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.tick(now: start + 1_260) == [.left(device.id)])
     }
 
-    @Test func signingInAgainTakesTheRunningVisitOverAndShowsWhatWasSaid() throws {
+    @Test func signingInAgainTakesTheRunningVisitOver() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone), start = Date.now
         _ = opened(&visits, device, &phone, as: "6", now: start)
@@ -592,35 +592,19 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.tell(.init(.said, text: "Moved a note", name: "step")).isEmpty)
         let back = opened(&visits, device, &phone, as: "7", now: start + 300)
         #expect(!back.contains(.left(device.id)) && back.contains(.visit(device.id)) && back.contains(.unheard) && visits.isInCharge)
-        let said = [Visits.Effect.send("7", told(.init(.said, text: "On it.", name: "her"), 1)), .send("7", told(.init(.said, text: "Moved a note", name: "step"), 2))]
-        #expect(Array(back.suffix(4)) == said + [.visit(device.id), .save])
+        #expect(Array(back.suffix(2)) == [.visit(device.id), .save])
         #expect(visits.heard("7", text(.init(.answer, id: id, yes: true)), now: start + 301).isEmpty, "An old question can’t be answered any more")
         #expect(visits.heard("7", text(.init(.ask, text: "Go on")), now: start + 302) == [.ask("Go on")])
     }
 
-    @Test func whatSheSaidWithoutTheDeviceWaitsForItsNextSignInOnly() throws {
-        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
-        var phone = SoftPasskey(site: site, origin: origin), other = SoftPasskey(site: site, origin: origin)
-        let device = try paired(&visits, phone), second = try paired(&visits, other), start = Date.now
-        func said(_ effects: [Visits.Effect]) -> [String] {
-            effects.compactMap { if case .send(_, let message) = $0, message.type == .said { message.text } else { nil } }
-        }
-        func work(from begun: Date) {
-            _ = visits.closed("6", now: begun)
-            _ = visits.tick(isAtWork: true, now: begun + 60)
-            _ = visits.tell(.init(.said, text: "Your notes are tidy.", name: "her"))
-            #expect(visits.tick(now: begun + 120) == [.left(device.id)])
-        }
+    @Test func onlyASignedInDeviceAsksForOlderMessages() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), start = Date.now
+        _ = visits.opened("5", room: device.id.uuidString)
+        #expect(visits.heard("5", text(.init(.past)), now: start) == [.close("5")])
         _ = opened(&visits, device, &phone, as: "6", now: start)
-        work(from: start)
-        #expect(said(opened(&visits, second, &other, as: "7", now: start + 130)).isEmpty)
-        #expect(said(opened(&visits, device, &phone, as: "8", now: start + 140)) == ["Your notes are tidy."])
-        _ = visits.heard("8", text(.init(.signOut)), now: start + 141)
-        #expect(said(opened(&visits, device, &phone, as: "6", now: start + 150)).isEmpty, "Shown once")
-        _ = visits.tell(.init(.said, text: "Hi.", name: "her"))
-        _ = visits.closed("6", now: start + 151)
-        #expect(visits.tick(now: start + 211) == [.left(device.id)])
-        #expect(said(opened(&visits, device, &phone, as: "9", now: start + 220)).isEmpty, "She did nothing without the device")
+        #expect(visits.heard("6", text(.init(.past)), now: start) == [.past])
+        #expect(!visits.isInCharge, "Reading covers nothing")
     }
 
     @Test func aTaskKeepsNobodyInWhoWasSentAwayOrIsNotTheDevice() throws {

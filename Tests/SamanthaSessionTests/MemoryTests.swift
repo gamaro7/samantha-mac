@@ -105,6 +105,27 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         #expect(days[0].moments.first?.by == "Alfred")
     }
 
+    @Test func theLatestComeFromTheEndAndOlderOnesGoOnWhereTheyStopped() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar), kinds: Set<Moment.Kind> = [.you, .reply]
+        for number in 0..<7 {
+            try await history.add(Moment(.you, "Line \(number)", at: day(2 + number / 3, 9)))
+            try await history.add(Moment(.overheard, "Not for her", at: day(2 + number / 3, 9)))
+        }
+        let (latest, place) = await history.latest(3, of: kinds)
+        #expect(latest.map(\.text) == ["Line 4", "Line 5", "Line 6"])
+        try await history.add(Moment(.reply, "Said meanwhile", at: day(4, 10)))
+        var east = calendar
+        east.timeZone = try #require(TimeZone(secondsFromGMT: 14 * 3_600))
+        for reader in [history, History(folder: folder.url, calendar: east)] {
+            let (older, next) = await reader.latest(3, of: kinds, before: place)
+            #expect(older.map(\.text) == ["Line 1", "Line 2", "Line 3"])
+            let (oldest, end) = await reader.latest(3, of: kinds, before: next)
+            #expect(oldest.map(\.text) == ["Line 0"] && end == nil)
+        }
+        try await history.clear()
+        #expect(await history.latest(3, of: kinds, before: place).moments.isEmpty)
+    }
+
     @Test func searchFindsEveryWordInTextOrDetail() async throws {
         let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
         try await history.add(Moment(.you, "Send Maria the photos", at: day(2)))

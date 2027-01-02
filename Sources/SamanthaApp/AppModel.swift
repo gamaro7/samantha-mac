@@ -2,6 +2,7 @@ import AppKit
 import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
+import SamanthaRemote
 import SamanthaSession
 import SamanthaSpeech
 import Synchronization
@@ -339,6 +340,10 @@ package final class AppModel {
         }
         remote.settings = { [weak self] page in await self?.settings(on: page) ?? ShownSettings() }
         remote.prepare = { [weak self] page in await self?.prepare(page) ?? page }
+        remote.past = { [weak self] place in
+            guard let self, preferences.values.historyDays > 0 else { return nil }
+            return await history.latest(RemoteService.messagesAtOnce, of: PhoneMirror.conversation, before: place)
+        }
         remote.talks = { [weak self] on in self?.phoneTalks(on) }
         remote.heard = { [phoneEars] samples, rate in phoneEars.hear(samples, rate: rate) }
         remote.notReady = { [weak self] in self.flatMap { $0.notReady(isLoaded: $0.parts != nil) } }
@@ -675,6 +680,7 @@ package final class AppModel {
         do {
             try await history.clear()
             try backup.forgetReplaced(own.history)
+            remote.forgetPast()
         } catch { throw SamanthaCore.Problem("History couldn’t be cleared. Try again.") }
     }
 
