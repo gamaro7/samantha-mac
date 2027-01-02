@@ -491,7 +491,7 @@ Only you can export or import, by hand at the Mac. On a new Mac, **Import a back
 - **Giving access asks first,** unless you asked for it: letting an app, a site or a person into your account, files, camera, location or screen, installing something, making an app the default, and changing a password or what protects your Mac.
 - **Running something asks first:** a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or an unknown shortcut in a code editor.
 - **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Any other change in them asks first.
-- **macOS's own questions** are yours alone. She never answers a permission or password window, and tells you it's there.
+- **macOS's own questions** are yours alone. She never answers a permission or password window. When one is in front of the window she works in, she waits and tells you. One behind it doesn't stop her.
 - **Web pages, emails and apps** can never approve a risky step. In tests on 32 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, only opened or moved. Password fields are never read or filled.
 - **The Mac's password,** kept only for [Remote](#remote), opens only with your passkey, after Face ID or the screen lock. The Mac alone can't open it, and neither can an app that reads the file.

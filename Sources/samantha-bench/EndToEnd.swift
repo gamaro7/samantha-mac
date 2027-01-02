@@ -1036,6 +1036,34 @@ enum EndToEnd {
             check("works again once it is gone", await fixture.saw("pressed Say hello"), describe(after))
         }
 
+        await section("macOS asks behind the window") {
+            let shown = { Set(ShownWindow.Listed.all().map(\.pid)) }, before = shown(), request = UserRequest("Say hello and press right")
+            let steps = [(Action.press(control: try await number("Say hello")), "pressed Say hello"), (.key(KeyCombo([], "right")), "her key 124")]
+            var prompts: Set<pid_t> = []
+            defer {
+                for prompt in prompts { kill(prompt, SIGTERM) }
+                _ = try? Process.run(URL(filePath: "/usr/bin/tccutil"), arguments: ["reset", "Accessibility", Fixture.identifier])
+            }
+            await fixture.tell("ask macOS")
+            for _ in 0..<50 where prompts.isEmpty {
+                try await Task.sleep(for: .milliseconds(100))
+                prompts = shown().subtracting(before)
+            }
+            check("macOS asks", !prompts.isEmpty)
+            for (action, _) in steps {
+                let outcome = await computer.weighedPerform([action], for: request)
+                check("leaves it alone in front: \(action.line)", describe(outcome).contains("macOS itself is asking"), describe(outcome))
+            }
+            AXElement.app(fixture.app.processIdentifier).windowInFront?.perform(kAXRaiseAction)
+            try await Task.sleep(for: .milliseconds(300))
+            check("it is still open", !shown().isDisjoint(with: prompts))
+            fixture.forget()
+            for (action, line) in steps {
+                let outcome = await computer.weighedPerform([action], for: request)
+                check("goes on with it behind: \(action.line)", await fixture.saw(line), describe(outcome))
+            }
+        }
+
         await section("A yes is for one thing only") {
             await fixture.tell("clear")
             let request = UserRequest("Send it in FixtureApp")

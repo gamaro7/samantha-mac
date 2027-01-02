@@ -69,7 +69,10 @@ enum Desktop {
         return length > 0 && isMacPrompt(program: String(decoding: path.prefix(Int(length)), as: UTF8.self))
     }
 
-    nonisolated static var isMacAsking: Bool { Set(ShownWindow.Listed.all().map(\.pid)).contains(where: isMacPrompt) }
+    nonisolated static func isMacAsking(over pid: pid_t?, among shown: [ShownWindow.Listed] = ShownWindow.Listed.all(), isPrompt: (pid_t) -> Bool = isMacPrompt) -> Bool {
+        guard let prompt = shown.firstIndex(where: { isPrompt($0.pid) }) else { return false }
+        return shown.firstIndex { $0.pid == pid && $0.layer == 0 }.map { prompt <= $0 } ?? true
+    }
 
     static func app(_ pid: pid_t) -> App? { NSRunningApplication(processIdentifier: pid).map(app) }
     static var front: App? { NSWorkspace.shared.frontmostApplication.map(app) }

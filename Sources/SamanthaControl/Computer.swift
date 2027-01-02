@@ -337,7 +337,7 @@ public actor Computer: Hands {
         if let kept = Self.keeping(found, from: self.shown, in: shown!) { self.shown = kept } else { (self.shown, found) = (shown, []) }
         if hasNumbers { await showNumbers(true) }
         var seen = snapshot(of: shown!)
-        (seen.isMacAsking, seen.copies) = (Desktop.isMacAsking, Clipboard.count)
+        (seen.isMacAsking, seen.copies) = (Desktop.isMacAsking(over: app.pid), Clipboard.count)
         seen.otherWindows = app.element.elements(kAXWindowsAttribute).filter { $0 != shown!.reading.window }.map { $0.string(kAXTitleAttribute) ?? "" }
         for number in seen.given { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
         return seen
@@ -567,8 +567,11 @@ public actor Computer: Hands {
             throw Problem.renumbered(number, shown.reading.tree.label(shown.order[now - 1]), now: now)
         }
         var aim: Aim
-        do { aim = try await locate(action, request, at: point) } catch where action.touchesTheAppInFront && Desktop.isMacAsking { throw Self.yoursToAnswer }
-        aim.context.isMacPrompt = aim.action.touchesTheAppInFront && Desktop.isMacAsking
+        do { aim = try await locate(action, request, at: point) } catch {
+            guard action.touchesTheAppInFront, Desktop.isMacAsking(over: await Desktop.front?.pid) else { throw error }
+            throw Self.yoursToAnswer
+        }
+        aim.context.isMacPrompt = aim.action.touchesTheAppInFront && Desktop.isMacAsking(over: aim.app.pid)
         try allow(action, request, in: aim.app)
         return aim
     }

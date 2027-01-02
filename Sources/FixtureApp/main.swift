@@ -392,6 +392,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
         case "chat": isChat = true
+        case "ask macOS": _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         case let order where order.hasPrefix("late "): window.late = Int(order.dropFirst(5)).map { .milliseconds($0) }
         case "find late": findsLate = .milliseconds(300)
         case "insert": window.contentView?.addSubview(button("Inserted", 20, 344), positioned: .below, relativeTo: nil)

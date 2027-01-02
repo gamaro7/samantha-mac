@@ -392,6 +392,20 @@ extension Slider.Landing {
         #expect(!Desktop.isMacPrompt(getpid()))
     }
 
+    @Test(arguments: [
+        ([7, 1, 2], 1, true), ([1, 7, 2], 1, false), ([1, 2, 7], 1, false), ([2, 7, 1], 1, true), ([1, 2], 1, false), ([1, 7, 1], 1, false),
+        ([1, 7], 7, true), ([2, 7], 1, true), ([2, 7], nil, true), ([2], nil, false),
+    ] as [([pid_t], pid_t?, Bool)])
+    func aMacPromptCountsOnlyInFrontOfTheWindowSheWorksIn(_ frontToBack: [pid_t], _ hers: pid_t?, _ isAsking: Bool) {
+        let shown = frontToBack.map { ShownWindow.Listed(number: 1, pid: $0, layer: 0, frame: .zero) }
+        #expect(Desktop.isMacAsking(over: hers, among: shown) { $0 == 7 } == isAsking)
+    }
+
+    @Test func anOverlayOfHerAppIsNotTheWindowSheWorksIn() {
+        let shown = [(pid_t(1), 25), (7, 0), (1, 0)].map { ShownWindow.Listed(number: 1, pid: $0.0, layer: $0.1, frame: .zero) }
+        #expect(Desktop.isMacAsking(over: 1, among: shown) { $0 == 7 })
+    }
+
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
         let dock: pid_t = 500, main = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
         func window(_ owner: pid_t, _ layer: Int, _ frame: CGRect) -> [String: Any] {
