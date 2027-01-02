@@ -85,7 +85,6 @@ final class RemoteService {
             failure = "Remote isn’t part of this copy of Samantha."
             return
         }
-        signal(SIGPIPE, SIG_IGN)
         let process = Process(), toHelper = Pipe(), fromHelper = Pipe()
         process.executableURL = executable
         process.standardInput = toHelper
@@ -117,6 +116,7 @@ final class RemoteService {
     }
 
     func begin(_ signIn: SignIn, through input: FileHandle) {
+        signal(SIGPIPE, SIG_IGN)
         visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
         visits?.notReady = notReady()
         self.input = input
