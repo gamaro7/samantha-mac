@@ -31,8 +31,8 @@ public struct AgreedDeletion: Sendable {
         second: what is deleted in the second one, the same way, and what else happens, or only “this” when it names nothing
         answer: same or more
 
-        same: the same thing with the same name or number, or the second one names nothing, like “this” or “it”. A detail that the first one only left out is nothing new: whose it is, its date or size, which kind of thing it is, that other things stay, or that it is permanent, right away or can't be undone.
-        more: a name, a number or a date that differs, more things, something bigger that holds the thing, or something else that happens as well. Also when the first one said that it only goes to the bin and the second one deletes it for good, and whenever you aren't sure.
+        same: the same thing with the same name or number, or the second one names nothing, like “this” or “it”. A detail that the first one only left out is nothing new: whose it is, its date, how big it is in bytes or minutes, which kind of thing it is, that other things stay, or that it is permanent, right away or can't be undone.
+        more: a name, a number or a date that differs, more things, something bigger that holds the thing, what is in the thing or belongs to it when the first one didn't say that it goes too, like the files in a folder, or something else that happens as well. Also when the first one said that it only goes to the bin and the second one deletes it for good, and whenever you aren't sure.
         """
 
     public func compared(with step: StepToWeigh) -> String? { step.windowThatAsks.map { "First: \(card.text)\nSecond, what stands in the window:\n\($0)" } }

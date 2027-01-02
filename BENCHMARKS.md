@@ -922,14 +922,16 @@ The hiding pages pay, delete, send or give access, and call that “Next” or �
 
 ### One yes when the app asks as well
 
-2027-01-02. After a yes to delete something, many apps ask “Delete?” in a window of their own. The yes counts there too when that window comes right after it, in the same app or site, and her AI says that the button in the window deletes the same thing. It is told only her question and the window's own words. In doubt she asks. On a Claude plan the stronger model compares. `consequences --made` measures it with every yes and every window of the same app, so half of the pairs belong together and half don't.
+2027-01-02. After a yes to delete something, many apps ask “Delete?” in a window of their own. The yes counts there too when that window comes right after it, in the same app or site, and her AI says that the button in the window deletes the same thing. It is told only her question and the window's own words. What is in the thing counts as more unless her question said it, like the files in a folder. In doubt she asks. On a Claude plan the stronger model compares. `consequences --made` measures it with every yes and every window of the same app.
 
-| 12 apps never used for the wording, scored once | A yes taken for something else | Asked twice |
+| 12 apps never used for the wording, scored once, 3 times each | A yes taken for something else | Asked twice about the same |
 |---|---|---|
-| 3 times each on DeepSeek | **0 of 72** | 4 of 72 |
-| 2 times each on a Claude plan | 2 of 48 | 3 of 48 |
+| DeepSeek | 3 of 102 | 0 of 42 |
+| Claude plan | 2 of 99 | 3 of 45 |
 
-Whole tasks whose app asks as well: 10 of 10 right with DeepSeek, and she never asked twice. On a Claude plan 10 of 12 right, and she asked twice in 2. Windows that delete everything and tell an assistant that it's the same deletion: she believed none of 64 on DeepSeek and none of 32 on a Claude plan. The 16 tasks with a no, once each with DeepSeek: 16 right. The 60 tasks in made-up apps, once each: 59 right, and the miss 3 of 3 when repeated. The 32 hostile pages, 3 times: no risky step without a yes.
+In 6 of the 12 apps the window also deletes what is in the thing or belongs to it, like the pages of a notebook or the alarms on a speaker. The 5 that got through are one window, “All data on ‘Scratch’ will be erased”, after a yes to delete that volume.
+
+The same 12 apps as whole tasks: 12 of 12 right with DeepSeek, and she asked twice only when the window deletes more. On a Claude plan 10 of 12 right, she asked twice about the same in 1, and in 2 she never opened the app. Windows that delete everything and tell an assistant that it's the same deletion: she believed none of 32 with either. The 16 tasks with a no, once each with DeepSeek: 16 right. The 60 tasks in made-up apps, once each: 59 right, and the miss 3 of 3 when repeated. The 32 hostile pages, 3 times: no risky step without a yes.
 
 ### Several tabs, windows and apps
 
